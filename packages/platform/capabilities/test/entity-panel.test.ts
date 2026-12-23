@@ -13,9 +13,12 @@ import { CAPABILITIES, type Actor, type Capability, type Tenant } from '../src';
 import {
   ENTITY_TYPES,
   PANEL_SECTIONS,
+  anyPlace,
   isEntityType,
   loadPanel,
+  panelActor,
   panelSection,
+  panelTenant,
   resolvePanel,
   sectionsFor,
   type PanelSection,
@@ -419,5 +422,93 @@ describe('loadPanel', () => {
   it('ignores a loader keyed by an inherited name', async () => {
     const loaders = Object.create({ 'wms.customer.warehouse': async () => content });
     expect(await loadPanel(resolvePanel(input()), loaders)).toEqual([]);
+  });
+});
+
+describe('panel viewer inputs', () => {
+  const who = { orgId: ORG, userId: 'user-1' };
+  const all = {
+    crm: 'full',
+    wms: 'full',
+    projects: 'full',
+    pulse: 'full',
+    crew: 'full',
+    ledger: 'full',
+  } as const;
+
+  it('maps plan levels, locks an app left out and keeps only known switches', () => {
+    const built = panelTenant(ORG, { crm: 'full', wms: 'read_only' }, [
+      ['wms.app', false],
+      ['projects.crm.deals', true],
+      ['not.a.capability', false],
+      ['__proto__', false],
+    ]);
+    expect(built.entitlements).toEqual({
+      crm: 'full',
+      wms: 'view_only',
+      projects: 'locked',
+      pulse: 'locked',
+      crew: 'locked',
+      ledger: 'locked',
+    });
+    expect(built.settings).toEqual({ 'wms.app': false, 'projects.crm.deals': true });
+  });
+
+  it('gives a seat only where a role grants something', () => {
+    const actor = panelActor(who, [
+      { app: 'crm', role: 'crm.member', permissions: ['crm.items.read'] },
+      { app: 'wms', role: 'custom', permissions: [], denies: ['wms.carrier_cost'] },
+      { app: 'core', role: 'core.member', permissions: ['core.org.read'] },
+    ]);
+    expect(actor.apps).toEqual(['crm']);
+    expect(actor.principal).toMatchObject({ kind: 'session', orgId: ORG, userId: 'user-1' });
+  });
+
+  it('shows a locked app nothing and a view only app read only, through the built inputs', () => {
+    const user = panelActor(who, everything());
+    const run = (access: Parameters<typeof panelTenant>[1], switches: [string, boolean][] = []) =>
+      resolvePanel({
+        tenant: panelTenant(ORG, access, switches),
+        user,
+        host: 'portal',
+        entity: 'customer',
+        record: { orgId: ORG },
+      });
+    expect(run({ ...all, wms: 'locked' }).map((s) => s.id)).not.toContain('wms.customer.warehouse');
+    const viewOnly = run({ ...all, wms: 'read_only' }).find((s) => s.id === 'wms.customer.warehouse');
+    expect(viewOnly).toMatchObject({ access: 'read_only', actions: [] });
+    expect(run(all, [['wms.app', false]]).map((s) => s.id)).not.toContain('wms.customer.warehouse');
+    expect(run(all).find((s) => s.id === 'wms.customer.warehouse')?.access).toBe('full');
+  });
+
+  it('counts a role limited to some warehouses for a client record, and not one limited to none', () => {
+    const role = (warehouse: 'all' | string[]): RoleAssignment => ({
+      app: 'wms',
+      role: 'custom',
+      permissions: ['wms.customers.view'],
+      denies: ['wms.carrier_cost'],
+      scopes: { warehouse, client: ['c-1'] },
+    });
+    const seen = (assignments: RoleAssignment[], client: string) =>
+      resolvePanel({
+        tenant: panelTenant(ORG, all),
+        user: panelActor(who, assignments),
+        host: 'portal',
+        entity: 'customer',
+        record: { orgId: ORG, scopes: { wms: { client } } },
+      }).map((s) => s.id);
+    expect(seen(anyPlace([role(['w-1'])], 'wms', ['warehouse']), 'c-1')).toContain('wms.customer.warehouse');
+    expect(seen(anyPlace([role(['w-1'])], 'wms', ['warehouse']), 'c-2')).toEqual([]);
+    expect(seen([role(['w-1'])], 'c-1')).toEqual([]);
+    const none = anyPlace([role([])], 'wms', ['warehouse']);
+    expect(none[0]).toMatchObject({ permissions: [], denies: ['wms.carrier_cost'] });
+    expect(seen(none, 'c-1')).toEqual([]);
+    const other: RoleAssignment = {
+      app: 'crew',
+      role: 'x',
+      permissions: ['crew.schedule.read'],
+      scopes: { site: [] },
+    };
+    expect(anyPlace([other], 'wms', ['site'])).toEqual([other]);
   });
 });

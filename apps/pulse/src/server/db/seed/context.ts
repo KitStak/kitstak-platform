@@ -209,6 +209,7 @@ export const wipeOrg = asSeed(async function wipeOrg(
     await tx.execute(sql`SET LOCAL pulse.allow_purge = 'on'`);
     for (const table of WIPE_ORDER)
       await tx.execute(sql`DELETE FROM pulse.${sql.raw(table)} WHERE org_id = ${orgId}`);
+    await tx.execute(sql`DELETE FROM core.notification_items WHERE org_id = ${orgId} AND app = 'pulse'`);
     if (options.roles) await tx.execute(sql`DELETE FROM pulse.member_roles WHERE org_id = ${orgId}`);
     // Links to the jobs just removed (a program's bills_to and related edges), so the Pulse seed
     // runs again on its own without "already bills to another job".

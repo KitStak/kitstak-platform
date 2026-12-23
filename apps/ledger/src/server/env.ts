@@ -5,18 +5,7 @@
  */
 import { isTimeZone } from '@/lib/time-zone';
 import { z } from 'zod';
-import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
-import { defaultAppOrigin, resolveAppOrigin } from '@kitstak/ui/app-urls';
-
-const commaList = z
-  .string()
-  .optional()
-  .transform((value) =>
-    (value ?? '')
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0),
-  );
+import { createServerEnv, envFields, postgresUrl, siblingAppUrls } from '@kitstak/auth/server-env';
 
 const envSchema = z.object({
   // Only used when provisioning new books without organization defaults.
@@ -28,21 +17,18 @@ const envSchema = z.object({
     .string()
     .regex(/^[A-Z]{3}$/)
     .default('USD'),
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z
-    .string()
-    .min(1, 'DATABASE_URL is required')
-    .refine((value) => /^postgres(ql)?:\/\//.test(value), 'DATABASE_URL must be a postgres:// URL'),
-  BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
-  BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
-  NEXT_PUBLIC_APP_URL: z.url().optional(),
-  TRUSTED_ORIGINS: commaList,
-  NEXT_PUBLIC_PORTAL_URL: z.url().default(defaultAppOrigin('portal')),
-  NEXT_PUBLIC_CRM_URL: z.url().default(defaultAppOrigin('crm')),
-  NEXT_PUBLIC_WMS_URL: z.url().default(defaultAppOrigin('wms')),
-  NEXT_PUBLIC_PROJECTS_URL: z.url().default(defaultAppOrigin('projects')),
-  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
-  NEXT_PUBLIC_CREW_URL: z.url().default(defaultAppOrigin('crew')),
+  NODE_ENV: envFields.nodeEnv,
+  DATABASE_URL: envFields.databaseUrl,
+  BETTER_AUTH_SECRET: envFields.betterAuthSecret,
+  BETTER_AUTH_URL: envFields.betterAuthUrl,
+  NEXT_PUBLIC_APP_URL: envFields.appUrl,
+  TRUSTED_ORIGINS: envFields.trustedOrigins,
+  NEXT_PUBLIC_PORTAL_URL: envFields.siblingUrl('portal'),
+  NEXT_PUBLIC_CRM_URL: envFields.siblingUrl('crm'),
+  NEXT_PUBLIC_WMS_URL: envFields.siblingUrl('wms'),
+  NEXT_PUBLIC_PROJECTS_URL: envFields.siblingUrl('projects'),
+  NEXT_PUBLIC_PULSE_URL: envFields.siblingUrl('pulse'),
+  NEXT_PUBLIC_CREW_URL: envFields.siblingUrl('crew'),
   ENTITLEMENTS_DEV_ALLOW_ALL: z.string().optional(),
   /** 32 byte key (base64 or hex) for provider tokens, AES-256-GCM. Needed to connect QuickBooks (SPEC 8.2). */
   LEDGER_INTEGRATION_KEY: z.string().optional(),
@@ -58,17 +44,11 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().optional(),
   EMAIL_REPLY_TO: z.string().optional(),
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
-  AUTH_COOKIE_DOMAIN: z
-    .string()
-    .regex(
-      /^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/i,
-      'AUTH_COOKIE_DOMAIN must be a bare cookie domain like .kitstak.app (no scheme, no port)',
-    )
-    .optional(),
-  TRUST_PROXY: z.string().optional(),
+  AUTH_COOKIE_DOMAIN: envFields.authCookieDomain('.kitstak.app'),
+  TRUST_PROXY: envFields.trustProxy,
   /** Bearer token for scheduled routes (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`). */
-  CRON_SECRET: z.string().min(16).optional(),
-  DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(5),
+  CRON_SECRET: envFields.cronSecret,
+  DB_POOL_MAX: envFields.dbPoolMax(5),
   /**
    * `1` turns the database guard on: every query runs as the plain role `ledger_app` with the
    * workspace set, so row level security applies to the app (CONTRACTS section 12, rule 13).
@@ -83,58 +63,36 @@ const envSchema = z.object({
    * `DATABASE_URL` is a login that owns nothing and may only become `ledger_app`, and the work that
    * runs as the owner (`asSystem`, better auth, the guard off) uses this URL. Unset: one login.
    */
-  LEDGER_OWNER_DATABASE_URL: z
-    .string()
-    .refine(
-      (value) => /^postgres(ql)?:\/\//.test(value),
-      'LEDGER_OWNER_DATABASE_URL must be a postgres:// URL',
-    )
-    .optional(),
+  LEDGER_OWNER_DATABASE_URL: postgresUrl('LEDGER_OWNER_DATABASE_URL').optional(),
   /** Optional token that unlocks the detailed `GET /api/health` answer (header `x-health-token`). Same rule as CRM. */
-  HEALTH_TOKEN: z.string().min(24, 'HEALTH_TOKEN must be at least 24 characters').optional(),
+  HEALTH_TOKEN: envFields.healthToken,
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
 
-let cached: ServerEnv | undefined;
+const server = createServerEnv(envSchema, {
+  siblingOrigins: (current) => [
+    current.NEXT_PUBLIC_PORTAL_URL,
+    current.NEXT_PUBLIC_CRM_URL,
+    current.NEXT_PUBLIC_WMS_URL,
+    current.NEXT_PUBLIC_PROJECTS_URL,
+    current.NEXT_PUBLIC_PULSE_URL,
+    current.NEXT_PUBLIC_CREW_URL,
+  ],
+  devPorts: [3700, 3720],
+});
+const { getEnv } = server;
 
 /** On a Vercel preview the sign in addresses are this preview's own (`withVercelPreviewOrigins`, docs/DEPLOYMENT.md). */
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
-  const result = envSchema.safeParse(withVercelPreviewOrigins(source));
-  if (!result.success) {
-    const issues = result.error.issues
-      .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-      .join('\n');
-    throw new Error(`Invalid server environment configuration:\n${issues}`);
-  }
-  return result.data;
-}
-
-function getEnv(): ServerEnv {
-  cached ??= loadEnv();
-  return cached;
-}
+export const loadEnv: (source?: NodeJS.ProcessEnv) => ServerEnv = server.loadEnv;
 
 /** Lazily validated, read-only view of the server environment. */
-export const env: Readonly<ServerEnv> = new Proxy({} as ServerEnv, {
-  get(_target, property: string | symbol) {
-    return getEnv()[property as keyof ServerEnv];
-  },
-  has(_target, property: string | symbol) {
-    return property in getEnv();
-  },
-  set() {
-    throw new Error('env is read-only');
-  },
-});
+export const env: Readonly<ServerEnv> = server.env;
 
-export const isProduction = (): boolean => getEnv().NODE_ENV === 'production';
+export const isProduction: () => boolean = server.isProduction;
 
 /** This app's public origin. */
-export function appUrl(): string {
-  const current = getEnv();
-  return (current.NEXT_PUBLIC_APP_URL ?? current.BETTER_AUTH_URL).replace(/\/+$/, '');
-}
+export const appUrl: () => string = server.appUrl;
 
 export interface AppUrls {
   readonly portal: string;
@@ -149,47 +107,16 @@ export interface AppUrls {
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
 export function appUrls(): AppUrls {
   const current = getEnv();
-  // A Vercel production deployment never links to localhost or a vercel.app host (F-70).
-  const siblingOptions = { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV };
-  return {
-    portal: resolveAppOrigin('portal', current.NEXT_PUBLIC_PORTAL_URL, siblingOptions),
-    crm: resolveAppOrigin('crm', current.NEXT_PUBLIC_CRM_URL, siblingOptions),
-    wms: resolveAppOrigin('wms', current.NEXT_PUBLIC_WMS_URL, siblingOptions),
-    projects: resolveAppOrigin('projects', current.NEXT_PUBLIC_PROJECTS_URL, siblingOptions),
-    pulse: resolveAppOrigin('pulse', current.NEXT_PUBLIC_PULSE_URL, siblingOptions),
-    crew: resolveAppOrigin('crew', current.NEXT_PUBLIC_CREW_URL, siblingOptions),
+  return siblingAppUrls('ledger', {
+    portal: current.NEXT_PUBLIC_PORTAL_URL,
+    crm: current.NEXT_PUBLIC_CRM_URL,
+    wms: current.NEXT_PUBLIC_WMS_URL,
+    projects: current.NEXT_PUBLIC_PROJECTS_URL,
+    pulse: current.NEXT_PUBLIC_PULSE_URL,
+    crew: current.NEXT_PUBLIC_CREW_URL,
     ledger: appUrl(),
-  };
+  });
 }
 
 /** All origins allowed to perform mutating requests (own URL + sibling apps + extras). */
-export function trustedOrigins(): string[] {
-  const current = getEnv();
-  const origins = new Set<string>([new URL(current.BETTER_AUTH_URL).origin]);
-  if (current.NEXT_PUBLIC_APP_URL) origins.add(new URL(current.NEXT_PUBLIC_APP_URL).origin);
-  for (const sibling of [
-    current.NEXT_PUBLIC_PORTAL_URL,
-    current.NEXT_PUBLIC_CRM_URL,
-    current.NEXT_PUBLIC_WMS_URL,
-    current.NEXT_PUBLIC_PROJECTS_URL,
-    current.NEXT_PUBLIC_PULSE_URL,
-    current.NEXT_PUBLIC_CREW_URL,
-  ]) {
-    origins.add(new URL(sibling).origin);
-  }
-  for (const origin of current.TRUSTED_ORIGINS) {
-    try {
-      origins.add(new URL(origin).origin);
-    } catch {
-      throw new Error(`TRUSTED_ORIGINS contains an invalid URL: ${origin}`);
-    }
-  }
-  // Local development: personal dev servers run on 3700 to 3720 (NEXT_DIST_DIR=.next/<name>).
-  if (current.NODE_ENV !== 'production') {
-    for (let port = 3700; port <= 3720; port += 1) {
-      origins.add(`http://localhost:${port}`);
-      origins.add(`http://127.0.0.1:${port}`);
-    }
-  }
-  return [...origins];
-}
+export const trustedOrigins: () => string[] = server.trustedOrigins;

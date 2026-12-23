@@ -1,0 +1,36 @@
+{
+  "gateways": {
+    "replaceAppTemplate": {
+      "file": "packages/db/src/member-roles.ts",
+      "reason": "The single role editors of Pulse, Crew and Ledger. It calls grantRefusal with a fresh session check while the app reads Core roles, and returns early under the earlier role model (open item 1)."
+    },
+    "assignRole": {
+      "file": "packages/db/src/member-roles.ts",
+      "reason": "The Core role store. Every assignment goes through grantRefusal before it is written."
+    },
+    "createCustomRole": {
+      "file": "packages/db/src/member-roles.ts",
+      "reason": "The Core role store. Every custom role goes through grantRefusal before it is written."
+    },
+    "canChangeMembership": {
+      "file": "packages/db/src/member-roles.ts",
+      "reason": "Checks an organization role change, and the roles it restores, with grantRefusal while any app reads Core roles."
+    },
+    "assertOwnerGrant": {
+      "file": "apps/projects/src/server/domain/owner-grant.ts",
+      "reason": "The project owner role. It calls sensitiveGrantRefusal while Projects reads Core roles (open item 2 for the earlier role model)."
+    }
+  },
+  "exceptions": {
+    "apps/crm/src/server/services/admin-users.ts": "Suspends and restores a member. The check is checkMembershipChange in members.ts, which calls canChangeMembership.",
+    "apps/crm/src/server/services/onboarding.ts": "Makes the first owner of a new organization. Nobody grants it and no other person gains a role.",
+    "apps/ledger/src/server/domain/cron.ts": "The scheduled cleanup only deletes Ledger role rows of people who left. It grants nothing.",
+    "apps/pulse/src/server/domain/devices.ts": "A person sets their own kiosk PIN. The row keeps the role and money switch they already resolve to.",
+    "apps/wms/src/server/auth/credentials.ts": "Writes the warehouse organization role for a person the WMS adds. That role holds no sensitive permission.",
+    "apps/wms/src/server/repositories/analytics-labor-backfill.ts": "Demo data only: gives seeded associates the clerk role. Not reachable from a request.",
+    "apps/wms/src/server/repositories/roles.ts": "Open item 3: the WMS role editor of the earlier role model. It keeps the F-110 grant limit (assertCanGrant) but asks for no owner or admin and no fresh session. Refused while WMS reads Core roles.",
+    "apps/wms/src/server/repositories/users.ts": "Open item 3: the WMS user editor of the earlier role model. It keeps the F-110 grant limit (assertCanAssignRoles) but asks for no owner or admin and no fresh session. Refused while WMS reads Core roles.",
+    "apps/wms/src/server/tenancy/migrations.ts": "Tenant schema migrations: they fill the permissions of the built in system roles. No person gains a role.",
+    "apps/wms/src/server/tenancy/starter-seed.ts": "Seeds the built in roles of a new warehouse and makes the person who created it its admin."
+  }
+}

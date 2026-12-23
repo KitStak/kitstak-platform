@@ -21,6 +21,7 @@
     "./registry": "./src/registry.ts",
     "./types": "./src/types.ts",
     "./effective": "./src/effective.ts",
+    "./sensitive": "./src/sensitive.ts",
     "./apps/*": "./src/apps/*.ts"
   }
 }

@@ -148,6 +148,27 @@
       "when": 1797465690019,
       "tag": "0020_audit_source",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797465690020,
+      "tag": "0021_time_entry_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0022_core_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798250000000,
+      "tag": "0023_work_order_events",
+      "breakpoints": true
     }
   ]
 }

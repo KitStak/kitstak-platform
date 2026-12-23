@@ -51,6 +51,7 @@ import {
   type WorkOrderRecord,
 } from './work-orders';
 import { dbGet, mapSeq } from '@/server/db/sql';
+import { publishWorkOrderReleased } from '@/server/events/workflow';
 
 export interface AllocateWorkOrderResult {
   readonly workOrderId: string;
@@ -552,10 +553,21 @@ export async function allocateWorkOrderWith(
     targetLocationId: target,
   });
   await rollupJob(tx, ctx, job.id);
-  await setStatus(tx, ctx, wo, 'In Process', {
+  const released = await setStatus(tx, ctx, wo, 'In Process', {
     jobId: job.id,
     actualStartAt: wo.actualStartAt ?? nowIso(),
     outputLocationId: target,
+  });
+  // The versioned event for the other apps (EVT-06), last in this transaction.
+  await publishWorkOrderReleased(tx, ctx, {
+    id: released.id,
+    code: released.code,
+    clientId: released.clientId,
+    kitProductId: released.kitProductId,
+    quantity: remainingQty(released),
+    warehouseId: released.warehouseId,
+    version: released.version,
+    dueOn: released.plannedFinishAt,
   });
   return { workOrderId: wo.id, status: 'In Process', jobId: job.id, allocatedQty, shortageQty: 0 };
 }

@@ -26,6 +26,7 @@ import {
   UserPlus,
   UserCheck,
   Wrench,
+  type LucideIcon,
 } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
@@ -34,6 +35,7 @@ import { organization, signOut } from '@/lib/auth-client';
 import { navFor } from '@/lib/nav';
 import { CREW_PAGES } from '@/lib/pages';
 import { routes } from '@/lib/routes';
+import { paletteActionsFor, type PaletteActionId } from './palette-actions';
 import { NAV_ICONS } from '@/features/shell/nav-icons';
 import { orgInitials } from '@/features/shell/org-switcher';
 import { useShell } from '@/features/shell/shell-context';
@@ -47,6 +49,17 @@ const PEOPLE_DEBOUNCE_MS = 180;
 
 const groupClass =
   '[&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-muted';
+
+const ACTION_ICONS: Readonly<Record<PaletteActionId, LucideIcon>> = {
+  today: UserCheck,
+  'add-person': UserPlus,
+  'kiosk-link': TabletSmartphone,
+  'approve-week': Lock,
+  'fix-time': Wrench,
+  'who-is-short': TrendingUp,
+  'payroll-export': Download,
+  welcome: Rocket,
+};
 
 function Item({
   value,
@@ -130,6 +143,7 @@ export function CommandPalette() {
     setOpen(false);
     router.push(href);
   };
+  const actions = paletteActionsFor(can);
   // The same entries the top bar and the mobile menu show (nav-model.ts): the role, then the grants.
   const nav = navFor(crewRole, can);
   const navIds = new Set(nav.map((entry) => entry.id));
@@ -217,84 +231,22 @@ export function CommandPalette() {
             ))}
           </Command.Group>
         ) : null}
-        {crewRole !== 'none' ? (
+        {actions.length > 0 ? (
           <Command.Group heading="Do something" className={groupClass}>
-            <Item
-              value="Open today"
-              keywords={['board', 'floor']}
-              icon={<UserCheck aria-hidden />}
-              onSelect={() => go(routes.today())}
-            >
-              Open today
-            </Item>
-            {can('person:manage') ? (
-              <Item
-                value="Add person"
-                keywords={['new person', 'employee', 'temp']}
-                icon={<UserPlus aria-hidden />}
-                onSelect={() => go(routes.newPerson())}
-              >
-                Add person
-              </Item>
-            ) : null}
-            {can('kiosk:manage') ? (
-              <Item
-                value="Make kiosk link"
-                keywords={['time clock', 'tablet', 'device']}
-                icon={<TabletSmartphone aria-hidden />}
-                onSelect={() => go(routes.settingsKiosks())}
-              >
-                Make kiosk link
-              </Item>
-            ) : null}
-            {can('hours:approve') ? (
-              <Item
-                value="Approve week"
-                keywords={['timesheet', 'hours', 'lock', 'payroll']}
-                icon={<Lock aria-hidden />}
-                onSelect={() => go(routes.time())}
-              >
-                Approve week
-              </Item>
-            ) : null}
-            {can('punch:edit') ? (
-              <Item
-                value="Fix time cards"
-                keywords={['needs a fix', 'missing clock out', 'punch']}
-                icon={<Wrench aria-hidden />}
-                onSelect={() => go(routes.timeFixes())}
-              >
-                Fix time cards
-              </Item>
-            ) : null}
-            {can('plan:read') ? (
-              <Item
-                value="Who is short this week"
-                keywords={['labor plan', 'people short', 'fill the gap', 'temps', 'pace']}
-                icon={<TrendingUp aria-hidden />}
-                onSelect={() => go(routes.plan())}
-              >
-                Who is short this week
-              </Item>
-            ) : null}
-            {can('export:payroll') ? (
-              <Item
-                value="Payroll export"
-                keywords={['export hours', 'csv', 'payroll file']}
-                icon={<Download aria-hidden />}
-                onSelect={() => go(routes.timeExport())}
-              >
-                Payroll export
-              </Item>
-            ) : null}
-            <Item
-              value="Getting started"
-              keywords={['welcome', 'setup', 'checklist']}
-              icon={<Rocket aria-hidden />}
-              onSelect={() => go(routes.welcome())}
-            >
-              Getting started
-            </Item>
+            {actions.map((action) => {
+              const Icon = ACTION_ICONS[action.id];
+              return (
+                <Item
+                  key={action.id}
+                  value={action.label}
+                  keywords={action.keywords}
+                  icon={<Icon aria-hidden />}
+                  onSelect={() => go(action.href)}
+                >
+                  {action.label}
+                </Item>
+              );
+            })}
           </Command.Group>
         ) : null}
         {nav.length > 0 ? (

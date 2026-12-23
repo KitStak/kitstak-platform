@@ -31,6 +31,9 @@ export const JOBS = [
   { name: 'events', filter: '@kitstak/events', db: true, build: false, timeout: 15 },
   { name: 'contracts', filter: '@kitstak/contracts', db: false, build: false, timeout: 10 },
   { name: 'capabilities', filter: '@kitstak/capabilities', db: false, build: false, timeout: 10 },
+  { name: 'notifications', filter: '@kitstak/notifications', db: true, build: false, timeout: 10 },
+  { name: 'documents', filter: '@kitstak/documents', db: true, build: false, timeout: 10 },
+  { name: 'workflow', filter: '@kitstak/workflow', db: true, build: false, timeout: 10 },
 ];
 
 // A test file or test fixture inside a workspace package.

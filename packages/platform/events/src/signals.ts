@@ -11,6 +11,8 @@ import { sql } from 'drizzle-orm';
 import type { Executor } from './index';
 export type { Signal, SignalKind } from '@kitstak/contracts';
 type Consumer = 'projects' | 'pulse';
+// Crew has no signal route; it is here for the D5 transitions of its live workflow routes.
+type Held = Consumer | 'crew';
 function rows(value: unknown): Record<string, unknown>[] {
   if (Array.isArray(value)) return value;
   if (value && typeof value === 'object' && 'rows' in value && Array.isArray(value.rows)) return value.rows;
@@ -68,7 +70,7 @@ function route(consumer: Consumer) {
 }
 // Access transitions (D5) and discovery also cover the live workflow routes to this consumer.
 // deliverSignal must not: it parses signal contracts only.
-function held(consumer: Consumer) {
+function held(consumer: Held) {
   const live = Object.entries(workflowRoutes as Record<string, readonly string[]>)
     .filter(([, consumers]) => consumers.includes(consumer))
     .map(
@@ -77,7 +79,7 @@ function held(consumer: Consumer) {
     );
   const signals = Object.values(contracts).some((c) => c.consumers[0] === consumer);
   // A consumer with neither kind of route matches nothing.
-  return sql.join([sql`false`, ...(signals ? [route(consumer)] : []), ...live], sql` or `);
+  return sql.join([sql`false`, ...(signals ? [route(consumer as Consumer)] : []), ...live], sql` or `);
 }
 
 // D5. For a held delivery available_at records when the hold began.
@@ -90,7 +92,7 @@ const expiredHold = sql`(d.reason is not distinct from 'access_held' and d.avail
 export async function reconcileSignalAccess(
   db: Pick<Executor, 'execute'>,
   org: string,
-  consumer: Consumer,
+  consumer: Held,
   access: 'locked' | 'read_only' | 'full',
 ) {
   if (!['locked', 'read_only', 'full'].includes(access)) throw Error('Unknown signal access');

@@ -1,0 +1,26 @@
+{
+  "name": "@kitstak/notifications",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The shared in app notification service (CORE-17): one core table, written and read through this package with the caller's database handle. TypeScript source-shipped.",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@kitstak/config": "workspace:*",
+    "@kitstak/entitlements": "workspace:*",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

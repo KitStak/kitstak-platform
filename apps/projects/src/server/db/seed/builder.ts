@@ -306,13 +306,20 @@ export class OrgBuilder {
       this.warn(`no ${pick.type} record found for ${JSON.stringify(pick)}; link skipped`);
       return;
     }
-    try {
-      await addLink(ctx, { ...owner, targetType: record.type, targetId: record.id });
-      this.stats.links += 1;
-    } catch (error) {
-      this.warn(
-        `link to ${record.type} ${record.label} failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    // A person links only the CRM records their boards show them (F-137). Where the assignee cannot see the
+    // record, the workspace lead adds the link, as a lead would for a technician.
+    const lead = this.ctx(this.spec.me);
+    for (const actor of ctx === lead ? [lead] : [ctx, lead]) {
+      try {
+        await addLink(actor, { ...owner, targetType: record.type, targetId: record.id });
+        this.stats.links += 1;
+        return;
+      } catch (error) {
+        if (actor !== lead) continue;
+        this.warn(
+          `link to ${record.type} ${record.label} failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
   }
 
