@@ -17,6 +17,7 @@ describe.skipIf(!available)('AZ-23 revocation takes effect on the next request (
   const schema = await import('@/server/db/schema');
   const session = await import('@/server/auth/session');
   const security = await import('../admin-security');
+  const { publish } = await import('@/server/realtime/publisher');
   const { createWorkspace } = await import('../workspaces');
   const { createBoard } = await import('../boards');
   const { HEARTBEAT_MS } = await import('@/server/realtime/sse');
@@ -66,6 +67,7 @@ describe.skipIf(!available)('AZ-23 revocation takes effect on the next request (
           tokenOwner: 'member',
           watcher: 'member',
           streamOff: 'member',
+          streamRevoked: 'member',
         },
       },
     ]);
@@ -179,6 +181,40 @@ describe.skipIf(!available)('AZ-23 revocation takes effect on the next request (
       await heartbeat(() => open.isEnded());
       await open.closed;
       // The same session cannot simply reconnect.
+      expect((await stream(request('/api/v1/stream'), context)).status).toBe(404);
+    });
+
+    it('delivers nothing published after the subscriber is deactivated, with no heartbeat in between', async () => {
+      // The heartbeat is frozen and never advanced: only an event can make the stream check.
+      fakeHeartbeat();
+      const open = await openStream('streamRevoked', '/api/v1/stream');
+      const owner = await ctxFor(org, 'owner');
+      const received = (id: string) => open.frames.some((frame) => frame.includes(id));
+      const announce = (id: string) =>
+        publish(owner.db, { type: 'workspace.changed', orgId: org.orgId, ids: [id] });
+
+      // In good standing: a published event arrives. The first ones may be published before the
+      // listener is connected, so keep publishing until one comes through.
+      const before = crypto.randomUUID();
+      await vi.waitFor(
+        async () => {
+          await announce(before);
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          expect(received(before)).toBe(true);
+        },
+        { timeout: 20_000, interval: 50 },
+      );
+      expect(open.isEnded()).toBe(false);
+
+      // Deactivated, then an event is published. It must never reach the subscriber: the stream
+      // ends on that event, not at a heartbeat.
+      await setRole('streamRevoked', 'deactivated:member');
+      const after = crypto.randomUUID();
+      await announce(after);
+      await vi.waitFor(() => expect(open.isEnded()).toBe(true), { timeout: 20_000, interval: 20 });
+      await open.closed;
+      expect(received(after)).toBe(false);
+      expect(open.frames.some((frame) => frame.includes('heartbeat'))).toBe(false);
       expect((await stream(request('/api/v1/stream'), context)).status).toBe(404);
     });
 
