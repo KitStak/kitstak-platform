@@ -171,7 +171,7 @@ export function readmeText(input: {
     '',
     'Not included',
     '  Passwords and sign-in data.',
-    '  Connection settings and credentials of sales channels and carriers, carrier account numbers.',
+    '  Connection settings and credentials of sales channels and carriers, saved carrier accounts. An account number typed on an order stays with the order.',
     '  Printer connections.',
     '  Logs: the change log, the security log, integration and carrier logs, workflow run history.',
     '  Personal screen preferences, saved views and notifications.',
