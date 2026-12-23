@@ -8,6 +8,8 @@
  * errors, and takes its helpers from `domainErrorHelpers`.
  */
 
+import { apiErrorEnvelope, type ApiErrorEnvelope } from '@kitstak/contracts/api-error';
+
 /** The codes every app shares, with their HTTP status. */
 export const BASE_ERROR_STATUS = {
   UNAUTHENTICATED: 401,
@@ -69,11 +71,9 @@ export function publicError<Code extends string>({
   return { code, message };
 }
 
-/** Call after the app's own domain error check. Only expose safe fields. */
-export function apiErrorBody(error?: BaseDomainError<string>) {
-  if (!error)
-    return { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } };
-  return {
-    error: { ...publicError(error), ...(error.fields ? { fields: error.fields } : {}) },
-  };
+/** Call after the app's own domain error check. Only expose safe fields. The body is the one API
+ * error contract (`@kitstak/contracts/api-error`). */
+export function apiErrorBody(error?: BaseDomainError<string>): ApiErrorEnvelope {
+  if (!error) return apiErrorEnvelope();
+  return apiErrorEnvelope({ ...publicError(error), fields: error.fields });
 }
