@@ -552,3 +552,52 @@ matrix IDs and destinations. The feed entity ID is the organization UUID.
    CI runs these in the events and packages jobs. The feed suite checks registration and routing
    against PostgreSQL, exercises a transactional rollback and replays every registered source and
    destination. These are transport checks. The optional workflows in T-11 remain separate.
+
+## 9. Workflow event routes (T-17, EVT-06)
+
+Section 3.2 lists the brief's events and every consumer the design names. This section is what runs.
+A contract in `workflowContracts` delivers nothing by itself: `workflowRoutes`
+(`packages/contracts/src/events/registry.ts`) lists the live destinations, and a kind with no entry
+cannot be published.
+
+### 9.1 Rules for a live route
+
+1. **A destination goes live only with a stored, idempotent effect.** The handler writes by the same
+   natural key as the pull it joins (`source_ref` in Pulse, Crew and Ledger), so a consumer that gets
+   both the event and the old pull stores the fact once. A consumer named in section 3.2 that has no
+   stored effect today stays in the contract and out of `workflowRoutes` until the feature that needs
+   it exists. Nothing is queued for it.
+2. **The publisher writes in the source transaction** through `publishFact`. The contract is checked
+   first: a record that does not fit publishes nothing and the business change commits, with the
+   timed pull as the net. Only the outbox insert fails closed (D6).
+3. **Deliveries are written only for live destinations the organization is entitled to** (D5), read
+   from `core.entitlements` in the same statement. No entitled destination, no outbox row.
+4. **The consumer decides at delivery** (D5). Its own access check is the permit. The Portal tick
+   applies the hold rule to workflow deliveries with the same code as the signals
+   (`reconcileSignalAccess`): locked closes the delivery as skipped, view only holds it up to 30
+   days, full runs it.
+5. **The handler rereads the owner's facts** and does not apply the payload's money or units. A
+   consumer whose handler rereads may fold: one reread closes every valid delivery of the kind that
+   was waiting before it began. A change committed during the reread stays pending.
+6. **The lease is the row lock** of the delivery, held by the handler's transaction. A lost worker
+   releases it and rolls its work back in one step. Failure backs off (30 seconds doubling to 8
+   minutes) and parks on the fifth try. Parked deliveries show in Portal, Organization, App
+   deliveries, with the audited retry of section 8.
+7. **The previous pull and manual paths stay.** A live route adds a wake with a typed fact. It
+   removes no feed, timer or button.
+
+### 9.2 Live routes
+
+| Event                   | Source transaction                            | Live destination and effect                                                                     | Duplicate rule                                                                         | Not live yet                                                                                                                                                         |
+| ----------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shipment.confirmed.v1` | WMS `shipOne` (Shipped and Partially Shipped) | Pulse: warehouse pull (`syncWms`), which stores shipped units and label cost per client and day | `wms:shipped:<clientId>:<date>` and `wms:label:<clientId>:<date>`; the feed pull stays | CRM: shipments are a live read on the deal, so a stored activity would show each one twice. Ledger: bills come from WMS bills, so a shipment charge would bill twice |
+
+An order ships once, so there is one event per order. The payload carries the label cost. It is
+delivered only to Pulse, which already reads that cost from the warehouse.
+
+### 9.3 Open
+
+- Closed workflow deliveries have no retention job yet. Bills and quotes expire after 90 days
+  (`expireBillsSql`, `expireQuotesSql`); signals, workflow events and feeds do not.
+- A Pulse pull that finds its lease taken counts as a failed try, as it does for signals. Five
+  busy tries in a row park the delivery.
