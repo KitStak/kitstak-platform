@@ -83,7 +83,7 @@ export async function uploadAttachment(ctx: DomainContext, input: UploadInput): 
       `projects/${ctx.orgId}/${projectId}/${crypto.randomUUID()}-${name}`,
       Buffer.from(input.bytes),
       {
-        // Vercel refuses this for a store that was created as public, so a file can never land in one.
+        // This has to match how the store was made, so the store must be a private one.
         access: 'private',
         contentType,
         token: env.BLOB_READ_WRITE_TOKEN,
