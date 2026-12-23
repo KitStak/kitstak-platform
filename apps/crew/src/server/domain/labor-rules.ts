@@ -250,12 +250,23 @@ export const saveLaborRules = scoped(async function saveLaborRules(
   const { site, from } = first;
   // Two days on: a night shift can count for the next day, and another site can be a day ahead.
   const through = weekStartOf(addDays(todayInZone(site.timezone), 2), site.weekStart);
-  await inTx((tx) => waitForHoursBeingSaved(tx, ctx.orgId, from, through));
-  const missed = await inTx(async (tx) => {
-    await lockAllApprovals(tx, ctx.orgId);
-    return rebuildSiteFrom(tx, ctx.orgId, site.id, from, done);
-  });
-  return { id: first.id, rebuilt: first.rebuilt + missed };
+  try {
+    await inTx((tx) => waitForHoursBeingSaved(tx, ctx.orgId, from, through));
+    const missed = await inTx(async (tx) => {
+      await lockAllApprovals(tx, ctx.orgId);
+      return rebuildSiteFrom(tx, ctx.orgId, site.id, from, done);
+    });
+    return { id: first.id, rebuilt: first.rebuilt + missed };
+  } catch (error) {
+    console.error('[crew] time cards not checked after a rule save', {
+      orgId: ctx.orgId,
+      siteId: site.id,
+      error,
+    });
+    throw conflict(
+      'The rules are saved, but a time card saved at the same moment may still use the old ones. Save the rules once more to update it.',
+    );
+  }
 });
 
 export interface PreviewDay {

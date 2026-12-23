@@ -3,7 +3,7 @@
  * The approval then holds the hours the other save left behind, or the other save is refused (KC005).
  */
 import pg from 'pg';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
 import { withOrg } from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
@@ -15,6 +15,7 @@ import {
   databaseReady,
   TEST_DATABASE_URL,
   waitsForApprovalLock,
+  waitsForLock,
   type TestOrg,
 } from '@/test/db';
 import { todayInZone, type DomainContext } from './_shared';
@@ -27,7 +28,12 @@ import { clearSampleData } from './sample-data';
 import { ensureSetup } from './settings';
 import { cancelTimeOff, decideTimeOff, requestTimeOff } from './time-off';
 import { ensureTimeOffTypes } from './time-off-core';
-import { hoursHash, siteWeekDays } from './week-hours';
+import { hoursHash, siteWeekDays, waitForHoursBeingSaved } from './week-hours';
+
+vi.mock('./week-hours', async (original) => {
+  const real = await original<typeof import('./week-hours')>();
+  return { ...real, waitForHoursBeingSaved: vi.fn(real.waitForHoursBeingSaved) };
+});
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 
@@ -257,28 +263,88 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
       'select rules_id as "rulesId" from crew.time_days where org_id = $1 and person_id = $2 and work_date = $3',
       [org.orgId, person, date],
     );
-  const settled = (work: Promise<unknown>, ms = 1500) =>
-    Promise.race([work.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, ms))]);
+  /** Until the rule is committed, or the save waits for the punch: then the punch can finish. */
+  const ruleCommitted = async (save: Promise<unknown>) => {
+    let done = false;
+    void save.then(
+      () => (done = true),
+      () => (done = true),
+    );
+    for (let tries = 0; tries < 400 && !done; tries += 1) {
+      const [row] = await org.query<{ saved: boolean }>(
+        'select exists (select 1 from crew.site_rules where org_id = $1) as saved',
+        [org.orgId],
+      );
+      if (row!.saved) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    if (!done) throw new Error('The rule was not saved in time.');
+  };
 
   it('rebuilds the card of a first punch that was still being saved when the rule was (F-187)', async () => {
     await org.query('delete from crew.site_rules where org_id = $1', [org.orgId]);
     const finish = await heldPunch('in', `${day(2)}T07:00:00Z`);
     const save = saveLaborRules(owner, { siteId: site, effectiveFrom: WEEK, rules: FEDERAL });
-    await settled(save);
+    await ruleCommitted(save);
     await finish();
     const { id } = await save;
     expect(await rulesOfCard(day(2))).toEqual([{ rulesId: id }]);
   });
+
+  const waitsForTable = async (table: string) => {
+    for (let tries = 0; tries < 200; tries += 1) {
+      const [row] = await org.query<{ waiting: boolean }>(
+        `select exists (select 1 from pg_locks where not granted and relation = ('crew.' || $1)::regclass) as waiting`,
+        [table],
+      );
+      if (row!.waiting) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error(`Nothing waited for ${table}.`);
+  };
+  const waitsForPersonLock = (save: Promise<unknown>) => waitsForLock(org, save, [`crew-punch:${person}`]);
 
   it('gives a card that a punch was changing the new rule as well (F-187)', async () => {
     await org.query('delete from crew.site_rules where org_id = $1', [org.orgId]);
     await tap(`${day(2)}T07:00:00Z`);
     const finish = await heldPunch('out', `${day(2)}T15:00:00Z`);
     const save = saveLaborRules(owner, { siteId: site, effectiveFrom: WEEK, rules: FEDERAL });
-    await settled(save);
+    await waitsForPersonLock(save);
     await finish();
     const { id } = await save;
     expect(await rulesOfCard(day(2))).toEqual([{ rulesId: id }]);
+  });
+
+  it('gives a card that time off was changing the new rule as well (F-187)', async () => {
+    await org.query('delete from crew.site_rules where org_id = $1', [org.orgId]);
+    await tap(`${day(2)}T07:00:00Z`);
+    // Another connection holds the time off ledger, so the time off stops halfway with its locks taken.
+    await other.query('lock table crew.time_off_ledger in share mode');
+    const off = askTimeOff(true);
+    await waitsForTable('time_off_ledger');
+    const save = saveLaborRules(owner, { siteId: site, effectiveFrom: WEEK, rules: FEDERAL });
+    await waitsForPersonLock(save);
+    await other.query('commit');
+    await off;
+    const { id } = await save;
+    expect(await rulesOfCard(day(2))).toEqual([{ rulesId: id }]);
+    expect(await rulesOfCard(day(4))).toEqual([{ rulesId: id }]);
+  });
+
+  it('says the rules are saved when only the second look at the cards fails (F-187)', async () => {
+    await org.query('delete from crew.site_rules where org_id = $1', [org.orgId]);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(waitForHoursBeingSaved).mockRejectedValueOnce(new Error('connection lost'));
+    const save = () => saveLaborRules(owner, { siteId: site, effectiveFrom: WEEK, rules: FEDERAL });
+    await expect(save()).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining('The rules are saved'),
+    });
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+    const rules = await org.query('select id from crew.site_rules where org_id = $1', [org.orgId]);
+    expect(rules).toHaveLength(1);
+    await expect(save()).resolves.toMatchObject({ id: (rules[0] as { id: string }).id });
   });
 
   it('does not hold a punch of another week', async () => {
