@@ -20,7 +20,8 @@ import {
 import { taskKey } from '@/lib/task-key';
 import type { TaskKind } from '@/lib/constants';
 import type { TaskRef, TaskSummary } from '@/lib/types';
-import { isoRequired, iso } from './_shared';
+import { isoRequired, iso, type DomainContext } from './_shared';
+import { visibleProjectIds } from './access';
 
 /** Correlated aggregates, aliased so the outer query can read them. */
 const labelIdsSql = sql<
@@ -179,14 +180,19 @@ export async function selectTaskSummary(
   return row ?? null;
 }
 
-/** Lightweight refs (dependencies, parents). */
-export async function selectTaskRefs(
-  taskIds: readonly string[],
-  executor: Executor = db,
-): Promise<Map<string, TaskRef>> {
-  if (taskIds.length === 0) return new Map();
-  const rows = await executor
+export interface TaskRefs {
+  /** The tasks the reader can open, by id. */
+  readonly refs: ReadonlyMap<string, TaskRef>;
+  /** Tasks that exist but the reader cannot open. Show how many, never which (F-190). */
+  readonly hidden: ReadonlySet<string>;
+}
+
+/** Lightweight refs (dependencies, parents, requests), split by what the reader can open. */
+export async function selectTaskRefs(ctx: DomainContext, taskIds: readonly string[]): Promise<TaskRefs> {
+  if (taskIds.length === 0) return { refs: new Map(), hidden: new Set() };
+  const rows = await db
     .select({
+      readable: sql<boolean>`${inArray(tasks.projectId, visibleProjectIds(ctx))}`,
       id: tasks.id,
       projectId: tasks.projectId,
       projectKey: projects.key,
@@ -199,7 +205,11 @@ export async function selectTaskRefs(
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .innerJoin(statuses, eq(statuses.id, tasks.statusId))
     .where(and(inArray(tasks.id, [...new Set(taskIds)]), isNull(tasks.deletedAt)));
-  return new Map(
-    rows.map((row) => [row.id, { ...row, key: taskKey(row.projectKey, row.number) } satisfies TaskRef]),
-  );
+  const refs = new Map<string, TaskRef>();
+  const hidden = new Set<string>();
+  for (const { readable, ...row } of rows) {
+    if (readable) refs.set(row.id, { ...row, key: taskKey(row.projectKey, row.number) });
+    else hidden.add(row.id);
+  }
+  return { refs, hidden };
 }
