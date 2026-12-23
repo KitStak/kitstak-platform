@@ -26,6 +26,7 @@
     "./wms-bills": "./src/wms-bills.ts",
     "./wms-provision": "./src/wms-provision.ts",
     "./wms-access": "./src/wms-access.ts",
+    "./wms-client-access": "./src/wms-client-access.ts",
     "./wms-permission-catalog": "./src/wms-permission-catalog.ts",
     "./units": "./src/units.ts",
     "./record-links": "./src/record-links.ts",
