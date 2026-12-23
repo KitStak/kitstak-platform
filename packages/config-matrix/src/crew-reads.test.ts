@@ -14,6 +14,7 @@ it('pairs each direct Crew GET with its real permission and response format', ()
     'import/:id/errors.csv',
     'export/attendance.csv',
     'export/certifications.csv',
+    'export/everything.zip',
     'export/hours.csv',
     'export/people.csv',
     'export/plan_inputs.csv',
@@ -38,8 +39,9 @@ it('pairs each direct Crew GET with its real permission and response format', ()
       'utf8',
     );
     const csv = spec.path.endsWith('.csv');
-    expect('format' in spec ? spec.format : undefined).toBe(csv ? 'csv' : undefined);
-    const wrapper = csv ? 'csvRoute' : path.endsWith('/files/[id]') ? 'apiFileRoute' : 'apiRoute';
+    const zip = spec.path.endsWith('.zip');
+    expect('format' in spec ? spec.format : undefined).toBe(csv ? 'csv' : zip ? 'zip' : undefined);
+    const wrapper = csv ? 'csvRoute' : zip || path.endsWith('/files/[id]') ? 'apiFileRoute' : 'apiRoute';
     expect(source).toMatch(new RegExp('export const GET = ' + wrapper + '(?:<[^>]+>)?\\('));
     const checks = spec.permission.split(' | ').map((permission) => "'" + permission + "'");
     expect(source).toContain(
@@ -51,10 +53,10 @@ it('pairs each direct Crew GET with its real permission and response format', ()
 it('covers the seeded Crew roles, distinguishing workspace and product viewers and both supervisor scopes', () => {
   expect(new Set(crewScenarios.map(([fixture]) => fixture.email)).size).toBe(11);
   expect(new Set(crewScenarios.map(([, role]) => role)).size).toBe(11);
-  expect(crewScenarios.flatMap(([, , ...checks]) => checks)).toHaveLength(166);
+  expect(crewScenarios.flatMap(([, , ...checks]) => checks)).toHaveLength(177);
   const allowed: Record<string, number> = {
-    owner: 12,
-    'synthetic-admin': 12,
+    owner: 13,
+    'synthetic-admin': 13,
     supervisor: 12,
     'northwind-supervisor': 12,
     payroll: 12,

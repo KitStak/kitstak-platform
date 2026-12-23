@@ -69,6 +69,39 @@ select org_id,event_id,consumer,${actor.userId},attempts,reason from reset retur
     );
   });
 }
+/**
+ * Close one parked delivery without running it, whatever parked it. The receipt reads `dismissed`
+ * and is done, and the record of who did it keeps the reason it was parked for.
+ */
+export function dismissDelivery(
+  db: Executor,
+  actor: DirectoryActor,
+  id: string,
+  parked: string,
+  consumer: string,
+) {
+  return db.transaction(async (tx) => {
+    await authorizeDirectory(tx, actor);
+    return (
+      (
+        await queryRows(
+          tx,
+          sql`with failed as (
+select d.org_id,d.event_id,d.consumer,d.attempts,d.reason from core.event_deliveries d join core.event_outbox e
+on (e.org_id,e.id)=(d.org_id,d.event_id)
+where d.org_id=${actor.orgId} and d.event_id=${id}::uuid and ${recoverable} and d.consumer=${consumer}
+and d.parked_at=${parked}::timestamptz and d.processed_at is null for update of d
+), closed as (
+update core.event_deliveries d set processed_at=now(),parked_at=null,reason='dismissed' from failed f
+where d.event_id=f.event_id and d.org_id=f.org_id and d.consumer=f.consumer
+returning f.org_id,f.event_id,f.consumer,f.attempts,f.reason)
+insert into core.event_recoveries(org_id,event_id,consumer,actor_id,attempts,reason)
+select org_id,event_id,consumer,${actor.userId},attempts,'dismissed:'||coalesce(reason,'unknown') from closed returning id`,
+        )
+      ).length === 1
+    );
+  });
+}
 // Closed transport records only. Business documents have independent retention rules.
 export const expireBillsSql = `with eligible as (
 select e.id from core.event_outbox e where e.org_id=$1 and e.source='wms'

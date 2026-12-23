@@ -8,6 +8,8 @@ export function inboxRecovery(
   table: SQL,
   eligible: SQL,
   reset: SQL,
+  /** What marks a row done in this inbox, so a dismissed row is never taken or listed again. */
+  close: SQL,
   blocked: SQL = sql`false`,
 ) {
   return {
@@ -48,6 +50,27 @@ export function inboxRecovery(
         )
         insert into core.event_recoveries(org_id,event_id,consumer,actor_id,attempts,reason)
         select org_id,id,${consumer},${actor.userId},attempts,'legacy_handler_failed' from reset returning id`,
+        );
+        return audit.length === 1;
+      });
+    },
+    /** Closes one observed failure without running it. A row a newer delivery replaced may go too. */
+    dismiss(db: Executor, actor: DirectoryActor, id: string, generation: string) {
+      return db.transaction(async (tx) => {
+        await authorizeDirectory(tx, actor);
+        const audit = await queryRows(
+          tx,
+          sql`
+        with failed as (
+          select id,org_id,attempts from ${table} parked
+          where org_id=${actor.orgId} and id=${id}::uuid and xmin::text=${generation}
+          and (${eligible}) for update
+        ), closed as (
+          update ${table} e set ${close} from failed f
+          where e.id=f.id and e.org_id=f.org_id returning f.id,f.org_id,f.attempts
+        )
+        insert into core.event_recoveries(org_id,event_id,consumer,actor_id,attempts,reason)
+        select org_id,id,${consumer},${actor.userId},attempts,'dismissed:legacy_handler_failed' from closed returning id`,
         );
         return audit.length === 1;
       });

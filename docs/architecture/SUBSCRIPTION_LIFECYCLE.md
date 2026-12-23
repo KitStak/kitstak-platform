@@ -313,6 +313,23 @@ None of these is an AF finding yet. Severity uses the `CURRENT_STATE.md` scale.
 | SL-10 | low    | A `past_due` row with no start date gives app access locked, while the plan phase for the same subscription is `unpaid` (view only). Target: view only. Fix in progress: F-124 (#240)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `packages/entitlements/src/read.ts:197`; `packages/billing/src/plan-state.ts:258`                                                                                                          |
 | SL-11 | medium | Buying a plan does not end a manual grant. The sync skips a row that is `manual` and `active` and removes only `stripe` rows, so an org on go-live manual grants that buys a plan stays full after checkout, a failed payment and a cancel, and pays for apps whose access billing never governs. Today the only hand back is a staff revoke that the next Stripe sync overwrites (SL-9); F-124 (#240) adds `releaseModule`, which ends a manual grant so the next trial or billing write takes the row. Target: checkout hands back to billing the manual grants of the apps it buys, in the same sync and audited; grants of apps not bought stay until staff end them | `packages/entitlements/src/write.ts:49-52`; `packages/billing/src/server/sync.ts:402-425`; `packages/billing/src/server/sync.test.ts:366`; `packages/billing/scripts/backfill-lib.ts:1-14` |
 
+**Closed by T-26 (LIFE-06).**
+
+- **SL-5 (AF-66).** The CRM trash is never emptied below full access. `trashHoldUntil`
+  (`apps/crm/src/server/services/admin-policy.ts`) holds it while CRM is view only or locked, and when the access read
+  fails; `purgeExpiredTrash` deletes nothing while the hold is on. Back in full, the hold ends 7 days after the plan
+  row last changed (`TRASH_RESTORE_WINDOW_DAYS`), so a returning organization always has a week to restore what it
+  could not restore while away. The purge date each entry shows moves with the hold, so the Trash page keeps listing
+  held entries. A renewal also moves the plan row, which only ever delays a purge. Deleting by hand stays a write, so
+  the plan gate refuses it below full.
+- **SL-6 (AF-67).** F-120 (#234) closed the customer path: Better Auth's delete endpoint is refused on every app. What
+  was left is closed here. No runtime database role may delete or truncate `core.organization`
+  (`deploy/tenant-guards/runtime.sql` revokes both and refuses to finish if a service login still can; the nightly
+  isolation rehearsal tries it for every service). No application source deletes an organization:
+  `packages/db/src/org-delete-paths.test.ts` reads every app and package and allows only tests and the two local
+  seeds, each of which refuses production. Closing an organization stays a reviewed data fix run by a person
+  (`docs/DEPLOYMENT.md`); the self-service soft close of LC-9 is not built.
+
 ### 3.9 Lowering a plan quantity (TR-21)
 
 Seats, warehouses and Crew people are quantities on the plan, not apps, so lowering one never changes an access level.
