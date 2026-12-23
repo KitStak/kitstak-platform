@@ -52,6 +52,37 @@ describe('apiFetch', () => {
     expect(apiErr.fieldMessage('name')).toBe('Required');
   });
 
+  it('reads the API error contract, with or without the older keys next to it', async () => {
+    const error = { code: 'VALIDATION', message: 'Invalid input', fields: { name: 'Required' } };
+    fetchMock.mockResolvedValueOnce(
+      json(400, {
+        success: false,
+        error,
+        code: 'VALIDATION',
+        fieldErrors: { name: ['Required', 'Too short'] },
+        requestId: 'r1',
+        planUrl: 'https://portal.test/plan',
+      }),
+    );
+    const full = (await apiFetch('/api/x').catch((e: unknown) => e)) as ApiError;
+    expect([full.code, full.status, full.message, full.requestId, full.planUrl]).toEqual([
+      'VALIDATION',
+      400,
+      'Invalid input',
+      'r1',
+      'https://portal.test/plan',
+    ]);
+    expect(full.fieldErrors).toEqual({ name: ['Required', 'Too short'] });
+
+    fetchMock.mockResolvedValueOnce(json(400, { success: false, error }));
+    const bare = (await apiFetch('/api/x').catch((e: unknown) => e)) as ApiError;
+    expect([bare.code, bare.message, bare.fieldMessage('name')]).toEqual([
+      'VALIDATION',
+      'Invalid input',
+      'Required',
+    ]);
+  });
+
   it('mutations carry no CSRF token header (retired — same-origin check server-side)', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { success: true, data: { ok: true } }));
     await apiFetch('/api/x', { method: 'POST', body: { a: 1 } });

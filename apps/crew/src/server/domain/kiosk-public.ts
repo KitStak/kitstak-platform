@@ -682,10 +682,20 @@ export async function kioskPunch(
 
   return withOrg(device.orgId, async () => {
     const [person] = await db
-      .select({ id: people.id, pinHash: people.pinHash })
+      .select({ id: people.id, pinHash: people.pinHash, status: people.status, endDate: people.endDate })
       .from(people)
       .where(and(eq(people.orgId, device.orgId), eq(people.id, personId!), isNull(people.deletedAt)));
     if (!person) throw invalid('That person is not on this tablet.');
+    // The same rule as identify: an ended person does not punch, even inside the 2 minutes their
+    // person token still verifies. A punch saved on the tablet is kept when its time is on or
+    // before the end date, because that tap really happened (SPEC 6.2); one timed later is refused.
+    if (person.status === 'ended') {
+      const workedBeforeEnd =
+        Boolean(input.queued) &&
+        person.endDate !== null &&
+        todayInZone(device.timezone, at) <= person.endDate;
+      if (!workedBeforeEnd) throw invalid('That person is not on this tablet.');
+    }
     const queuedNeedsPin = input.queued
       ? input.queued.via !== 'badge' || device.identifyMode === 'badge_pin'
       : false;

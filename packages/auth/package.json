@@ -17,12 +17,14 @@
     "./sign-in-block": "./src/sign-in-block.ts",
     "./front-door": "./src/front-door.ts",
     "./domain-errors": "./src/domain-errors.ts",
+    "./action-runner": "./src/action-runner.ts",
     "./org-metadata": "./src/org-metadata.ts",
     "./org-delete-guard": "./src/org-delete-guard.ts",
     "./org-metadata-guard": "./src/org-metadata-guard.ts",
     "./request-context": "./src/request-context.ts",
     "./request-guards": "./src/request-guards.ts",
     "./csp": "./src/content-security-policy.ts",
+    "./server-env": "./src/server-env.ts",
     "./vercel-preview": "./src/vercel-preview.ts"
   },
   "scripts": {
@@ -34,8 +36,10 @@
     "@kitstak/contracts": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/permissions": "workspace:*",
+    "@kitstak/ui": "workspace:*",
     "bcryptjs": "^3.0.3",
-    "better-auth": "^1.7.30"
+    "better-auth": "^1.7.30",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4",
