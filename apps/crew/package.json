@@ -28,6 +28,7 @@
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/mail": "workspace:*",
+    "@kitstak/notifications": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",

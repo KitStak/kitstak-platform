@@ -33,7 +33,11 @@ export const activity = crewSchema.table('activity', {
   createdAt: createdAt(),
 });
 
-/** Stored as `{ kind, params }` and rendered per reader (the Pulse renderReason pattern). */
+/**
+ * No longer read or written: notices live in `core.notification_items` through `@kitstak/notifications`
+ * (migration 0021). The table stays for one release, with a trigger that copies forward what the
+ * earlier release still writes, and is dropped in a later one.
+ */
 export const notifications = crewSchema.table('notifications', {
   ...base(),
   userId: uuid('user_id').notNull(),

@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
     '@kitstak/db',
     '@kitstak/entitlements',
     '@kitstak/mail',
+    '@kitstak/notifications',
     '@kitstak/ledger-bridge',
     '@kitstak/pm-bridge',
     '@kitstak/pulse-bridge',

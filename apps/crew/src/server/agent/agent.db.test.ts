@@ -438,7 +438,11 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     );
     expect(writes.filter((name) => !steps.some((step) => step.action === name))).toEqual([]);
     // Nothing was sent to anyone, and no week was published.
-    expect(await org.query('select 1 from crew.notifications where org_id = $1', [org.orgId])).toEqual([]);
+    expect(
+      await org.query("select 1 from core.notification_items where app = 'crew' and org_id = $1", [
+        org.orgId,
+      ]),
+    ).toEqual([]);
     expect(
       await org.query(
         `select 1 from crew.schedule_weeks where org_id = $1 and (status = 'published' or publish_count > 0)`,
