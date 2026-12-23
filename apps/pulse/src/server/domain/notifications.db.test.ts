@@ -210,6 +210,11 @@ describe.skipIf(!ready)('Pulse notifications in core.notification_items', { time
       ),
     );
     expect(await copied()).toMatchObject({ read: true, away: true });
+    // The earlier release deletes it (sample data cleared, the alert removed); the copy goes too.
+    await withOrg(org.orgId, () =>
+      db.execute(sql`delete from pulse.notifications where org_id = ${org.orgId}::uuid and id = ${id}::uuid`),
+    );
+    expect(await copied()).toBeUndefined();
   });
 
   it('copies the rows that existed once, keeps their ids, and is safe to run again', async () => {

@@ -4,6 +4,8 @@
 --   2. While the earlier release still runs, every row it writes to pulse.notifications is copied
 --      forward, so nothing is lost between this migration and the deploy of the code that reads
 --      the core table. The trigger goes with the table when a later release drops it.
+--      A row it deletes (sample data cleared, "Delete all Pulse data", the alert or job removed)
+--      is removed from the core table too, so it does not come back after the deploy.
 --   3. The rows that exist are copied once, keeping their ids. Safe to run again.
 --   4. The alert and the job a notification is about move into params as _alertId and _jobId.
 -- pulse.notifications is left in place and is not written by the new code.
@@ -58,6 +60,27 @@ DROP TRIGGER IF EXISTS notifications_copy_forward ON pulse.notifications;
 --> statement-breakpoint
 CREATE TRIGGER notifications_copy_forward AFTER INSERT OR UPDATE ON pulse.notifications
   FOR EACH ROW EXECUTE FUNCTION pulse.notifications_copy_forward();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION pulse.notifications_delete_forward() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  DELETE FROM core.notification_items WHERE id = OLD.id AND app = 'pulse' AND org_id = OLD.org_id;
+  RETURN NULL;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION pulse.notifications_delete_forward() FROM PUBLIC;
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'pulse_app') THEN
+    GRANT EXECUTE ON FUNCTION pulse.notifications_delete_forward() TO pulse_app;
+  END IF;
+END $$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS notifications_delete_forward ON pulse.notifications;
+--> statement-breakpoint
+CREATE TRIGGER notifications_delete_forward AFTER DELETE ON pulse.notifications
+  FOR EACH ROW EXECUTE FUNCTION pulse.notifications_delete_forward();
 --> statement-breakpoint
 DO $$
 DECLARE
