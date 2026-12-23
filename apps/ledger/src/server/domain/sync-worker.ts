@@ -80,6 +80,10 @@ type QueueRow = {
   readonly local_id: string;
   readonly attempts: number;
   readonly doc_date: string | null;
+  /** The lease this claim took. A settle names it, so a worker that ran past it changes nothing (F-153). */
+  readonly lease: string;
+  /** The row as claimed. A post that queues the record again meanwhile changes it. */
+  readonly seen: string;
 };
 
 /** What one claimed row came to. */
@@ -625,7 +629,7 @@ export const claimRows = scoped(async function claimRows(
             order by ${RANK}, doc_date nulls last, created_at
             for update skip locked
             limit ${limit})
-        returning q.id, q.local_type, q.local_id, q.attempts, q.doc_date::text`,
+        returning q.id, q.local_type, q.local_id, q.attempts, q.doc_date::text, q.claimed_until::text as lease, q.updated_at::text as seen`,
   );
   return [...claimed.rows].sort((a, b) => {
     const rank = (row: QueueRow) => (isDocType(row.local_type) ? docRank(row.local_type) : 9);
@@ -633,14 +637,28 @@ export const claimRows = scoped(async function claimRows(
   });
 });
 
+/** The claimed row, while this worker still holds its lease. */
+const held = (ctx: DomainContext, row: QueueRow) =>
+  sql`org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid and parked_at is null and claimed_until = ${row.lease}::timestamptz`;
+
 async function done(ctx: DomainContext, row: QueueRow): Promise<void> {
-  // Only the claimed row goes: a post that queued the record again meanwhile made a new one.
-  await db.execute(
-    sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
+  const gone = await db.execute(
+    sql`delete from ledger.sync_queue where ${held(ctx, row)} and updated_at = ${row.seen}::timestamptz`,
   );
+  // A post queued the record again while it was being sent. That change still has to go, so the row
+  // stays and is only let go of.
+  if (!gone.rowCount)
+    await db.execute(
+      sql`update ledger.sync_queue set claimed_until = null, updated_at = now() where ${held(ctx, row)}`,
+    );
 }
 
-async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promise<'parked' | 'failed'> {
+/** `lost`: the lease ran out and another worker has the row, so this failure says nothing about it. */
+async function failed(
+  ctx: DomainContext,
+  row: QueueRow,
+  error: unknown,
+): Promise<'parked' | 'failed' | 'lost'> {
   const message = isSyncError(error)
     ? error.message
     : 'Something went wrong on our side while sending. Ledger tries again on its own.';
@@ -652,11 +670,15 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
   const doc = isDocType(row.local_type)
     ? await buildSyncDoc(db, ctx, row.local_type, row.local_id).catch(() => null)
     : null;
-  await db.transaction(async (tx) => {
+  const settled = await db.transaction(async (tx) => {
+    const set = step.park
+      ? sql`parked_at = now()`
+      : sql`next_try_at = now() + make_interval(mins => ${step.delayMinutes})`;
+    const kept = await tx.execute(
+      sql`update ledger.sync_queue set attempts = ${attempts}, ${set}, claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where ${held(ctx, row)}`,
+    );
+    if (!kept.rowCount) return false;
     if (step.park) {
-      await tx.execute(
-        sql`update ledger.sync_queue set attempts = ${attempts}, parked_at = now(), claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
-      );
       await logActivity(tx, ctx, {
         verb: 'sync.failed',
         entityType: row.local_type,
@@ -664,11 +686,6 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
         after: { error: message, attempts, label: doc?.label ?? null },
       });
       await notifySyncManagers(tx, ctx, 'sync.parked', { label: doc?.label ?? 'A record', error: message });
-    } else {
-      await tx.execute(
-        sql`update ledger.sync_queue set attempts = ${attempts}, next_try_at = now() + make_interval(mins => ${step.delayMinutes}), claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now()
-             where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
-      );
     }
     await saveObject(tx, ctx, {
       localType: row.local_type,
@@ -678,7 +695,9 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
       docDate: doc?.date ?? row.doc_date,
       lastError: message,
     });
+    return true;
   });
+  if (!settled) return 'lost';
   return step.park ? 'parked' : 'failed';
 }
 
@@ -686,8 +705,8 @@ async function release(ctx: DomainContext, rows: readonly QueueRow[], delaySecon
   if (rows.length === 0) return;
   await db.execute(
     sql`update ledger.sync_queue set claimed_until = null, next_try_at = now() + make_interval(secs => ${delaySeconds}), updated_at = now()
-         where org_id = ${ctx.orgId}::uuid and id in (${sql.join(
-           rows.map((row) => sql`${row.id}::uuid`),
+         where org_id = ${ctx.orgId}::uuid and parked_at is null and (id, claimed_until) in (${sql.join(
+           rows.map((row) => sql`(${row.id}::uuid, ${row.lease}::timestamptz)`),
            sql`, `,
          )})`,
   );
@@ -735,6 +754,7 @@ export const runSyncWorker = scoped(async function runSyncWorker(
         break;
       }
       const outcome = await failed(ctx, row, error);
+      if (outcome === 'lost') continue;
       if (outcome === 'parked') counts.parked += 1;
       else counts.failed += 1;
       errors.push({

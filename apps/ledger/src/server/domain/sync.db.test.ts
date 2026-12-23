@@ -50,7 +50,7 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { QboSandbox } from '@/test/qbo-sandbox';
 import { disconnect, finishConnect, startConnect, startFresh } from './sync-connection';
 import { mappingWizard, saveMapping } from './sync-mapping';
-import { enqueueForEntry } from './sync-outbox';
+import { enqueueForEntry, enqueueSync } from './sync-outbox';
 import {
   bringIntoLedger,
   ignoreRemote,
@@ -1130,6 +1130,106 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
       expect(await claimRows(w.owner, 10)).toEqual([]);
       await due();
       await run();
+    },
+    WIDE.timeout,
+  );
+
+  // F-153: a worker can wait on QuickBooks past its five minute lease, and another then takes the row.
+  /** Runs a worker whose first write to QuickBooks does `during` before it gets `answer`. */
+  const slowRun = async (during: () => Promise<void>, answer?: () => Response) => {
+    let first = true;
+    const provider = new Proxy(sandbox, {
+      get: (target, key) =>
+        key === 'fetch'
+          ? async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+              const isWrite = init?.method === 'POST' && String(input).includes('/invoice');
+              if (!isWrite || !first) return target.fetch(input, init);
+              first = false;
+              await during();
+              return answer ? answer() : target.fetch(input, init);
+            }
+          : Reflect.get(target, key, target),
+    });
+    return runSyncWorker(w.owner, { limit: 500, provider: QboSandbox.prototype.provider.call(provider) });
+  };
+  const leaseRunsOut = () =>
+    w.org.query(
+      "update ledger.sync_queue set claimed_until = now() - interval '1 second' where org_id = $1",
+      [w.org.orgId],
+    );
+
+  it(
+    'a worker that ran past its lease does not mark a record failed that another worker sent',
+    async () => {
+      const id = await sendNewInvoice(w, inM(24), '31.00');
+      const invoices = sandbox.count('Invoice');
+      const late = await slowRun(
+        async () => {
+          await leaseRunsOut();
+          expect((await run()).pushed).toBe(1);
+        },
+        () => new Response('{}', { status: 503 }),
+      );
+      expect(late).toMatchObject({ pushed: 0, failed: 0, parked: 0 });
+      expect(sandbox.count('Invoice')).toBe(invoices + 1);
+      expect((await objects('invoice')).find((row) => row.local_id === id)).toMatchObject({
+        status: 'synced',
+        last_error: null,
+      });
+      expect((await queue()).filter((row) => row.local_id === id)).toEqual([]);
+    },
+    WIDE.timeout,
+  );
+
+  it(
+    'a worker that ran past its lease does not take the row from the worker that holds it',
+    async () => {
+      const id = await sendNewInvoice(w, inM(24), '32.00');
+      const row = async () =>
+        (
+          await w.org.query(
+            'select attempts, claimed_until::text, parked_at, last_error, next_try_at::text from ledger.sync_queue where org_id = $1 and local_id = $2',
+            [w.org.orgId, id],
+          )
+        )[0];
+      // A failure, a rate limit and a success each come back after another worker claimed the row.
+      const answers = [
+        () => new Response('{}', { status: 503 }),
+        () => new Response('{}', { status: 429, headers: { 'retry-after': '30' } }),
+        undefined,
+      ];
+      for (const answer of answers) {
+        await due();
+        let holder: unknown;
+        await slowRun(async () => {
+          await leaseRunsOut();
+          expect(await claimRows(w.owner, 500)).toHaveLength(1);
+          holder = await row();
+        }, answer);
+        expect(holder).toBeDefined();
+        expect(await row()).toEqual(holder);
+      }
+      await due();
+      await run();
+      expect(await row()).toBeUndefined();
+    },
+    WIDE.timeout,
+  );
+
+  it(
+    'a record queued again while it is being sent is sent again',
+    async () => {
+      const id = await sendNewInvoice(w, inM(24), '33.00');
+      await slowRun(async () => {
+        await db.transaction((tx) => enqueueSync(tx, w.owner, 'invoice', id, inM(24)));
+      });
+      const waiting = (await queue()).filter((row) => row.local_id === id);
+      expect(waiting).toMatchObject([{ attempts: 0, parked_at: null }]);
+      // Free to take at once: nothing waits out the first worker's lease.
+      expect(await claimRows(w.owner, 500)).toHaveLength(1);
+      await due();
+      await run();
+      expect((await queue()).filter((row) => row.local_id === id)).toEqual([]);
     },
     WIDE.timeout,
   );
