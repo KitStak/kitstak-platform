@@ -1,0 +1,379 @@
+/**
+ * "Export everything" against the local database (T-26, LIFE-04), through the real route handler,
+ * plan gate and permission check, with only the session and the plan level stood in:
+ *
+ *   - the ZIP holds this workspace's rows, read in pages, and none of another workspace's;
+ *   - no hash, key or file body is in it, and formula like text is guarded;
+ *   - a supervisor, a payroll person, a viewer and a person with no role get 403, and nothing is read;
+ *   - a view only workspace can export, a locked one cannot (402);
+ *   - a reader without pay or private rights gets the ZIP without those files and columns;
+ *   - the export is written to the activity log.
+ * Runs with the database guard on when it is ready. Skipped with no database.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ModuleAccess } from '@kitstak/entitlements';
+import { parseCsv } from '@/lib/csv/parse';
+import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+import type { DomainContext } from './_shared';
+
+const mocks = vi.hoisted(() => ({
+  readers: new Map<string, unknown>(),
+  plan: new Map<string, string>(),
+  auditDenied: vi.fn(async () => undefined),
+}));
+vi.mock('@/server/session', () => ({
+  getApiContext: async (request: Request) =>
+    mocks.readers.get(request.headers.get('x-test-reader') ?? '') ?? null,
+  auditDenied: mocks.auditDenied,
+}));
+vi.mock('@/server/entitlements', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/server/entitlements')>();
+  return {
+    ...real,
+    // The plan level under test, decided per workspace; the real `assertPlanAllows` reads it.
+    orgCrewAccess: async (org: { id: string }) => (mocks.plan.get(org.id) ?? 'full') as ModuleAccess,
+  };
+});
+
+const { GET } = await import('@/app/api/v1/export/everything.zip/route');
+const { EVERYTHING_FILES, EXPORT_PAGE_SIZE, exportEverything, mayExportEverything } =
+  await import('./export-everything');
+const { dbGuardStatus } = await import('@/server/db/system');
+const { withOrg } = await import('@/server/db/scope');
+const { crewAccessFor } = await import('./access');
+const { createPerson } = await import('./people');
+const { setMemberRole } = await import('./roles');
+const { ensureSetup } = await import('./settings');
+
+const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
+const TZ = 'America/Chicago';
+
+/** Reads a stored (not compressed) ZIP back into its files. */
+function unzip(bytes: Uint8Array): Map<string, string> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = bytes.length - 22;
+  expect(view.getUint32(end, true)).toBe(0x06054b50);
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true);
+  const files = new Map<string, string>();
+  const decoder = new TextDecoder();
+  for (let i = 0; i < count; i += 1) {
+    expect(view.getUint32(at, true)).toBe(0x02014b50);
+    const size = view.getUint32(at + 24, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const local = view.getUint32(at + 42, true);
+    const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    files.set(
+      name,
+      new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(start, start + size)),
+    );
+    at += 46 + nameLength;
+  }
+  return files;
+}
+
+/** A CSV file as objects by header. */
+function table(csv: string | undefined): Record<string, string>[] {
+  expect(csv, 'the file is in the ZIP').toBeDefined();
+  expect(csv!.charCodeAt(0)).toBe(0xfeff);
+  const parsed = parseCsv(csv!, { delimiter: ',' });
+  expect(parsed.problems).toEqual([]);
+  return parsed.rows.map((row) =>
+    Object.fromEntries(parsed.headers.map((header, at) => [header, row[at] ?? ''])),
+  );
+}
+
+describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
+  let org: TestOrg;
+  let other: TestOrg;
+  let owner: DomainContext;
+  let admin: DomainContext;
+  let payroll: DomainContext;
+  let supervisor: DomainContext;
+  let viewer: DomainContext;
+  let nobody: DomainContext;
+  let otherOwner: DomainContext;
+  let site: string;
+  let otherSite: string;
+  let ana: string;
+
+  const register = (ctx: DomainContext) => {
+    mocks.readers.set(ctx.userId, {
+      session: null,
+      user: { id: ctx.userId, name: ctx.userName, email: `${ctx.userId}@crew-test.example` },
+      org: {
+        id: ctx.orgId,
+        name: ctx.orgSlug,
+        slug: ctx.orgSlug,
+        logo: null,
+        role: ctx.orgRole,
+        roleString: ctx.orgRole,
+      },
+      orgRole: ctx.orgRole,
+      orgs: [],
+    });
+    return ctx;
+  };
+  const download = (ctx: DomainContext) =>
+    GET(
+      new Request('https://crew.kitstak.test/api/v1/export/everything.zip', {
+        headers: { 'x-test-reader': ctx.userId },
+      }),
+      { params: Promise.resolve({}) },
+    );
+  const filesOf = async (response: Response) => unzip(new Uint8Array(await response.arrayBuffer()));
+  const exportsLogged = async (orgId: string) =>
+    (
+      await org.query<{ n: number }>(
+        "select count(*)::int as n from crew.activity where org_id = $1 and verb = 'export.everything'",
+        [orgId],
+      )
+    )[0]!.n;
+
+  beforeAll(async () => {
+    org = await createTestOrg('crew-everything');
+    other = await createTestOrg('crew-everything-b');
+    owner = register(await org.member('owner', 'Olive Owner'));
+    admin = register(await org.member('admin', 'Adam Admin'));
+    payroll = register(await org.member('member', 'Pia Payroll'));
+    supervisor = register(await org.member('member', 'Sue Supervisor'));
+    viewer = register(await org.member('member', 'Vic Viewer'));
+    nobody = register(await org.member('member', 'Ned Norole'));
+    otherOwner = register(await other.member('owner', 'Other Owner'));
+    site = (await ensureSetup(owner.orgId, { timezone: TZ })).defaultSite.id;
+    otherSite = (await ensureSetup(otherOwner.orgId, { timezone: TZ })).defaultSite.id;
+    await setMemberRole(owner, { userId: payroll.userId, role: 'payroll' });
+    await setMemberRole(owner, { userId: supervisor.userId, role: 'supervisor' });
+    await setMemberRole(owner, { userId: viewer.userId, role: 'viewer' });
+    ana = (
+      await createPerson(owner, {
+        number: '7001',
+        firstName: 'Ana',
+        lastName: 'Alvarez',
+        homeSiteId: site,
+        email: 'ana@example.com',
+        phone: '555-0101',
+        badge: 'BADGE-SECRET-7001',
+      })
+    ).id;
+    await createPerson(otherOwner, {
+      number: 'OTHR-77',
+      firstName: 'Zed',
+      lastName: 'Otherorg',
+      homeSiteId: otherSite,
+      email: 'zed-otherorg@example.com',
+    });
+    // Rows the domain would not let a test type: set straight in the tables.
+    await org.query(
+      `update crew.people set notes = '=HYPERLINK("http://evil.example","x")', pin_hash = 'PIN-HASH-SECRET' where id = $1`,
+      [ana],
+    );
+    await org.query('update crew.sites set geo_lat = 41.878100, geo_lng = -87.629800 where id = $1', [site]);
+    await org.query(
+      `insert into crew.person_private (org_id, person_id, emergency_name, emergency_phone) values ($1, $2, 'Eva Emergency', '555-0199')`,
+      [org.orgId, ana],
+    );
+    await org.query(
+      `insert into crew.person_pay (org_id, person_id, pay_type) values ($1, $2, 'hourly') on conflict do nothing`,
+      [org.orgId, ana],
+    );
+    await org.query(
+      `insert into crew.person_wages (org_id, person_id, effective_from, wage_cents) values ($1, $2, '2026-01-05', 2150)`,
+      [org.orgId, ana],
+    );
+    await org.query(
+      `insert into crew.attachments (org_id, owner_type, owner_id, name, content_type, size_bytes, storage, data)
+       values ($1, 'certification', $2, 'forklift-card.png', 'image/png', 9, 'db', 'FILE-BODY'::bytea)`,
+      [org.orgId, randomUUID()],
+    );
+    // More than one page in a table walked by id and in one walked by a two column key.
+    await org.query(
+      `insert into crew.plan_inputs (org_id, site_id, work_date, label, units)
+       select $1, $2, date '2026-01-01' + (n % 200), 'Paged work ' || n, n from generate_series(1, $3::int) as n`,
+      [org.orgId, site, EXPORT_PAGE_SIZE + 7],
+    );
+    await org.query(
+      `insert into crew.plan_days (org_id, site_id, work_date, indirect_hours)
+       select $1, $2, date '2020-01-01' + n, 1.5 from generate_series(1, $3::int) as n`,
+      [org.orgId, site, EXPORT_PAGE_SIZE + 5],
+    );
+    await other.query(
+      `insert into crew.plan_inputs (org_id, site_id, work_date, label, units) values ($1, $2, '2026-01-01', 'Otherorg work', 3)`,
+      [other.orgId, otherSite],
+    );
+    await other.query(
+      `insert into crew.person_wages (org_id, person_id, effective_from, wage_cents)
+       select $1, id, '2026-01-05', 9999 from crew.people where org_id = $1`,
+      [other.orgId],
+    );
+  });
+
+  afterAll(async () => {
+    mocks.readers.clear();
+    mocks.plan.clear();
+    await org?.destroy();
+    await other?.destroy();
+  });
+
+  it('gives an owner a ZIP of this workspace only, read in pages, with the download headers', async () => {
+    const response = await download(owner);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/zip');
+    expect(response.headers.get('content-disposition')).toMatch(
+      new RegExp(`^attachment; filename="crew-${org.slug}-\\d{4}-\\d{2}-\\d{2}\\.zip"$`),
+    );
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    const files = await filesOf(response);
+    expect([...files.keys()]).toEqual(['README.txt', ...EVERYTHING_FILES.map((file) => file.name)]);
+
+    const people = table(files.get('people.csv'));
+    expect(people.map((row) => row.number)).toEqual(['7001']);
+    expect(people[0]).toMatchObject({
+      id: ana,
+      first_name: 'Ana',
+      home_site_id: site,
+      email: 'ana@example.com',
+      phone: '555-0101',
+    });
+    expect(people[0]!.home_site_code).not.toBe('');
+    expect(table(files.get('people_private.csv'))[0]).toMatchObject({
+      person_id: ana,
+      person_number: '7001',
+      emergency_name: 'Eva Emergency',
+    });
+    expect(table(files.get('wages.csv'))).toEqual([
+      expect.objectContaining({ person_number: '7001', effective_from: '2026-01-05', wage_cents: '2150' }),
+    ]);
+    expect(
+      table(files.get('roles.csv'))
+        .map((row) => `${row.user_name}:${row.role}`)
+        .sort(),
+    ).toEqual(['Pia Payroll:payroll', 'Sue Supervisor:supervisor', 'Vic Viewer:viewer']);
+    expect(table(files.get('attachments.csv'))).toEqual([
+      expect.objectContaining({
+        name: 'forklift-card.png',
+        size_bytes: '9',
+        owner_type: 'certification',
+      }),
+    ]);
+
+    expect(files.get('labor_classes.csv')).toContain('wage_cents');
+    expect(files.get('settings.csv')).toContain('payroll_codes');
+
+    // Both page walks returned every row once.
+    const inputs = table(files.get('plan_inputs.csv'));
+    expect(inputs).toHaveLength(EXPORT_PAGE_SIZE + 7);
+    expect(new Set(inputs.map((row) => row.id)).size).toBe(EXPORT_PAGE_SIZE + 7);
+    const days = table(files.get('plan_days.csv'));
+    expect(days).toHaveLength(EXPORT_PAGE_SIZE + 5);
+    expect(new Set(days.map((row) => row.work_date)).size).toBe(EXPORT_PAGE_SIZE + 5);
+    expect(days[0]).toMatchObject({ site_id: site, indirect_hours: '1.50' });
+
+    // Nothing of the other workspace, and nothing secret.
+    const all = [...files.values()].join('\n');
+    for (const leak of [other.orgId, otherSite, 'Otherorg', 'OTHR-77', otherOwner.userId])
+      expect(all).not.toContain(leak);
+    for (const secret of ['PIN-HASH-SECRET', 'BADGE-SECRET-7001', 'FILE-BODY', 'pin_hash', 'badge_hash'])
+      expect(all).not.toContain(secret);
+    expect(all).not.toMatch(/token_hash|private_key|public_key|storage_key|ip_hash/);
+
+    // A formula like note has the apostrophe; a negative longitude stays a number.
+    expect(files.get('people.csv')).toContain(`"'=HYPERLINK(""http://evil.example"",""x"")"`);
+    expect(files.get('sites.csv')).toContain(',41.878100,-87.629800,');
+
+    const readme = files.get('README.txt')!;
+    expect(readme).toContain(`Workspace: ${org.slug}`);
+    for (const file of EVERYTHING_FILES) expect(readme).toContain(file.name);
+    expect(readme).toContain(`${EXPORT_PAGE_SIZE + 7} rows`);
+    expect(readme).not.toMatch(/[\u2013\u2014]|--/);
+  });
+
+  it('writes the export to the activity log', async () => {
+    const before = await exportsLogged(org.orgId);
+    const zip = await exportEverything(admin);
+    expect(await exportsLogged(org.orgId)).toBe(before + 1);
+    const [row] = await org.query<{ actor_id: string; meta: { files: string[]; rows: number } }>(
+      "select actor_id, meta from crew.activity where org_id = $1 and verb = 'export.everything' order by created_at desc limit 1",
+      [org.orgId],
+    );
+    expect(row!.actor_id).toBe(admin.userId);
+    expect(row!.meta.files).toEqual(zip.files.map((file) => file.name));
+    expect(await exportsLogged(other.orgId)).toBe(0);
+  });
+
+  it('refuses everyone who does not run Crew for every site with 403, and reads nothing', async () => {
+    const before = await exportsLogged(org.orgId);
+    mocks.auditDenied.mockClear();
+    for (const reader of [payroll, supervisor, viewer, nobody]) {
+      const response = await download(reader);
+      expect(response.status, reader.userName).toBe(403);
+      expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
+      expect(await mayExportEverything(reader)).toBe(false);
+    }
+    expect(mocks.auditDenied).toHaveBeenCalledTimes(4);
+    expect(await exportsLogged(org.orgId)).toBe(before);
+    expect(await mayExportEverything(owner)).toBe(true);
+    expect(await mayExportEverything(admin)).toBe(true);
+  });
+
+  it('refuses a supervisor whose Crew role is tied to one site', async () => {
+    await setMemberRole(owner, { userId: supervisor.userId, role: 'supervisor', siteIds: [site] });
+    expect((await download(supervisor)).status).toBe(403);
+    await setMemberRole(owner, { userId: supervisor.userId, role: 'supervisor' });
+  });
+
+  it('answers 401 with no session', async () => {
+    const response = await GET(new Request('https://crew.kitstak.test/api/v1/export/everything.zip'), {
+      params: Promise.resolve({}),
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it('lets a view only workspace export, and keeps a locked one locked', async () => {
+    mocks.plan.set(org.orgId, 'read_only');
+    try {
+      const response = await download(owner);
+      expect(response.status).toBe(200);
+      expect(table((await filesOf(response)).get('people.csv')).map((row) => row.number)).toEqual(['7001']);
+      // View only does not widen who may export.
+      expect((await download(supervisor)).status).toBe(403);
+      mocks.plan.set(org.orgId, 'locked');
+      const locked = await download(owner);
+      expect(locked.status).toBe(402);
+      expect(await locked.json()).toMatchObject({ error: { code: 'NOT_ENTITLED' } });
+    } finally {
+      mocks.plan.delete(org.orgId);
+    }
+  });
+
+  it('leaves pay and private files and columns out for a reader without those rights', async () => {
+    // No built in role runs Crew without pay and private sight, so the sight is stood in here.
+    const access = await import('./access');
+    const real = await withOrg(owner.orgId, () => crewAccessFor(owner));
+    const spy = vi
+      .spyOn(access, 'requireCrew')
+      .mockResolvedValue({ ...real, canSeePay: false, canSeePrivate: false });
+    try {
+      const files = unzip((await exportEverything(owner)).body);
+      for (const name of ['pay.csv', 'wages.csv', 'payroll_exports.csv', 'people_private.csv'])
+        expect(files.has(name), name).toBe(false);
+      const person = table(files.get('people.csv'))[0]!;
+      expect(person.number).toBe('7001');
+      expect(person).not.toHaveProperty('email');
+      expect(person).not.toHaveProperty('phone');
+      expect(files.get('labor_classes.csv')).not.toContain('wage_cents');
+      expect(files.get('settings.csv')).not.toContain('payroll_codes');
+      const all = [...files.values()].join('\n');
+      for (const hidden of ['Eva Emergency', 'ana@example.com', '555-0101'])
+        expect(all).not.toContain(hidden);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain('wages.csv is for people who may see pay, so it is left out.');
+      expect(readme).toContain('people.csv: email, phone left out');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
