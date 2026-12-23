@@ -4,7 +4,7 @@
  * not include is never read and never sent.
  */
 import { crewAtSite, type CrewAccess } from '@kitstak/crew-bridge';
-import { canCrew } from './permissions';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 
 /**
  * Whether this reader gets the time cards of a site (docs/crew/SPEC.md 3.2, "Punches and time
@@ -12,9 +12,17 @@ import { canCrew } from './permissions';
  * timesheet (`readTimesheet`) lists a site by the same rule, so "Hours this week" on Home follows
  * the Time page: a viewer gets neither.
  */
-export function seesSiteHours(access: CrewAccess, siteId: string): boolean {
+export function seesSiteHours(
+  reader: { readonly orgId: string; readonly userId: string },
+  access: CrewAccess,
+  siteId: string,
+): boolean {
   const atSite = crewAtSite(access, siteId);
-  return atSite.role === 'lead' || canCrew(atSite, 'hours:approve') || canCrew(atSite, 'punch:edit');
+  return (
+    atSite.role === 'lead' ||
+    crewAllows(reader, atSite, 'hours:approve') ||
+    crewAllows(reader, atSite, 'punch:edit')
+  );
 }
 
 export const HOME_SITE_TILES = ['onSite', 'notHereYet', 'hours'] as const;

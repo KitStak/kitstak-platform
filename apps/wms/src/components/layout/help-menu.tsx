@@ -7,7 +7,7 @@ import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui
 import { Kbd, KeyCombo } from '@/components/ui/kbd';
 import { useGotoShortcuts } from './goto-shortcuts';
 import { HeaderIconButton } from './header-icon-button';
-import { mergeShortcutRows, STATIC_SHORTCUTS } from './help-content';
+import { mergeShortcutRows, staticShortcutsFor, type GotoShortcut } from './help-content';
 import { HelpPanel, type HelpView } from './help-panel';
 import { HELP_EVENT, type HelpEventDetail } from './help-events';
 
@@ -24,9 +24,10 @@ function Alternatives({ items }: { readonly items: readonly React.ReactNode[] })
   );
 }
 
-function ShortcutsSheet() {
+function ShortcutsSheet({ goto }: { readonly goto: readonly GotoShortcut[] }) {
+  const fixed = staticShortcutsFor(goto);
   const rows = mergeShortcutRows(useShortcutList());
-  const groups = [...new Set([...rows.map((r) => r.group), ...STATIC_SHORTCUTS.map((s) => s.group)])];
+  const groups = [...new Set([...rows.map((r) => r.group), ...fixed.map((s) => s.group)])];
   return (
     <div className="space-y-4">
       {groups.map((group) => (
@@ -48,26 +49,28 @@ function ShortcutsSheet() {
                   />
                 </li>
               ))}
-            {STATIC_SHORTCUTS.filter((s) => s.group === group).map((s) => (
-              <li
-                key={s.description}
-                className="flex items-center justify-between px-3 py-2 text-sm text-body"
-              >
-                {s.description}
-                <Alternatives
-                  items={s.keys.map((seq) => (
-                    <span key={seq.join(' ')} className="inline-flex items-center gap-1">
-                      {seq.map((k, i) => (
-                        <React.Fragment key={`${k}-${i}`}>
-                          {i > 0 ? <span className="text-2xs text-faint">then</span> : null}
-                          <Kbd>{k}</Kbd>
-                        </React.Fragment>
-                      ))}
-                    </span>
-                  ))}
-                />
-              </li>
-            ))}
+            {fixed
+              .filter((s) => s.group === group)
+              .map((s) => (
+                <li
+                  key={s.description}
+                  className="flex items-center justify-between px-3 py-2 text-sm text-body"
+                >
+                  {s.description}
+                  <Alternatives
+                    items={s.keys.map((seq) => (
+                      <span key={seq.join(' ')} className="inline-flex items-center gap-1">
+                        {seq.map((k, i) => (
+                          <React.Fragment key={`${k}-${i}`}>
+                            {i > 0 ? <span className="text-2xs text-faint">then</span> : null}
+                            <Kbd>{k}</Kbd>
+                          </React.Fragment>
+                        ))}
+                      </span>
+                    ))}
+                  />
+                </li>
+              ))}
           </ul>
         </section>
       ))}
@@ -78,13 +81,14 @@ function ShortcutsSheet() {
 /**
  * Help center: the ? icon opens the Help panel (collections, page-aware articles, release notes,
  * feedback, screen recording, support). A slim "Feedback & updates" side tab opens the panel on
- * feedback. `?` still opens the keyboard shortcuts sheet.
+ * feedback. `?` still opens the keyboard shortcuts sheet. `goto` holds the go to keys of this person
+ * (`gotoShortcutsFor`): the sheet lists them and the key handler answers no other.
  */
-export function HelpMenu() {
+export function HelpMenu({ goto }: { readonly goto: readonly GotoShortcut[] }) {
   const [view, setView] = React.useState<HelpView | null>(null);
   const [shortcuts, setShortcuts] = React.useState(false);
   useShortcut('?', () => setShortcuts(true), { description: 'Show keyboard shortcuts', group: 'Navigation' });
-  useGotoShortcuts();
+  useGotoShortcuts(goto);
   // Other shell pieces (Printers popover…) open a specific article through a window event.
   React.useEffect(() => {
     const onOpen = (e: Event) => {
@@ -130,7 +134,7 @@ export function HelpMenu() {
         <DialogContent size="md">
           <DialogHeader title="Keyboard shortcuts" />
           <DialogBody>
-            <ShortcutsSheet />
+            <ShortcutsSheet goto={goto} />
           </DialogBody>
         </DialogContent>
       </Dialog>

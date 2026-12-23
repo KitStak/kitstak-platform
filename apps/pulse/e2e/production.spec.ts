@@ -1,38 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { localUrl } from '@kitstak/config/playwright/local-hosts';
-import { holdDevReloads } from './support';
+import { ORIGIN, signIn } from './support';
 
 /**
  * Production team write screens: each test does the thing, reloads the page to prove it was
  * saved, and then puts the data back. Runs against a dev server with the seeded demo:
  * `E2E_BASE_URL=http://localhost:3500 npx playwright test e2e/production.spec.ts`.
  */
-
-const ORIGIN = () =>
-  localUrl(
-    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
-    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
-  );
-
-type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
-let session: Cookie[] | null = null;
-
-async function signIn(page: Page) {
-  await holdDevReloads(page.context());
-  if (!session && process.env.E2E_COOKIES)
-    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
-  if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', {
-      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
-      headers: { origin: ORIGIN() },
-    });
-    expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
-    session = await page.context().cookies();
-    return;
-  }
-  await page.context().addCookies(session);
-}
 
 interface GridRow {
   jobId: string;
@@ -92,7 +65,7 @@ test.describe('production', () => {
     await page.getByRole('option', { name: 'Cleanup' }).click();
     await strip.getByLabel('Labor hours').fill('1.5');
     await strip.getByLabel('Note').fill(note);
-    await strip.getByRole('button', { name: 'Create', exact: true }).click();
+    await strip.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Other time added')).toBeVisible();
     await page.reload();
     const item = page.getByTestId('other-time').locator('li').filter({ hasText: note });

@@ -159,13 +159,17 @@ export function useDashboards(workspaceId?: string) {
   });
 }
 
-export function useDashboard(dashboardId: string | undefined) {
+/** `enabled: false` keeps the data on screen but never fetches again (its dashboard is being deleted). */
+export function useDashboard(
+  dashboardId: string | undefined,
+  { enabled = true }: { readonly enabled?: boolean } = {},
+) {
   const api = useApi();
   const orgId = useOrgId();
   return useQuery({
     queryKey: queryKeys.dashboard(orgId, dashboardId ?? ''),
     queryFn: () => api.dashboards.get(dashboardId as string),
-    enabled: Boolean(dashboardId),
+    enabled: enabled && Boolean(dashboardId),
   });
 }
 

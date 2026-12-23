@@ -1,0 +1,121 @@
+[
+  {
+    "file": "apps/crm/src/server/services/access.ts",
+    "compares": "boardRole !== 'viewer'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A role on one board, not a workspace role. A viewer of the board reads it and does not change it. The permission is asked first."
+  },
+  {
+    "file": "apps/crm/src/server/services/access.ts",
+    "compares": "boardRole === 'owner'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A role on one board, not a workspace role. The owner of a board may delete it for good and change who is on it."
+  },
+  {
+    "file": "apps/crm/src/server/services/admin-archive.ts",
+    "compares": "boardRole === 'owner'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A role on one board, not a workspace role. The owner of a board may bring it back from the archive."
+  },
+  {
+    "file": "apps/crm/src/server/services/admin-trash.ts",
+    "compares": "boardRole !== 'viewer'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A role on one board, not a workspace role. A viewer of the board brings nothing back. The permission is asked first."
+  },
+  {
+    "file": "apps/crm/src/server/services/admin-trash.ts",
+    "compares": "boardRole === 'owner'",
+    "count": 2,
+    "kind": "screen",
+    "why": "A role on one board, not a workspace role. Shows the button to delete for good. The delete checks the owner of the board again."
+  },
+  {
+    "file": "apps/crm/src/server/services/admin-users.ts",
+    "compares": ".role === 'owner'",
+    "count": 2,
+    "kind": "member",
+    "why": "Facts about the member being changed: who the owners are, so the last one stays."
+  },
+  {
+    "file": "apps/crm/src/server/services/boards.ts",
+    "compares": ".role === 'owner'",
+    "count": 1,
+    "kind": "data",
+    "why": "Checks that the list of board members sent has an owner in it."
+  },
+  {
+    "file": "apps/crm/src/server/services/context.ts",
+    "compares": "roles.every(",
+    "count": 1,
+    "kind": "rows",
+    "why": "A guest sees only the boards they were added to."
+  },
+  {
+    "file": "apps/crm/src/server/services/context.ts",
+    "compares": "role === 'guest'",
+    "count": 1,
+    "kind": "rows",
+    "why": "The same rule for a guest, who has no other role."
+  },
+  {
+    "file": "apps/crm/src/server/services/members.ts",
+    "compares": ".role === 'owner'",
+    "count": 3,
+    "kind": "member",
+    "why": "The member being changed: the last owner cannot be moved or removed."
+  },
+  {
+    "file": "apps/crm/src/server/services/members.ts",
+    "compares": "role !== 'owner'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role of the member being changed, for the same last owner rule."
+  },
+  {
+    "file": "apps/crm/src/server/services/members.ts",
+    "compares": "role === 'owner'",
+    "count": 1,
+    "kind": "member",
+    "why": "Whether the member becomes an owner. It is handed to the shared rule for sensitive grants."
+  },
+  {
+    "file": "apps/crm/src/server/services/members.ts",
+    "compares": ".includes(target.role)",
+    "count": 1,
+    "kind": "data",
+    "why": "Whether the member had a free role, so a move to a paid one asks for a seat."
+  },
+  {
+    "file": "apps/crm/src/server/services/members.ts",
+    "compares": ".includes(role)",
+    "count": 1,
+    "kind": "data",
+    "why": "Whether the new role is a free one, for the same seat count."
+  },
+  {
+    "file": "apps/crm/src/server/services/quotes.ts",
+    "compares": "roles.includes(",
+    "count": 2,
+    "kind": "rule",
+    "why": "Only an owner or admin turns a deal into an approved quote. No permission says that, so the role names decide."
+  },
+  {
+    "file": "apps/crm/src/server/services/shell-workspace.ts",
+    "compares": ".role === 'owner'",
+    "count": 3,
+    "kind": "rows",
+    "why": "A role in one CRM workspace: its owner changes who is in it, and the last owner stays."
+  },
+  {
+    "file": "apps/crm/src/server/services/shell-workspace.ts",
+    "compares": ".role === 'member'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role in one CRM workspace, for the last owner rule."
+  }
+]

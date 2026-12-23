@@ -353,6 +353,7 @@
     "GET /api/v1/projects/[key]/forms direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/projects/[key]/goals direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/projects/[key]/links direct apiRoute 'project:read' => projects.projects.read",
+    "GET /api/v1/projects/[key]/panel direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/projects/[key]/pulse-profit direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/projects/[key]/record-links direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/projects/[key]/task-links direct apiRoute 'project:read' => projects.projects.read",

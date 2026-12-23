@@ -13,7 +13,8 @@
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { boardMembers, boards, dashboards, items, workspaceMembers, workspaces } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
-import { isGuest, isOrgAdmin, type ServiceContext } from './context';
+import { isGuest, type ServiceContext } from './context';
+import { adminMay, type AdminRight } from '../rbac/authorize';
 
 export type AccessMode = 'read' | 'write';
 
@@ -54,7 +55,7 @@ async function loadBoardAccessRow(
 
 function canSee(ctx: ServiceContext, row: BoardAccessRow): boolean {
   if (ctx.userId === null) return true; // system context (seed, scheduled jobs)
-  if (isOrgAdmin(ctx)) return true;
+  if (adminMay(ctx, 'crm.boards.read_all')) return true;
   if (isGuest(ctx)) return row.boardRole !== null;
   if (row.workspaceKind === 'closed' && !row.workspaceMember && row.boardRole === null) return false;
   if (row.board.privacy !== 'main') return row.boardRole !== null;
@@ -62,7 +63,7 @@ function canSee(ctx: ServiceContext, row: BoardAccessRow): boolean {
 }
 
 function canWrite(ctx: ServiceContext, row: BoardAccessRow): boolean {
-  if (ctx.userId === null || isOrgAdmin(ctx)) return true;
+  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all')) return true;
   return row.boardRole !== 'viewer';
 }
 
@@ -84,11 +85,15 @@ export async function requireBoard(
   return row.board;
 }
 
-/** Whether the caller is the board owner (or an org admin) — required for destructive board ops. */
-export async function requireBoardOwner(ctx: ServiceContext, boardId: string): Promise<BoardRow> {
+/** Whether the caller is the board owner (or an org admin) — required for destructive board ops. `right` is what lets an admin in. */
+export async function requireBoardOwner(
+  ctx: ServiceContext,
+  boardId: string,
+  right: AdminRight = 'crm.boards.read_all',
+): Promise<BoardRow> {
   const row = await loadBoardAccessRow(ctx, boardId, { includeArchived: true, includeDeleted: true });
   if (!row || !canSee(ctx, row)) throw new NotFoundError('Board');
-  if (ctx.userId === null || isOrgAdmin(ctx) || row.boardRole === 'owner') return row.board;
+  if (ctx.userId === null || adminMay(ctx, right) || row.boardRole === 'owner') return row.board;
   if (row.board.createdBy === ctx.userId) return row.board;
   throw new ForbiddenError('Only board owners can do that');
 }
@@ -135,7 +140,8 @@ export async function requireItem(
 }
 
 /** The user whose reads are limited, or null for a system caller, an owner or an admin: they see the whole org. */
-const limitedUser = (ctx: ServiceContext): string | null => (isOrgAdmin(ctx) ? null : ctx.userId);
+const limitedUser = (ctx: ServiceContext): string | null =>
+  adminMay(ctx, 'crm.boards.read_all') ? null : ctx.userId;
 
 /**
  * SQL predicate restricting `boards` rows to those visible to the caller. Used by list and

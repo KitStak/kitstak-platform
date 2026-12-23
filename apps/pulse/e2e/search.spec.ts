@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { localUrl } from '@kitstak/config/playwright/local-hosts';
+import { signIn } from './support';
 
 /**
  * Record search: the command palette finds jobs and clients as you type, and Enter opens the record.
@@ -7,29 +7,6 @@ import { localUrl } from '@kitstak/config/playwright/local-hosts';
  * Uses the seeded Northwind Robotics org (client Cobalt Foods, job J-1026 palletizing spare parts kits).
  *   E2E_BASE_URL=http://localhost:3500 npx playwright test e2e/search.spec.ts
  */
-
-const ORIGIN = () =>
-  localUrl(
-    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
-    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
-  );
-
-type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
-let session: Cookie[] | null = null;
-
-/** Signs in once per worker and reuses the cookie: the auth server rate limits sign ins. */
-async function signIn(page: Page) {
-  if (session) {
-    await page.context().addCookies(session);
-    return;
-  }
-  const response = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: 'maya@northwind-robotics.example', password: 'Northwind-Demo-2026!' },
-    headers: { origin: ORIGIN() },
-  });
-  expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
-  session = await page.context().cookies();
-}
 
 async function openPalette(page: Page) {
   await page.goto('/');
@@ -41,7 +18,7 @@ async function openPalette(page: Page) {
 }
 
 test.describe('record search', () => {
-  test.beforeEach(async ({ page }) => signIn(page));
+  test.beforeEach(async ({ page }) => signIn(page, 'maya'));
 
   test('Ctrl K, a client name, then Enter opens that client', async ({ page }) => {
     await openPalette(page);

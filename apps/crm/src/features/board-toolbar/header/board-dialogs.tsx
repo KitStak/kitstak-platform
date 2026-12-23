@@ -18,7 +18,7 @@ import {
   toast,
 } from '@/components/ui';
 import { useWorkspaceTree, useWorkspaces } from '@/lib/hooks';
-import type { BoardDto, ColumnDto, ViewDto } from '@/server/services/contracts/dto';
+import type { BoardDto, ViewDto } from '@/server/services/contracts/dto';
 import type { BoardCommands, DuplicateMode } from '../hooks/use-board-commands';
 
 interface BaseProps {
@@ -213,7 +213,6 @@ export function MoveBoardDialog({
 export interface BoardSettingsDialogProps extends BaseProps {
   readonly commands: BoardCommands;
   readonly views: readonly ViewDto[];
-  readonly columns: readonly ColumnDto[];
   readonly onSetDefaultView: (viewId: string) => void;
 }
 
@@ -223,7 +222,6 @@ export function BoardSettingsDialog({
   board,
   commands,
   views,
-  columns,
   onSetDefaultView,
 }: BoardSettingsDialogProps) {
   const [terminology, setTerminology] = useState(board.itemTerminology || 'Item');
@@ -298,19 +296,6 @@ export function BoardSettingsDialog({
               />
             )}
           </Field>
-          <section
-            aria-labelledby="column-permissions"
-            className="rounded-lg border border-border-subtle bg-sunken px-4 py-3"
-          >
-            <h3 id="column-permissions" className="text-base font-medium text-fg">
-              Column permissions
-            </h3>
-            <p className="mt-1 text-sm text-fg-secondary">
-              Restrict who can edit or see specific columns (
-              {columns.filter((column) => column.type !== 'name').length} columns on this board). Coming soon:
-              per-column edit and view rules by role and team.
-            </p>
-          </section>
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>

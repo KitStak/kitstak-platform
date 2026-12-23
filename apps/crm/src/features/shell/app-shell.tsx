@@ -131,19 +131,25 @@ function Panels({ slots, orgSlug }: { readonly slots?: AppShellSlots; readonly o
   );
 }
 
+/** The global keys, inside the provider: they follow what the person may open. */
+function ShellHotkeys() {
+  useShellHotkeys();
+  return null;
+}
+
 /**
  * Authenticated application frame, the same shell as KitStak WMS: a 56px top bar holding the
  * primary navigation, with the page below it. Below the md breakpoint the navigation collapses
  * into an off-canvas drawer. Pages render into <main>, which owns its own scrolling.
  */
 export function AppShell({ context, slots, children }: AppShellProps) {
-  useShellHotkeys(context.org.slug);
   useShellRealtime(context.org.id);
   useShellPrefetch(context.org.id, context.permissions);
   const layout = useShellLayout();
   const pathname = usePathname();
   return (
     <OrgProvider value={context}>
+      <ShellHotkeys />
       <a
         href="#main-content"
         className="sr-only fixed top-2 left-2 z-[var(--z-toast)] rounded-md bg-primary px-3 py-2 font-semibold text-primary-fg focus:not-sr-only"

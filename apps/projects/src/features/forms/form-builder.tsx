@@ -69,6 +69,7 @@ import { LocalTime } from '@/features/task/local-time';
 import { OptionList } from '@/features/views/option-list';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
 import { FIELD_TYPE_LABELS, blankField, newFieldId } from './form-starters';
+import { answerText, responsesCsv } from './form-responses';
 import { FormFieldControl } from './public-form';
 
 import { BuildFormPanel } from './build-form-panel';
@@ -487,19 +488,6 @@ function LabelsField({
 
 // --- Responses ---------------------------------------------------------------------------------
 
-function answerText(field: FormField, value: unknown): string {
-  if (value === undefined || value === null || value === '') return '';
-  if (field.type === 'checkbox') return value ? 'Yes' : 'No';
-  if (Array.isArray(value))
-    return value.map((id) => field.options?.find((o) => o.id === id)?.label ?? String(id)).join(', ');
-  if (field.type === 'select') return field.options?.find((o) => o.id === value)?.label ?? String(value);
-  return String(value);
-}
-
-function csvCell(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
 function Responses({ form, fields }: { readonly form: FormDTO; readonly fields: readonly FormField[] }) {
   const { openTask } = useTaskDrawer();
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -510,15 +498,7 @@ function Responses({ form, fields }: { readonly form: FormDTO; readonly fields: 
   });
   const list = submissions.data ?? [];
   const download = () => {
-    const header = ['Sent at', 'Name', 'Email', 'Task', ...fields.map((f) => f.label)];
-    const rows = list.map((s) => [
-      new Date(s.createdAt).toLocaleString(),
-      s.submitterName ?? '',
-      s.submitterEmail ?? '',
-      s.taskKey ?? '',
-      ...fields.map((f) => answerText(f, s.data[f.id])),
-    ]);
-    const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n');
+    const csv = responsesCsv(fields, list);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
