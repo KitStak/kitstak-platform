@@ -642,9 +642,18 @@ export async function applyTaskUpdate(
   tx: Executor,
   ctx: DomainContext,
   project: Project,
-  current: Task,
+  loaded: Task,
   patch: UpdateTaskInput,
 ): Promise<UpdateOutcome> {
+  // F-151. The caller read the task before this transaction. `customFields` is written whole and
+  // the status and date rules compare against the row, so take the row lock an UPDATE takes anyway
+  // and work from the committed row: a second writer waits here and then sees the first one's change.
+  const [current] = await tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.id, loaded.id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)))
+    .for('no key update');
+  if (!current) throw notFound('That task');
   const next: Partial<Record<TrackedField, unknown>> = {};
   if (patch.title !== undefined) {
     const title = cleanText(patch.title);
@@ -988,8 +997,16 @@ export async function moveTask(
   taskId: string,
   input: MoveTaskInput,
 ): Promise<MoveResult> {
-  const { task, project } = await requireTask(ctx, taskId, 'task:update');
+  const { task: loaded, project } = await requireTask(ctx, taskId, 'task:update');
   const outcome = await db.transaction(async (tx) => {
+    // F-161. The spot, the parent and the history line are built from this row, so lock it and read it
+    // again: another person may have moved the task since it was loaded.
+    const [task] = await tx
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.id, loaded.id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)))
+      .for('no key update');
+    if (!task) throw notFound('That task');
     let parentTaskId = task.parentTaskId;
     if (input.parentTaskId !== undefined && input.parentTaskId !== task.parentTaskId) {
       if (input.parentTaskId) {

@@ -36,6 +36,7 @@ import {
   primaryRole,
   type Permission,
 } from '@/server/rbac';
+import { readNetworkPolicy, type NetworkPolicy } from '@/server/services/admin-policy';
 import { auth, type AuthSession } from './auth';
 
 export type Session = AuthSession;
@@ -54,6 +55,8 @@ export interface OrgMembership {
   /** The raw `core.member.role` string (a comma list), as billing reads it. */
   readonly roleString: string;
   readonly permissions: readonly Permission[];
+  /** The IP allow list, from the same organization row, so it is as fresh as the membership. */
+  readonly network: NetworkPolicy;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -105,6 +108,7 @@ export async function findOrgMembership(
           orgName: organization.name,
           orgSlug: organization.slug,
           orgLogo: organization.logo,
+          orgMetadata: organization.metadata,
           memberId: member.id,
           role: member.role,
         })
@@ -146,6 +150,7 @@ export async function findOrgMembership(
     roles,
     role,
     roleString: row.role,
+    network: readNetworkPolicy(row.orgMetadata),
     ...(assignments ? { assignments } : {}),
     permissions: assignments
       ? PERMISSIONS.filter((p) => permissionIds(p).every((id) => holds({ assignments }, id)))
@@ -236,7 +241,7 @@ export const getPageOrgMembership = cache(
     if (!membership) return null;
     // Org IP allow-list applies to pages as well as /api/v1 (throws ForbiddenError when blocked).
     const { enforceNetworkPolicy } = await import('@/server/services/admin-org');
-    await enforceNetworkPolicy(membership.organization.id, clientIp(await headers()));
+    enforceNetworkPolicy(membership.network, clientIp(await headers()));
     // Plan gate (docs/billing/CONTRACTS.md section 18): when the CRM is not in the org's plan,
     // members land on the lock page (served outside this gate, so no redirect loop). A view
     // only org (trial over, payment late, paused, plan ended) still opens the app: the shell

@@ -65,7 +65,7 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
       const { fixturePayload } = await import('./fixture');
       const crm = await import('@/server/integrations/crm');
       const id = crypto.randomUUID(),
-        account = crypto.randomUUID(),
+        account = await crmRecord(org, 'accounts'),
         deal = await crmRecord(org);
       await org.query(
         "insert into core.customers(org_id,id,code,name,contact_email) values($1,$2,'CY14','Cypress','qa@example.test')",

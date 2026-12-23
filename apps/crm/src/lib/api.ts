@@ -1,11 +1,14 @@
 /**
  * Typed client for `/api/v1`. Unwraps the envelope: resolves with `data` (or `{ data, meta }`
- * via `apiRequestWithMeta`), rejects with `ApiClientError` carrying the server error code.
+ * via `apiRequestWithMeta`), rejects with `ApiClientError` carrying the server error code. A failed
+ * body is read through `readApiError`, the reader every KitStak client shares (`apiFailure`).
  *
  * `createApi(orgId)` returns a typed endpoint catalog bound to an organization; TanStack
  * Query hooks in `src/lib/hooks` are built on it.
  */
-import type { ApiEnvelope, ApiMeta } from '@/server/http/envelope';
+import { ApiStatusError } from '@kitstak/contracts/api-client';
+import { readApiError } from '@kitstak/contracts/api-error';
+import type { ApiEnvelope, ApiFailure, ApiMeta } from '@/server/http/envelope';
 import { ORG_HEADER } from '@/server/http/envelope';
 import type { ErrorCode } from '@/server/http/errors';
 import type {
@@ -73,7 +76,7 @@ import type {
 import type { CreateAutomationInput, UpdateAutomationInput } from '@/server/automations-engine/recipes';
 import type { OrgRole } from '@/server/rbac/permissions';
 
-export class ApiClientError extends Error {
+export class ApiClientError extends ApiStatusError {
   readonly code: ErrorCode | 'NETWORK_ERROR' | 'INVALID_RESPONSE';
   readonly status: number;
   readonly details?: unknown;
@@ -85,6 +88,34 @@ export class ApiClientError extends Error {
     this.status = status;
     this.details = details;
   }
+}
+
+/**
+ * The error for a failed body, read with the shared reader.
+ *
+ * The reader answers a body it does not accept as the contract with its own generic error. This
+ * client passes on the `error` object it was sent (a key the contract does not know, an empty
+ * message, no code). The older body with the message as a string in `error` is read by the shared
+ * reader. A body with neither is an unexpected response, the same as one that is not JSON, and
+ * says `unexpected` (F-159). Pinned in `api.pinned.test.ts`.
+ */
+export function apiFailure(
+  status: number,
+  body: unknown,
+  unexpected = 'Unexpected response from the server.',
+): ApiClientError {
+  const read = readApiError(status, body);
+  const sent = (body as Partial<ApiFailure> | null)?.error as ApiFailure['error'] | string | null | undefined;
+  if (typeof sent === 'string' && sent) {
+    return new ApiClientError(read.code as ApiClientError['code'], read.message, status);
+  }
+  if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
+    return new ApiClientError('INVALID_RESPONSE', unexpected, status);
+  }
+  if (sent.code === read.code && sent.message === read.message && sent.details === read.details) {
+    return new ApiClientError(read.code as ApiClientError['code'], read.message, status, read.details);
+  }
+  return new ApiClientError(sent.code, sent.message, status, sent.details);
 }
 
 export interface ApiRequestOptions {
@@ -112,20 +143,13 @@ export function buildApiUrl(path: string, query?: ApiRequestOptions['query']): s
 }
 
 async function parseEnvelope<T>(response: Response): Promise<{ data: T; meta?: ApiMeta }> {
-  let envelope: ApiEnvelope<T>;
+  let envelope: ApiEnvelope<T> | null;
   try {
-    envelope = (await response.json()) as ApiEnvelope<T>;
+    envelope = (await response.json()) as ApiEnvelope<T> | null;
   } catch {
     throw new ApiClientError('INVALID_RESPONSE', 'Unexpected response from the server.', response.status);
   }
-  if (!envelope.ok) {
-    throw new ApiClientError(
-      envelope.error.code,
-      envelope.error.message,
-      response.status,
-      envelope.error.details,
-    );
-  }
+  if (!envelope?.ok) throw apiFailure(response.status, envelope);
   return envelope.meta ? { data: envelope.data, meta: envelope.meta } : { data: envelope.data };
 }
 
