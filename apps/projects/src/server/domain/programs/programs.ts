@@ -52,7 +52,7 @@ import {
   todayInZone,
   uniq,
 } from './_program';
-import { requireProgram, seesMoneyFor, type ProgramAccess } from './access';
+import { openProjectIds, requireProgram, seesMoneyFor, type ProgramAccess } from './access';
 import { emitProgramChanged } from './events';
 import { monthsFrom, refreshLedgerFor } from './ledger';
 import { assertOpen, programLocks } from './locks';
@@ -476,13 +476,8 @@ export async function createProgram(
     });
   // A related project is one this person can open (F-167).
   const related = [...new Set((payload.links.projectIds ?? []).map((id) => id.toLowerCase()))];
-  const open = related.length
-    ? await db
-        .select({ id: projects.id })
-        .from(projects)
-        .where(and(visibleProjectsWhere(ctx), inArray(sql`${projects.id}::text`, related)))
-    : [];
-  if (open.length !== related.length)
+  const open = await openProjectIds(ctx, related);
+  if (open.size !== related.length)
     throw invalid('One of the related projects is not available. Choose the related projects again.', {
       'links.projectIds': 'Choose the related projects again.',
     });

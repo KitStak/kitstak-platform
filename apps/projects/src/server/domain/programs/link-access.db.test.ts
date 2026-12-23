@@ -13,6 +13,7 @@ import type { DomainContext } from '../_shared';
 import { addProjectMembers, createProject } from '../projects';
 import { createTask } from '../tasks';
 import { shared } from './_program';
+import { getDraft, saveDraft } from './drafts';
 import { createFixtureProgram, fixturePayload } from './fixture';
 import { listRecordLinksFor, programKeysByDeal } from './links';
 
@@ -109,6 +110,19 @@ describe.skipIf(!ready)('links between Projects records', () => {
     expect(
       await org.query("select 1 from pm.projects where org_id = $1 and key = 'NEWA'", [org.orgId]),
     ).toEqual([]);
+  });
+
+  it('opens a draft without the projects the person can no longer open, so it can be finished', async () => {
+    const payload = newProgram('NEWC', [openProject, secret.project]);
+    const { id } = await saveDraft(editor, { title: 'Draft', step: 5, payload: { ...payload } });
+    const draft = await getDraft(editor, id);
+    expect(draft.payload).toEqual({ ...payload, links: { ...payload.links, projectIds: [openProject] } });
+    await createProgramOperation.run(draft.payload as unknown as typeof payload, editor);
+    // A draft with no links, or with some other shape, opens as it was saved.
+    for (const odd of [{ v: 1 }, { links: null }, { links: { projectIds: 'x' } }]) {
+      const saved = await saveDraft(editor, { title: 'Odd', step: 0, payload: odd });
+      expect((await getDraft(editor, saved.id)).payload).toEqual(odd);
+    }
   });
 
   it('still links what the person can open', async () => {
