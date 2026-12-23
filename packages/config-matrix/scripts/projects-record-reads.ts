@@ -80,6 +80,8 @@ export const projectsRecordReads = {
   'projects.customer-360': read('projects/:id/customer-360', 'project:read'),
   // Bridge scope: projects.pulse.profit.
   'projects.pulse-profit': read('projects/:id/pulse-profit', 'project:read'),
+  // Bridge scope: projects.crm.deals + projects.pulse.profit, each checked per person on the server.
+  'projects.project-panel': read('projects/:id/panel', 'project:read'),
   'projects.production': program('production'),
   ...missing,
   'projects.programs': read('programs'),
@@ -110,6 +112,7 @@ export function projectsRecordChecks(role: string): Read[] {
     ['projects.program-pulse-jobs', 200],
     ['projects.customer-360', visible, 'projectId'],
     ['projects.pulse-profit', visible, 'projectId'],
+    ['projects.project-panel', visible, 'projectId'],
     ...(Object.keys(missing) as (keyof typeof missing)[]).map((route): Read => [
       route,
       404,
@@ -300,6 +303,14 @@ export function validProjectsRecordRead(route: string, data: unknown, role: stri
           (object(data.crm) && Array.isArray(data.crm.deals) && Array.isArray(data.crm.contacts))) &&
         (data.wms === null || object(data.wms))
       );
+    case 'projects.project-panel':
+      return (
+        object(data) &&
+        object(data.subject) &&
+        data.subject.kind === 'project' &&
+        text(data.subject.name) &&
+        Array.isArray(data.sections)
+      );
     case 'projects.pulse-profit':
       return (
         object(data) &&
@@ -436,6 +447,11 @@ export function mockProjectsRecord(route: string, role: string, id?: string): un
         customer: null,
         crm: null,
         wms: null,
+      };
+    case 'projects.project-panel':
+      return {
+        subject: { kind: 'project', name: 'Demo', code: 'DEMO', status: 'In progress' },
+        sections: [],
       };
     case 'projects.pulse-profit':
       return {

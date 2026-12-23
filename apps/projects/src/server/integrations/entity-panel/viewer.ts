@@ -164,6 +164,9 @@ export async function wmsClientAssignments(
   }
 }
 
+/** The apps whose roles this server reads for a record. */
+const READ_APPS: ReadonlySet<string> = new Set(['projects', 'crm', 'wms', 'pulse']);
+
 /**
  * The signed in person for the resolver. `read` are the roles this server read for the record: the person's
  * project roles on the record's projects, and their roles in the record's other apps.
@@ -174,7 +177,7 @@ export function panelUser(ctx: DomainContext, read: readonly RoleAssignment[]): 
     // Only Projects and Core roles come from the request; a sibling role never arrives under their name.
     [
       ...hostAssignments(ctx).filter((a) => a.app === 'projects' || a.app === 'core' || a.app === 'portal'),
-      ...read.filter((a) => a.app === 'projects' || a.app === 'crm' || a.app === 'wms'),
+      ...read.filter((a) => READ_APPS.has(a.app)),
     ],
   );
 }

@@ -36,7 +36,7 @@ export interface CustomerRow extends Record<string, unknown> {
 export const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
 
 /** Boards (alias `b`) the person reaches in CRM, by the same rule as the CRM board list. */
-function visibleBoards(orgId: string, userId: string, reach: CrmReach): SQL {
+export function visibleBoards(orgId: string, userId: string, reach: CrmReach): SQL {
   const base = sql`b.org_id = ${orgId}::uuid and b.deleted_at is null and b.archived_at is null`;
   if (reach === 'all') return base;
   const onBoard = sql`exists (select 1 from ${crmRead.board_members(orgId)} bm
@@ -206,7 +206,9 @@ export async function customerProjects(ctx: DomainContext, customerId: string): 
  * The person's project roles on those projects, for the resolver: the role template of each project role,
  * limited to the projects where the person holds it.
  */
-export function projectAssignments(projects: readonly CustomerProject[]): RoleAssignment[] {
+export function projectAssignments(
+  projects: readonly Pick<CustomerProject, 'id' | 'role'>[],
+): RoleAssignment[] {
   return PROJECT_ROLES.flatMap((role): RoleAssignment[] => {
     const mine = projects.filter((project) => project.role === role).map((project) => project.id);
     const template = getTemplate('projects.project_' + role);
