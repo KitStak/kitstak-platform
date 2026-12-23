@@ -4,5 +4,5 @@ import { printoutTypes } from '@/server/repositories/printouts';
 
 export const GET = defineRoute({
   permission: 'settings.printouts_labels.view',
-  handler: async ({ db }) => await printoutTypes(db),
+  handler: async ({ db, auth }) => await printoutTypes(db, auth.scope),
 });

@@ -38,6 +38,12 @@ export const GET = defineRoute({
       .select({ id: s.users.id, name: s.users.name, email: s.users.email })
       .from(s.users)
       .orderBy(asc(s.users.name));
-    return { roles: roles.map((r) => ({ ...r, isSystem: Boolean(r.isSystem) })), warehouses, clients, users };
+    return {
+      roles: roles.map((r) => ({ ...r, isSystem: Boolean(r.isSystem) })),
+      warehouses,
+      clients,
+      everyClient: auth.scope.clientIds === 'all',
+      users,
+    };
   },
 });

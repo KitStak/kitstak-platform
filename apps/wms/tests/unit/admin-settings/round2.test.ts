@@ -37,15 +37,17 @@ describe('printout system defaults', () => {
   it('every print type has exactly one locked default, idempotently', async () => {
     await ensureDefaultPrintouts(w.db);
     expect(await ensureDefaultPrintouts(w.db)).toBe(0);
-    const types = await printoutTypes(w.db);
+    const types = await printoutTypes(w.db, everyClient(w).scope);
     expect(types).toHaveLength(PRINT_TYPES.length);
     for (const t of types) expect(t.count).toBeGreaterThan(0);
-    const rows = (await listPrintouts(w.db, EMPTY_GRID_QUERY, 'packing-list')).rows;
+    const rows = (await listPrintouts(w.db, everyClient(w).scope, EMPTY_GRID_QUERY, 'packing-list')).rows;
     expect(rows.filter((r) => r.isDefault)).toHaveLength(1);
   });
 
   it("the default can't be deleted", async () => {
-    const def = (await listPrintouts(w.db, EMPTY_GRID_QUERY, 'packing-list')).rows.find((r) => r.isDefault)!;
+    const def = (await listPrintouts(w.db, everyClient(w).scope, EMPTY_GRID_QUERY, 'packing-list')).rows.find(
+      (r) => r.isDefault,
+    )!;
     const auth = everyClient(w);
     const res = await deletePrintouts(w.db, auth, { userId: w.userId, source: 'Web' }, [def.id]);
     expect(res.succeeded).toEqual([]);

@@ -6,20 +6,16 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { defineRoute } from '@/server/api/define-route';
 import { idParamsSchema, idSchema } from '@/server/repositories/platform-common';
-import {
-  assertTemplateInScope,
-  getPrintout,
-  isTemplateDesigner,
-  previewPdf,
-  TEMPLATE_DESIGNER_PERMISSIONS,
-} from '@/server/repositories/printouts';
+import { getPrintout, previewPdf } from '@/server/repositories/printouts';
 
 export const POST = defineRoute({
   // Template designers, or anyone allowed to print the source documents. Records are further
   // scoped to the caller's warehouses and clients in `orderRecord` (out-of-scope ids are dropped).
-  // Anyone but a designer may use only a template open to one of their customers (F-162).
+  // The template must be open to one of the caller's customers (F-162, F-172).
   permission: [
-    ...TEMPLATE_DESIGNER_PERMISSIONS,
+    'settings.printouts_labels.view',
+    'settings.printouts_labels.create',
+    'settings.printouts_labels.edit',
     'fulfillment.shipment_orders.print_packing_slip',
     'fulfillment.shipment_orders.print_picking_list',
     'fulfillment.shipment_orders.batch_picking_list',
@@ -29,8 +25,7 @@ export const POST = defineRoute({
   body: z.object({ orderIds: z.array(idSchema).max(200).default([]) }),
   transaction: false,
   handler: async ({ db, auth, params, body }) => {
-    if (!isTemplateDesigner(auth)) await assertTemplateInScope(db, auth.scope, params.id);
-    const t = await getPrintout(db, params.id);
+    const t = await getPrintout(db, auth.scope, params.id);
     const bytes = await previewPdf(db, auth, t.typeKey, t.layout, body.orderIds);
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
