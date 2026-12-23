@@ -17,7 +17,7 @@
 import { sql } from 'drizzle-orm';
 import { ledgerAvailability } from './availability';
 import { isUuid, query, type BridgeExecutor } from './executor';
-import type { PulseFeedRow } from './types';
+import type { PulseCollectionRow, PulseFeedRow } from './types';
 
 /** Categories Pulse keeps at company scope when a line has no job or client. */
 export const COMPANY_COST_CATEGORIES = [
@@ -115,6 +115,53 @@ export async function feedForPulse(
       label: (row.label ?? '').slice(0, 200) || (row.number ?? 'Ledger'),
       serviceLabel: row.service_label,
       documentNumber: row.number,
+    }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sent invoices issued since `from`, and older ones that changed since then (an old invoice paid
+ * today), with what each collected. Null when Ledger cannot be read. Never throws.
+ */
+export async function collectionsForPulse(
+  db: BridgeExecutor,
+  orgId: string,
+  range: { readonly from: string },
+): Promise<readonly PulseCollectionRow[] | null> {
+  if (!isUuid(orgId)) return null;
+  try {
+    const availability = await ledgerAvailability(db);
+    if (!availability.available) return null;
+    const rows = await query<{
+      id: string;
+      customer_id: string;
+      number: string | null;
+      issue_date: string;
+      currency: string;
+      total: string;
+      collected: string;
+      balance: string;
+    }>(
+      db,
+      sql`select id::text, customer_id::text, number, issue_date::text, currency, total_cents::text as total,
+                 applied_cents::text as collected, balance_cents::text as balance
+            from ledger.invoices
+           where org_id = ${orgId}::uuid and kind = 'invoice' and status in ('sent', 'partially_paid', 'paid')
+             and deleted_at is null and not is_sample
+             and (issue_date >= ${range.from}::date or updated_at >= ${range.from}::date)
+           order by id`,
+    );
+    return rows.map((row) => ({
+      invoiceId: row.id,
+      customerId: row.customer_id,
+      number: row.number,
+      issueDate: row.issue_date,
+      currency: row.currency,
+      totalCents: row.total,
+      collectedCents: row.collected,
+      balanceCents: row.balance,
     }));
   } catch {
     return null;

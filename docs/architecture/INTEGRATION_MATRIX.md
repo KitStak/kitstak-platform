@@ -631,6 +631,7 @@ cannot be published.
 | `production.completed.v1` | Projects `logOutput`, one event per build written, only for a build with no warehouse work order link (D7) | Pulse: Projects pull (`syncPrograms`), which stores a build's day as one production line                                                              | `pmb:<buildId>:<date>` source ref on the line; the program signal and the timed pull stay                     | Ledger: a program is billed by period (`draftDueProgramInvoices`) and nothing is stored per output, so there is no effect to make. WMS: no finished goods receipt from Projects exists |
 | `shipment.confirmed.v1`   | WMS `shipOne` (Shipped and Partially Shipped)                                                              | Pulse: warehouse pull (`syncWms`), which stores shipped units and label cost per client and day                                                       | `wms:shipped:<clientId>:<date>` and `wms:label:<clientId>:<date>`; the feed pull stays                        | CRM: shipments are a live read on the deal, so a stored activity would show each one twice. Ledger: bills come from WMS bills, so a shipment charge would bill twice                   |
 | `time_entry.approved.v1`  | Crew `approveWeek`, one event per site week and approval version                                           | Pulse: Crew hours pull (`runCrewSync`), which stores approved hours as punches                                                                        | `crew:<person>:<date>:<laborClass>`; the feed pull, the timer and Sync now stay                               | Projects: no stored labor effect for Crew hours. Ledger: no stored effect; payroll cost reaches it through Pulse                                                                       |
+| `invoice.paid.v1`         | Ledger `recordPaymentInTx` and `applyPaymentCredit`, one event per invoice the money was applied to        | Pulse: Ledger pull (`runLedgerSync`), which stores what each invoice collected in `pulse.invoice_collections`                                         | One row per invoice (`org_id`, `invoice_id`); the document signal, the feed pull, the timer and Sync now stay | CRM: it reads the balance from Ledger when the page loads and stores nothing a payment would change. Projects: no stored program billing state                                         |
 
 An order ships once, so there is one event per order. The payload carries the label cost. It is
 delivered only to Pulse, which already reads that cost from the warehouse.
@@ -650,6 +651,14 @@ left with no units or with a part unit publishes nothing; the program signal wri
 output change still wakes Pulse. `work_order.completed.v1` has no contract yet, so a build linked
 to a warehouse work order is announced by neither side and reaches Pulse by the pulls alone.
 
+The payment event carries the invoice as it stands after the payment: everything collected so far and
+the balance left, so a part payment is an event too. Bank matching, imports and payments read from
+QuickBooks go through the same function. Credits and write offs lower the balance and are not cash.
+A voided payment or a removed application publishes nothing, and the timed Ledger pull lowers the
+amount. The pull reads invoices issued in its 400 day window and older ones that changed in it. The
+stored amount is in no profit, rollup or closed month, and no Pulse screen shows it yet. `ledger_app`
+may add only this kind for its own workspace and address it only to Pulse (Ledger migration 0034).
+
 A week reopened in Crew publishes nothing. Pulse learns of it through its Crew pull, which takes the
 hours back out, so the second approval is the next version of the same site week. `crew_app` may add
 only this kind for its own workspace and address it only to Pulse (Crew migration 0021).
@@ -666,10 +675,5 @@ only this kind for its own workspace and address it only to Pulse (Crew migratio
 - One warehouse recipe run closes every receipt event that was waiting, and a run makes a capped
   number of tasks. A backlog of discrepant purchase orders past that cap is finished by the
   warehouse feed or the timed sweep, not by another event.
-- `invoice.paid.v1` has a contract and no live route, so Ledger does not publish it. None of its three consumers
-  stores anything a payment would change. Pulse stores what Ledger billed, not what was collected (`sync-ledger.ts`).
-  CRM reads the balance from Ledger when the page loads, and its past due automations fire for an account that is
-  late, never for one that paid (`ledger-bridge.ts`). Projects has no program billing state. Owner decision: which
-  app should store payment state (for example cash collected per job in Pulse). Once one does, Ledger publishes from
-  `recordPaymentInTx` and that app pulls, as the other five types do; `ledger_app` then needs an insert policy for
-  this kind.
+- `invoice.paid.v1` goes to Pulse only (OR-142). CRM and Projects stay in the contract and off the route
+  until one of them stores something a payment changes.

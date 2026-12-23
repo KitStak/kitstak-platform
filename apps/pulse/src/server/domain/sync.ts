@@ -1443,6 +1443,14 @@ const WORKFLOW_PULLS = {
     if (!(await crewReady(ctx))) return;
     if ((await runCrewSync(ctx, 'cron')).status !== 'ok') throw new Error('Source refresh incomplete');
   },
+  // Money received in Ledger: the Ledger pull keeps what each invoice collected by its id. A pull
+  // someone else is running may have read before this payment, so a busy one is tried again.
+  'invoice.paid.v1': async (ctx) => {
+    const ready = await ledgerReadiness(ctx);
+    if (ready === null) throw new Error('Ledger availability unknown');
+    if (ready && (await runLedgerSync(ctx, 'event')).status !== 'ok')
+      throw new Error('Ledger refresh incomplete');
+  },
 } as const satisfies { readonly [kind: string]: WorkflowPull };
 
 async function drainWorkflows(ctx: DomainContext) {

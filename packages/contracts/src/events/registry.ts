@@ -94,4 +94,5 @@ export const workflowRoutes: {
   'inventory.received.v1': ['projects'],
   'shipment.confirmed.v1': ['pulse'],
   'time_entry.approved.v1': ['pulse'],
+  'invoice.paid.v1': ['pulse'],
 };

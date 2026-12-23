@@ -10,7 +10,7 @@
  *   WMS bills     wmsBillsInLedger (which bills Ledger holds, before WMS exports one to accounting)
  *   Overhead      getOverheadSummary (Portal: what it costs to keep the doors open, by company cost category)
  *   Setup         getSetupSignals (Portal guide)
- *   Pulse         feedForPulse, ledgerHasSentInvoices
+ *   Pulse         feedForPulse, collectionsForPulse, ledgerHasSentInvoices
  *   Events        emitLedgerEvent (siblings tell Ledger a source changed)
  * Every call takes the host's Drizzle executor; reads never throw.
  */
@@ -44,7 +44,12 @@ export {
   getOverheadSummary,
   wmsBillsInLedger,
 } from './reads';
-export { feedForPulse, ledgerHasSentInvoices, COMPANY_COST_CATEGORIES } from './pulse-feed';
+export {
+  feedForPulse,
+  collectionsForPulse,
+  ledgerHasSentInvoices,
+  COMPANY_COST_CATEGORIES,
+} from './pulse-feed';
 export { emitLedgerEvent, type LedgerEventInput } from './events';
 export * from './types';
 export { acceptedPricing } from './estimate-pricing';
