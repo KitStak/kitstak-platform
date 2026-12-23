@@ -162,6 +162,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@kitstak/auth',
     '@kitstak/billing',
+    '@kitstak/contracts',
     '@kitstak/db',
     '@kitstak/entitlements',
     '@kitstak/log',

@@ -252,7 +252,11 @@ describe('chart helpers', () => {
 
 describe('dashboard progress parts', () => {
   it('every progress part carries a count and a drilldown; due parts add up to the total', async () => {
-    const auth = authWith([], { id: w.userId, name: 'A', email: 'a@t.io' });
+    const auth = authWith(['fulfillment.shipment_orders.view', 'fulfillment.task_details.view'], {
+      id: w.userId,
+      name: 'A',
+      email: 'a@t.io',
+    });
     const d = await getLiveDashboard(w.db, auth, { warehouseIds: [], clientIds: [] });
     for (const p of [d.progress.tasks, d.progress.ordersToday]) {
       expect(p.parts?.length).toBeGreaterThan(0);

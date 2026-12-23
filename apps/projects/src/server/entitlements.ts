@@ -6,13 +6,13 @@
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> projects
  * Also exposes sibling-module flags for the app switcher and integration feature detection.
  */
+import { createModuleFlagsReader, createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getModuleAccess,
   isDevAllowAll,
   moduleFlags,
-  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
@@ -51,13 +51,22 @@ export async function projectFeatureEnabled(
   return (await getModuleAccess(entitlementsDb(), orgId, 'projects', feature)) === 'full';
 }
 
+// A failed read throws here (Crew and Ledger answer locked instead): kept as it was.
+const readModuleFlags = createModuleFlagsReader({
+  onReadFailure: 'throw',
+  read: (orgId) => moduleFlags(entitlementsDb(), orgId),
+});
+// getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+const readSiblingLevel = createSiblingLevelReader({
+  onReadFailure: 'throw',
+  access: (orgId, module, capability) => getModuleAccess(entitlementsDb(), orgId, module, capability),
+});
+
 export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 /** Every module's entitlement for the org (app switcher + integration UI gating). */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (offlineEntitlements())
-    return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-  return await moduleFlags(entitlementsDb(), orgId);
+  return readModuleFlags(orgId);
 }
 
 /**
@@ -71,7 +80,5 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (offlineEntitlements()) return 'full';
-  // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-  return siblingLevel(await getModuleAccess(entitlementsDb(), orgId, module, capability), use);
+  return readSiblingLevel(orgId, module, use, capability);
 }

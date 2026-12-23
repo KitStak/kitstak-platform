@@ -107,6 +107,11 @@ export function asDomainError(error: unknown): unknown {
   }
   if (found?.code === 'KL001')
     return new DomainError('VALIDATION', 'This entry does not balance, so nothing was saved.');
+  if (found?.code === 'KL011')
+    return new DomainError(
+      'CONFLICT',
+      'The customer details on an issued invoice are fixed. Void it and issue a new one to change them.',
+    );
   if (found?.code === 'KL005')
     return new DomainError(
       'CONFLICT',
