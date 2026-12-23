@@ -148,7 +148,10 @@ INSERT INTO pm.tasks (id, org_id, project_id, number, title, description, status
    '99999999-0000-4000-8000-000000000009', NULL, NULL, NULL, NULL, 'a0');
 INSERT INTO pm.tasks (id, org_id, project_id, number, title, status_id, parent_task_id, position) VALUES
   ('77777777-0000-4000-8000-000000000003', '11111111-2222-4333-8444-555555555555', 'ffffffff-0000-4000-8000-000000000001', 3, 'Map NetSuite',
-   '99999999-0000-4000-8000-000000000001', '77777777-0000-4000-8000-000000000001', 'a0');
+   '99999999-0000-4000-8000-000000000001', '77777777-0000-4000-8000-000000000001', 'a0'),
+  -- A subtask can stay in a private project when its parent moves out of it.
+  ('77777777-0000-4000-8000-000000000005', '11111111-2222-4333-8444-555555555555', 'ffffffff-0000-4000-8000-000000000002', 2, 'Secret subtask',
+   '99999999-0000-4000-8000-000000000003', '77777777-0000-4000-8000-000000000001', 'a1');
 INSERT INTO pm.comments (org_id, project_id, task_id, author_id, body) VALUES
   ('11111111-2222-4333-8444-555555555555', 'ffffffff-0000-4000-8000-000000000001', '77777777-0000-4000-8000-000000000001',
    'aaaaaaaa-0000-4000-8000-000000000002', 'Chris sent the checklist');

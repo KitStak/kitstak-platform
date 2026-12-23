@@ -112,6 +112,11 @@ export function asDomainError(error: unknown): unknown {
       'CONFLICT',
       'The customer details on an issued invoice are fixed. Void it and issue a new one to change them.',
     );
+  if (found?.code === 'KL012')
+    return new DomainError(
+      'CONFLICT',
+      'The vendor on an approved bill is fixed. Void the bill and enter it again to change it.',
+    );
   if (found?.code === 'KL005')
     return new DomainError(
       'CONFLICT',

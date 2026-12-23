@@ -204,6 +204,14 @@ const toObject = (row: ObjectSqlRow): SyncObjectRow => ({
 
 const OBJECT_COLUMNS = sql`id, local_type, local_id, remote_type, remote_id, remote_sync_token, local_version, pushed_hash, remote_hash, remote_extra, status, stopped_at is not null as stopped`;
 
+/**
+ * What `pushed_hash` says from just before a send until its answer is saved: this mark and the hash of
+ * what was sent, or `ASKED_SEVERAL` once more than one version of the record went out under one request
+ * id. A row still marked later had its answer lost, so QuickBooks may hold the change (F-176).
+ */
+export const ASKED = 'asked:';
+export const ASKED_SEVERAL = `${ASKED}several`;
+
 export const findObject = scoped(async function findObject(
   ex: Executor,
   ctx: Ctx,

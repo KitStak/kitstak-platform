@@ -58,6 +58,13 @@ describe.skipIf(!(await databaseReady()))('files', () => {
     expect((await listProjectAttachments(owner, project.id)).map((f) => f.id)).toContain(file.id);
   });
 
+  it('cuts a long name before an emoji, never through it', async () => {
+    const name = `${'a'.repeat(199)}\u{1F600}.png`;
+    const file = await uploadAttachment(owner, { taskId, name, contentType: 'image/png', bytes: PNG });
+    expect(file.name).toBe('a'.repeat(199));
+    await deleteAttachment(owner, file.id);
+  });
+
   it('refuses an empty file and one with no place, and never keeps a page as a page', async () => {
     const base = { taskId, name: 'x', contentType: 'text/plain' };
     await expect(uploadAttachment(owner, { ...base, bytes: new Uint8Array() })).rejects.toThrow(

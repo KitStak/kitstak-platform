@@ -1049,6 +1049,9 @@ account, so `item_liability` is the approach and stays the default. All six live
 - **Idempotency.** Each push sends `requestid = sha256(org, local_type, local_id, local_version)`; QuickBooks answers a repeated request id with the first
   result, so a retry after a timeout never makes two. `sync_objects` stores the remote id and `SyncToken`; a document with a remote id is always an update,
   never a create. `pushed_hash` is the hash of the fields Ledger owns, so an unchanged document is not sent again.
+  Just before a send it holds `asked:` and that hash. If the answer is lost and the document is edited or voided before the retry, the retry takes the first
+  answer under the same request id, then sends the document as it is now under the next version (F-176).
+  A refusal takes the mark off. A retry of an unedited document reads it back, so a change made in QuickBooks meanwhile still becomes a conflict.
 - **Rate limits.** The QuickBooks provider keeps under the published per company limits (requests a minute and requests at once), stated as constants in
   `qbo.ts`, and backs off on 429.
 - **Conflicts.** Ledger owns what it makes. A webhook (`/api/v1/webhooks/qbo`, signature checked with `QBO_WEBHOOK_VERIFIER`) or the change data capture poll

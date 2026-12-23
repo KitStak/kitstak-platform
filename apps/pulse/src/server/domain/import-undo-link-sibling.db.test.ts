@@ -6,8 +6,10 @@
  * counts as changed when its record or its "Count its time" differs (L1a of the follow-up review).
  * Skipped when no database answers.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseCsv } from '@/lib/csv/parse';
+import { createCrmBoard } from '@/test/crm-records';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import {
@@ -199,6 +201,11 @@ describe.skipIf(!ready)(
   },
 );
 
+// Deals of the CRM: a link needs a record that is there (F-173).
+const DEAL_OLD = randomUUID();
+const DEAL_NEW = randomUUID();
+const DEAL_KEEP = randomUUID();
+
 const CRM_REFUSED = /^KitStak CRM is not active on your plan right now, so its links cannot be changed\.$/;
 const WMS_REFUSED = /^KitStak WMS is not active on your plan right now, so its links cannot be changed\.$/;
 
@@ -286,6 +293,10 @@ describe.skipIf(!ready)(
       );
       await setLevel('crm', 'view_only');
       await setLevel('wms', 'view_only');
+      const board = await createCrmBoard(org, 'deals');
+      await board.item('Old deal', {}, DEAL_OLD);
+      await board.item('New deal', {}, DEAL_NEW);
+      await board.item('Kept deal', {}, DEAL_KEEP);
       // Made and imported while every app is open (the test default), as if CRM and WMS were full then.
       const client = await createClient(owner, { name: 'Undo CRM WMS Client' });
       clientCode = client.code;
@@ -293,7 +304,7 @@ describe.skipIf(!ready)(
         name: 'Undo CRM WMS job',
         clientId: client.id,
         status: 'active',
-        links: [{ targetType: 'crm_deal', targetId: 'DEAL-OLD', title: 'Old deal' }],
+        links: [{ targetType: 'crm_deal', targetId: DEAL_OLD, title: 'Old deal' }],
       });
       orderJob = await createJob(owner, {
         name: 'Undo CRM WMS job',
@@ -307,14 +318,14 @@ describe.skipIf(!ready)(
         status: 'active',
         unitPrice: '2.0000',
         links: [
-          { targetType: 'crm_deal', targetId: 'DEAL-KEEP', title: 'Kept deal' },
+          { targetType: 'crm_deal', targetId: DEAL_KEEP, title: 'Kept deal' },
           { targetType: 'wms_work_order', targetId: 'WO-KEEP', title: 'Kept work order' },
         ],
       });
-      dealBatch = await save(dealJob.number, { crm_deal_id: 'DEAL-NEW' });
+      dealBatch = await save(dealJob.number, { crm_deal_id: DEAL_NEW });
       orderBatch = await save(orderJob.number, { wms_work_order: 'WO-NEW' });
       priceBatch = await save(pricedJob.number, { unit_price: '5.0000' });
-      expect(await links(dealJob.id)).toEqual(['crm_deal DEAL-NEW']);
+      expect(await links(dealJob.id)).toEqual([`crm_deal ${DEAL_NEW}`]);
       expect(await links(orderJob.id)).toEqual(['wms_work_order WO-NEW']);
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     }, 60_000);
@@ -326,7 +337,7 @@ describe.skipIf(!ready)(
 
     it('refuses the whole undo while the CRM or the WMS is view only, and nothing changes', async () => {
       await expect(undoImportBatch(owner, dealBatch)).rejects.toThrow(CRM_REFUSED);
-      expect(await links(dealJob.id)).toEqual(['crm_deal DEAL-NEW']);
+      expect(await links(dealJob.id)).toEqual([`crm_deal ${DEAL_NEW}`]);
       expect(await batchStatus(dealBatch)).toBe('committed');
       await expect(undoImportBatch(owner, orderBatch)).rejects.toThrow(WMS_REFUSED);
       expect(await links(orderJob.id)).toEqual(['wms_work_order WO-NEW']);
@@ -336,7 +347,7 @@ describe.skipIf(!ready)(
     it('still undoes a file that left the CRM and WMS links as they were', async () => {
       const undone = await undoImportBatch(owner, priceBatch);
       expect(undone.status).toBe('undone');
-      expect(await links(pricedJob.id)).toEqual(['crm_deal DEAL-KEEP', 'wms_work_order WO-KEEP']);
+      expect(await links(pricedJob.id)).toEqual([`crm_deal ${DEAL_KEEP}`, 'wms_work_order WO-KEEP']);
     });
 
     it('refuses it while the CRM and the WMS are locked too', async () => {
@@ -344,7 +355,7 @@ describe.skipIf(!ready)(
       await setLevel('wms', 'locked');
       await expect(undoImportBatch(owner, dealBatch)).rejects.toThrow(CRM_REFUSED);
       await expect(undoImportBatch(owner, orderBatch)).rejects.toThrow(WMS_REFUSED);
-      expect(await links(dealJob.id)).toEqual(['crm_deal DEAL-NEW']);
+      expect(await links(dealJob.id)).toEqual([`crm_deal ${DEAL_NEW}`]);
       expect(await links(orderJob.id)).toEqual(['wms_work_order WO-NEW']);
     });
 
@@ -352,7 +363,7 @@ describe.skipIf(!ready)(
       await setLevel('crm', 'full');
       const deal = await undoImportBatch(owner, dealBatch);
       expect(deal.status).toBe('undone');
-      expect(await links(dealJob.id)).toEqual(['crm_deal DEAL-OLD']);
+      expect(await links(dealJob.id)).toEqual([`crm_deal ${DEAL_OLD}`]);
       await expect(undoImportBatch(owner, orderBatch)).rejects.toThrow(WMS_REFUSED);
       expect(await links(orderJob.id)).toEqual(['wms_work_order WO-NEW']);
       await setLevel('wms', 'full');
@@ -383,7 +394,7 @@ describe.skipIf(!ready)(
       const batch = await save(orderJob.number, { wms_work_order: 'WO-KEEP' });
       expect(await batchStatus(batch)).toBe('committed');
       expect(await links(orderJob.id)).toEqual(['wms_work_order WO-KEEP']);
-      expect(await links(pricedJob.id)).toEqual(['crm_deal DEAL-KEEP']);
+      expect(await links(pricedJob.id)).toEqual([`crm_deal ${DEAL_KEEP}`]);
     });
   },
 );

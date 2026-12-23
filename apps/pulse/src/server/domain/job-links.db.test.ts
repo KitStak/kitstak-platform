@@ -5,6 +5,7 @@
  * Skipped when no database answers.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCrmBoard } from '@/test/crm-records';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import {
@@ -86,7 +87,7 @@ describe.skipIf(!ready)('links on a job follow the plan', () => {
     });
     await addJobLink(owner, jobId, {
       targetType: 'crm_deal',
-      targetId: '00000000-0000-4000-8000-0000000000d1',
+      targetId: await (await createCrmBoard(org, 'deals')).item('Desk bundle deal'),
       title: 'Desk bundle deal',
       status: 'Won',
       url: '/board?item=d1',

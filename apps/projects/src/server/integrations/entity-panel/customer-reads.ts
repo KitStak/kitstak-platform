@@ -185,7 +185,9 @@ export async function customerProjects(ctx: DomainContext, customerId: string): 
  * The person's project roles on those projects, for the resolver: the role template of each project role,
  * limited to the projects where the person holds it.
  */
-export function projectAssignments(projects: readonly CustomerProject[]): RoleAssignment[] {
+export function projectAssignments(
+  projects: readonly Pick<CustomerProject, 'id' | 'role'>[],
+): RoleAssignment[] {
   return PROJECT_ROLES.flatMap((role): RoleAssignment[] => {
     const mine = projects.filter((project) => project.role === role).map((project) => project.id);
     const template = getTemplate('projects.project_' + role);
