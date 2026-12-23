@@ -12,12 +12,11 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { GOAL_METRICS, goalToNatural, readGoal, type GoalStatus } from '@/features/goals/goal-math';
 import type { TargetMetric, TargetScope } from '@/lib/constants';
-import { canPulse } from '@/lib/permissions';
 import { addDays, addMonths, endOfMonth, isWorkDay, startOfMonth, workDaysBetween } from '@/lib/profit';
 import type { ProfitRowDTO } from '@/lib/types';
 import { invalid } from '@/server/errors';
 import { rows, todayInZone, type DomainContext } from './_shared';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { getCompanyBridge, getProfit } from './profit';
 import { loadSettings } from './settings';
 import { listTargets } from './standards';
@@ -234,7 +233,7 @@ export const getGoalsBoard = scoped(async function getGoalsBoard(
     totalWorkDays,
     rows: out,
     options: { sites, clients, jobTypes, services },
-    canManage: canPulse(access, 'target:manage'),
+    canManage: mayPulse(ctx, access, 'target:manage'),
     moneyHidden: !access.seesMoney,
   };
 });
