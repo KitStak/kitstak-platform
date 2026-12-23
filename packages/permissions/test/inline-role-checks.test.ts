@@ -54,6 +54,15 @@ const ROLE_CHECK = new RegExp(
   'g',
 );
 
+/** The same, and any other name for a role (`actorRole`) or a list of roles, for an app that has a list below. */
+const ROLE_NAME = new RegExp(
+  ROLE_CHECK.source + String.raw`|\b\w+Role\s*[!=]==?\s*'[a-z_]+'|\.includes\([\w.!?]*[rR]ole\)`,
+  'g',
+);
+/** The calls that ask a role function. They have to be gone, not listed. */
+const ROLE_FUNCTION =
+  /^(?:rights\.includes|isOrgAdmin|hasPermission|canCrew|canPulse|canOrg|canProject|rightsFor)\($/;
+
 const source = new Map<string, string>();
 const read = (file: string): string => {
   if (!source.has(file)) source.set(file, readFileSync(root + file, 'utf8'));
@@ -62,7 +71,7 @@ const read = (file: string): string => {
 
 /**
  * An app that has moved its permission checks (AZ-21) writes down what is left in `role-names/<app>.json`: each
- * comparison with its count and why it is not a permission check. Its old role functions are gone from server
+ * comparison with its count and why it stays. Its old role functions are gone from server
  * code, so they cannot be on the list.
  */
 interface RoleName {
@@ -72,8 +81,12 @@ interface RoleName {
   readonly kind: string;
   readonly why: string;
 }
-/** What a comparison that stays is for. None of them decides whether a person may do an action. */
-const KINDS = ['rows', 'screen', 'member', 'recipient', 'data', 'seed', 'mapping'];
+/**
+ * What a comparison that stays is for. `rule` does decide something, on top of the central check or before anyone
+ * holds a grant: it is about the role itself (only an owner makes an owner), and no permission says that. `rows`
+ * decides which records a role reaches. The others allow and refuse nothing.
+ */
+const KINDS = ['rule', 'rows', 'screen', 'member', 'recipient', 'data', 'seed', 'mapping'];
 const lists = fileURLToPath(new URL('./role-names/', import.meta.url));
 const moved = new Map(
   APPS.filter((app) => existsSync(lists + app + '.json')).map((app) => [
@@ -85,7 +98,7 @@ const moved = new Map(
 it.each([...moved.keys()])('%s compares a role name only where its list says why (AZ-21)', (app) => {
   const found = new Map<string, number>();
   for (const file of serverFiles(app))
-    for (const [text] of read(file).matchAll(ROLE_CHECK)) {
+    for (const [text] of read(file).matchAll(ROLE_NAME)) {
       const key = file + ' | ' + text.replace(/\s+/g, ' ');
       found.set(key, (found.get(key) ?? 0) + 1);
     }
@@ -96,7 +109,7 @@ it.each([...moved.keys()])('%s compares a role name only where its list says why
   );
   for (const entry of list) {
     const name = entry.file + ' | ' + entry.compares;
-    expect(entry.compares, name + ' calls a role function').not.toMatch(/\($/);
+    expect(entry.compares, name + ' calls a role function').not.toMatch(ROLE_FUNCTION);
     expect(KINDS, name).toContain(entry.kind);
     expect(entry.why.length, name + ' needs a reason').toBeGreaterThan(20);
   }

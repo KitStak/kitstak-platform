@@ -7,11 +7,18 @@
     "why": "Picks the wording of the refusal. The refusal itself is already decided by crewAllows."
   },
   {
+    "file": "apps/crew/src/server/domain/access.ts",
+    "compares": ".includes(grant.role)",
+    "count": 1,
+    "kind": "rule",
+    "why": "Fixing your own time card or time off needs the owner, admin or payroll role, on top of the permission. A custom role never gets it."
+  },
+  {
     "file": "apps/crew/src/server/domain/approvals.ts",
     "compares": ".role === 'lead'",
     "count": 4,
     "kind": "rows",
-    "why": "A lead sees the time cards of their own crew only, with no time off reason and no pay code, read only. Approve, reopen, fix and export each ask crewAllows."
+    "why": "A lead sees the time cards of their own crew only, with no time off reason and no pay code, read only. Approve, reopen, fix and export each ask crewAllows. No permission says 'own crew', so the role name grants this read."
   },
   {
     "file": "apps/crew/src/server/domain/approvals.ts",
@@ -60,7 +67,7 @@
     "compares": ".role === 'owner'",
     "count": 4,
     "kind": "member",
-    "why": "Facts about the member being changed: is there an owner, is this one, is it the last one. The right to change roles asks crewAllows."
+    "why": "Facts about the member being changed: is there an owner, is this one, is it the last one. crewAllows is asked for roles:manage first."
   },
   {
     "file": "apps/crew/src/server/domain/roles.ts",
@@ -73,22 +80,22 @@
     "file": "apps/crew/src/server/domain/roles.ts",
     "compares": "orgRole === 'owner'",
     "count": 1,
-    "kind": "member",
-    "why": "Whether the workspace has an owner or admin, for the first claim of Crew, when nobody holds a Crew role yet."
+    "kind": "rule",
+    "why": "The first claim of Crew: whether the workspace has an owner or admin, who go before a member."
   },
   {
     "file": "apps/crew/src/server/domain/roles.ts",
     "compares": "orgRole === 'admin'",
     "count": 2,
-    "kind": "member",
-    "why": "The same first claim rule: with no Crew role given yet there is no grant to check, so the workspace role decides."
+    "kind": "rule",
+    "why": "The first claim of Crew decides who may become its owner. Nobody holds a Crew owner grant yet, so the workspace role decides."
   },
   {
     "file": "apps/crew/src/server/domain/roles.ts",
     "compares": "orgRole === 'member'",
     "count": 1,
-    "kind": "member",
-    "why": "The same first claim rule, for a workspace with no owner or admin at all."
+    "kind": "rule",
+    "why": "The same first claim rule: a member may take it only in a workspace with no owner or admin."
   },
   {
     "file": "apps/crew/src/server/domain/roles.ts",
@@ -105,6 +112,27 @@
     "why": "The new role of the member being changed: only a supervisor or a lead is tied to sites."
   },
   {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": "actorRole === 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Only an owner may make someone an owner, on top of roles:manage."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": "actorRole !== 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Only an owner may change the role of an owner, on top of roles:manage."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": ".includes(input.role)",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same owner rule: the new role has to be one this person may give."
+  },
+  {
     "file": "apps/crew/src/server/domain/schedule-dto.ts",
     "compares": ".role === 'lead'",
     "count": 1,
@@ -116,7 +144,7 @@
     "compares": ".role === 'lead'",
     "count": 1,
     "kind": "rows",
-    "why": "A lead opens the time card of a person on their own crew only. Everyone else is asked through crewAllows."
+    "why": "A lead opens the time card of a person on their own crew only. Everyone else is asked through crewAllows. No permission says 'own crew', so the role name grants this read."
   },
   {
     "file": "apps/crew/src/server/domain/today-board.ts",
@@ -137,6 +165,6 @@
     "compares": ".role === 'none'",
     "count": 2,
     "kind": "rows",
-    "why": "A person with no Crew role at a site gets no rows from it in the list of cards to fix."
+    "why": "No rows in the list of cards to fix for a person with no built in Crew role at the site, a custom role included. Fixing a card asks crewAllows."
   }
 ]
