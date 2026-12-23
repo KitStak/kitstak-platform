@@ -159,6 +159,25 @@ function scopeOf(item: { parentItemId: string | null }): 'item' | 'subitem' {
 // Create
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Lock the parent a subitem is about to be added under, and check that it is still on this board:
+ * a move of the parent takes its subitems along, so none may be added in between.
+ */
+export async function lockParent(
+  tx: ServiceContext,
+  parentItemId: string,
+  boardId: string,
+): Promise<ItemRow> {
+  const [parent] = await tx.db
+    .select()
+    .from(items)
+    .where(and(eq(items.id, parentItemId), eq(items.orgId, tx.orgId), isNull(items.deletedAt)))
+    .limit(1)
+    .for(ITEM_WRITE_LOCK);
+  if (!parent || parent.boardId !== boardId) throw new NotFoundError('Parent item');
+  return parent;
+}
+
 /** Insert one item inside an existing transaction context (no hydration). */
 export async function insertItem(
   tx: ServiceContext,
@@ -168,14 +187,7 @@ export async function insertItem(
 ): Promise<{ row: ItemRow; events: ItemEvent[] }> {
   let parent: ItemRow | null = null;
   if (input.parentItemId) {
-    const [found] = await tx.db
-      .select()
-      .from(items)
-      .where(and(eq(items.id, input.parentItemId), eq(items.orgId, tx.orgId), isNull(items.deletedAt)))
-      .limit(1)
-      // Locked: a move of the parent takes its subitems along, so none may be added in between.
-      .for(ITEM_WRITE_LOCK);
-    if (!found || found.boardId !== board.id) throw new NotFoundError('Parent item');
+    const found = await lockParent(tx, input.parentItemId, board.id);
     if (found.parentItemId) throw new BadRequestError('Subitems cannot have their own subitems');
     parent = found;
   }
@@ -459,6 +471,7 @@ export async function duplicateItemRow(
   item: ItemRow,
   options: DuplicateItemInput & { readonly position?: string; readonly nameSuffix?: string },
 ): Promise<ItemRow> {
+  if (item.parentItemId) await lockParent(tx, item.parentItemId, item.boardId);
   const position =
     options.position ??
     (await placeItem(tx, { groupId: item.groupId, parentItemId: item.parentItemId }, { afterId: item.id }));
@@ -551,7 +564,10 @@ export async function duplicateItem(
   input: DuplicateItemInput,
 ): Promise<ItemDto> {
   return inTransaction(ctx, async (tx) => {
-    const { item, board } = await requireItem(tx, itemId, 'write');
+    // The parent first, the order a move takes its locks in, then the item itself.
+    const { item: found } = await requireItem(tx, itemId, 'write');
+    if (found.parentItemId) await lockParent(tx, found.parentItemId, found.boardId);
+    const { item, board } = await requireItem(tx, itemId, 'write', { forUpdate: true });
     const copy = await duplicateItemRow(tx, item, input);
     await finishItemMutation(
       tx,
