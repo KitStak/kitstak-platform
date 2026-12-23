@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ModuleAccess } from '@kitstak/entitlements';
 import { parseCsv } from '@/lib/csv/parse';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+import { leakText } from '@/test/leak-text';
 import type { DomainContext } from './_shared';
 
 const mocks = vi.hoisted(() => ({
@@ -432,7 +433,7 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
       expect(files.get('activity.csv')).not.toContain('private.sight-probe');
       expect(files.get('labor_classes.csv')).not.toContain('wage_cents');
       expect(files.get('settings.csv')).not.toContain('payroll_codes');
-      const all = [...files.values()].join('\n');
+      const all = leakText([...files.values()].join('\n'));
       for (const hidden of ['Eva Emergency', 'ana@example.com', '555-0101'])
         expect(all).not.toContain(hidden);
       const readme = files.get('README.txt')!;
