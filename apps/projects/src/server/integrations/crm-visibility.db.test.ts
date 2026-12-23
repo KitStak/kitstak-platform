@@ -188,6 +188,41 @@ describe.skipIf(!ready)('CRM board rule on Projects reads', () => {
     expect((await getCrmItems(lowered, [ids.bigDeal], 'read')).size).toBe(1);
   });
 
+  it('gives a member with a custom role that holds read all no private board', async () => {
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crm');
+    try {
+      const person = await org.member('member', 'Custom role member');
+      const roleId = randomUUID();
+      await org.query("insert into core.roles(id,org_id,app,label) values($1,$2,'crm','Sales reader')", [
+        roleId,
+        org.orgId,
+      ]);
+      await org.query(
+        "insert into core.role_permissions(role_id,permission) values($1,'crm.boards.read'),($1,'crm.items.read'),($1,'crm.boards.read_all')",
+        [roleId],
+      );
+      await org.query("insert into core.member_roles(org_id,user_id,app,role_id) values($1,$2,'crm',$3)", [
+        org.orgId,
+        person.userId,
+        roleId,
+      ]);
+      // Read all needs the owner or admin role as well as the permission, as in the CRM.
+      expect((await getCrmItems(person, [ids.bigDeal, ids.lead], 'read')).size).toBe(0);
+      expect((await searchCrmItems(person, { query: 'Northwind' })).length).toBe(0);
+      expect((await strip(person)).crm).toBeNull();
+      await org.query('insert into crm.board_members(org_id,board_id,user_id) values($1,$2,$3)', [
+        org.orgId,
+        ids.leads,
+        person.userId,
+      ]);
+      expect([...(await getCrmItems({ ...person }, [ids.bigDeal, ids.lead], 'read')).keys()]).toEqual([
+        ids.lead,
+      ]);
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', '');
+    }
+  });
+
   it('keeps jobs and automations reading for the organization', async () => {
     const job: DomainContext = { ...outsider, actorKind: 'automation' };
     expect([...(await getCrmItems(job, [ids.bigDeal])).keys()]).toEqual([ids.bigDeal]);
