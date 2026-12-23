@@ -122,3 +122,56 @@ export async function publishWorkOrderReleased(tx: Tx, ctx: DomainCtx, wo: Relea
   if (result === 'invalid')
     log.warn('workflow.event_skipped', { kind: 'work_order.released.v1', entityId: wo.id });
 }
+
+export interface ReceivedPurchaseOrder {
+  readonly id: string;
+  readonly clientId: string;
+  /** The purchase order's row version after the receipt settled its status. */
+  readonly version: number;
+  /** The receipt rows this receive wrote, in order. The first one names the event. */
+  readonly receiptIds: readonly string[];
+  /** The purchase order lines this receive touched, as they stand after it. */
+  readonly lines: readonly {
+    readonly productId: string;
+    readonly ordered: number;
+    readonly received: number;
+    readonly damaged: number;
+  }[];
+}
+
+/**
+ * `inventory.received.v1`: one per receive of a purchase order. The warehouse has no receipt
+ * header, so the first receipt row of the receive names the event. Each line carries the purchase
+ * order line as it stands after this receive (ordered, received so far, damaged so far), which is
+ * what a consumer compares to find a short, over or damaged receipt.
+ */
+export async function publishInventoryReceived(
+  tx: Tx,
+  ctx: DomainCtx,
+  receive: ReceivedPurchaseOrder,
+): Promise<void> {
+  const receiptId = receive.receiptIds[0];
+  if (!receiptId || receive.lines.length === 0) return;
+  const orgId = await eventOrg(tx);
+  if (!orgId) return;
+  const whole = (value: number) => Math.max(0, Math.round(value));
+  const result = await publishFact(bridgeDb(tx), orgId, 'inventory.received.v1', {
+    actorId: ctx.userId && UUID.test(ctx.userId) ? ctx.userId : null,
+    entityId: receiptId,
+    entityVersion: receive.version,
+    payload: {
+      receiptId,
+      purchaseOrderId: receive.id,
+      customerId: receive.clientId,
+      lines: receive.lines.map((line) => ({
+        itemId: line.productId,
+        expected: whole(line.ordered),
+        received: whole(line.received),
+        damaged: whole(line.damaged),
+      })),
+      receivedAt: new Date().toISOString(),
+    },
+  });
+  if (result === 'invalid')
+    log.warn('workflow.event_skipped', { kind: 'inventory.received.v1', entityId: receiptId });
+}
