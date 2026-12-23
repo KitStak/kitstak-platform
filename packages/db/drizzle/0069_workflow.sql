@@ -40,7 +40,7 @@ CREATE INDEX workflow_definitions_live ON core.workflow_definitions (org_id, app
 --> statement-breakpoint
 CREATE TABLE core.workflow_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  org_id uuid NOT NULL,
+  org_id uuid NOT NULL REFERENCES core.organization(id) ON DELETE CASCADE,
   app text NOT NULL CHECK (app IN ('crm','wms','projects','pulse','crew','ledger')),
   definition_id uuid NOT NULL,
   subject_type text NOT NULL CHECK (subject_type ~ '^[a-z][a-z0-9_]{0,59}$'),
