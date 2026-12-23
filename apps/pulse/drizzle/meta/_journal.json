@@ -204,6 +204,13 @@
       "when": 1797465690034,
       "tag": "0035_audit_source",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797465690035,
+      "tag": "0036_shipment_events",
+      "breakpoints": true
     }
   ]
 }

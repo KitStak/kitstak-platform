@@ -7,6 +7,7 @@
  */
 import { usePathname } from 'next/navigation';
 import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import { WRITE_PATHS } from './write-paths';
 import type { ReactNode } from 'react';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
 import { CommandPalette } from '@/features/command/command-palette';
@@ -19,16 +20,6 @@ export interface AppShellProps {
   readonly context: ShellContextValue;
   readonly children: ReactNode;
 }
-
-const WRITE_PATHS = [
-  '/bills/new',
-  '/expenses/new',
-  '/import/new',
-  '/invoices/estimates/new',
-  '/invoices/new',
-  '/journal/new',
-  '/payments/new',
-] as const;
 
 function Hotkeys() {
   useShellHotkeys();

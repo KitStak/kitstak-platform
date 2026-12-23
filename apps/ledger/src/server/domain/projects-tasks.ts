@@ -25,8 +25,8 @@ import {
   type BridgeExecutor,
   type BridgeLinkSnapshot,
 } from '@kitstak/pm-bridge';
-import { db } from '@/server/db';
-import { asSystem, scoped } from '@/server/db/scope';
+import { db, narrowToWorkspace, type Transaction } from '@/server/db';
+import { asSystem, scoped, withOrg } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
 import { DomainError, forbidden, invalid, notFound } from '@/server/errors';
 import { orgSiblingLevel } from '@/server/entitlements';
@@ -133,35 +133,54 @@ function checkInput(input: TaskInput): { readonly title: string } {
   return { title };
 }
 
-/** Runs the bridge write; its plain errors become Ledger errors the screen can show. */
+/**
+ * Runs the bridge write; its plain errors become Ledger errors the screen can show.
+ *
+ * ONE transaction and one connection, like a draft from a WMS bill (`applyBillWithReceipt`): it
+ * starts as the owner (the pm schema has no Ledger policy), `steps.hold` locks and rechecks the
+ * Ledger row the task is for (always by this workspace's org id), the bridge writes the task and its
+ * link on the same transaction (its own transaction is a savepoint there), then the transaction
+ * narrows to this workspace's plain role (`narrowToWorkspace`) and `steps.record` writes Ledger's
+ * side. The Projects task, Ledger's link to it and the activity row commit together or not at all.
+ */
 async function makeTask(
   ctx: DomainContext,
   input: TaskInput & { readonly description: string; readonly link: BridgeLinkSnapshot },
+  steps: {
+    readonly hold?: (tx: Transaction) => Promise<void>;
+    readonly record: (tx: Transaction, made: MadeTask & { id: string }) => Promise<unknown>;
+  },
 ): Promise<MadeTask & { id: string }> {
   const userId = actorUserId(ctx);
   if (!userId) throw forbidden('Only a signed in person can make a task in Projects.');
   if (!(await projectsAvailable(ctx)))
     throw new DomainError('CONFLICT', 'KitStak Projects is not set up for this workspace.');
   try {
-    const made = await asSystem(
+    return await asSystem(
       'sibling write: a task in this workspace own Projects project, by the signed in person (the pm schema has no Ledger policy)',
       () =>
-        createTaskFromExternal(
-          bridgeDb(),
-          { orgId: ctx.orgId, userId },
-          {
-            projectId: input.projectId,
-            title: input.title,
-            description: input.description,
-            assigneeId: input.assigneeId,
-            dueDate: input.dueDate,
-            link: input.link,
-            source: 'ledger',
-          },
-          { projectsUrl: appUrls().projects },
-        ),
+        db.transaction(async (tx) => {
+          await steps.hold?.(tx);
+          const created = await createTaskFromExternal(
+            tx as unknown as BridgeExecutor,
+            { orgId: ctx.orgId, userId },
+            {
+              projectId: input.projectId,
+              title: input.title,
+              description: input.description,
+              assigneeId: input.assigneeId,
+              dueDate: input.dueDate,
+              link: input.link,
+              source: 'ledger',
+            },
+            { projectsUrl: appUrls().projects },
+          );
+          const made = { id: created.task.id, key: created.task.key, url: created.task.url };
+          await narrowToWorkspace(tx, ctx.orgId);
+          await withOrg(ctx.orgId, () => steps.record(tx, made));
+          return made;
+        }),
     );
-    return { id: made.task.id, key: made.task.key, url: made.task.url };
   } catch (error) {
     if (isBridgeError(error)) {
       if (error.code === 'FORBIDDEN') throw forbidden(error.message);
@@ -197,25 +216,29 @@ export const makeFollowUpTask = scoped(async function makeFollowUpTask(
   );
   const invoice = found.rows[0];
   if (!invoice || !invoice.number) throw notFound('That invoice');
-  const made = await makeTask(ctx, {
-    ...input,
-    title,
-    description: `Follow up with ${invoice.customer} about invoice ${invoice.number}${invoice.due_date ? `, due ${formatIsoDate(invoice.due_date)}` : ''}. Open it in KitStak Ledger for the amounts.`,
-    link: {
-      type: 'ledger_invoice',
-      id: invoice.id,
-      title: `${invoice.number} · ${invoice.customer}`,
-      status: invoice.status === 'partially_paid' ? 'Partly paid' : invoice.status,
-      url: `/invoices/${encodeURIComponent(invoice.number)}`,
+  const made = await makeTask(
+    ctx,
+    {
+      ...input,
+      title,
+      description: `Follow up with ${invoice.customer} about invoice ${invoice.number}${invoice.due_date ? `, due ${formatIsoDate(invoice.due_date)}` : ''}. Open it in KitStak Ledger for the amounts.`,
+      link: {
+        type: 'ledger_invoice',
+        id: invoice.id,
+        title: `${invoice.number} · ${invoice.customer}`,
+        status: invoice.status === 'partially_paid' ? 'Partly paid' : invoice.status,
+        url: `/invoices/${encodeURIComponent(invoice.number)}`,
+      },
     },
-  });
-  await db.transaction((tx) =>
-    logActivity(tx, ctx, {
-      verb: 'collections.task_made',
-      entityType: 'invoice',
-      entityId: invoice.id,
-      meta: { task: made.key },
-    }),
+    {
+      record: (tx, task) =>
+        logActivity(tx, ctx, {
+          verb: 'collections.task_made',
+          entityType: 'invoice',
+          entityId: invoice.id,
+          meta: { task: task.key },
+        }),
+    },
   );
   return { key: made.key, url: made.url };
 });
@@ -245,29 +268,43 @@ export const makeCloseTaskInProjects = scoped(async function makeCloseTaskInProj
   const task = found.rows[0];
   if (!task) throw notFound('That task');
   if (task.pm_task_id) throw invalid('This close task already has a Projects task.');
-  const made = await makeTask(ctx, {
-    ...input,
-    title,
-    description: `Part of closing ${monthLabel(task.month)} in KitStak Ledger. Tick it done on the close page when it is finished.`,
-    link: {
-      type: 'ledger_close_task',
-      id: task.id,
-      title: `Close ${monthLabel(task.month)}: ${task.title}`,
-      status: task.done_at ? 'Done' : 'Open',
-      url: `/close/${task.month}`,
+  const made = await makeTask(
+    ctx,
+    {
+      ...input,
+      title,
+      description: `Part of closing ${monthLabel(task.month)} in KitStak Ledger. Tick it done on the close page when it is finished.`,
+      link: {
+        type: 'ledger_close_task',
+        id: task.id,
+        title: `Close ${monthLabel(task.month)}: ${task.title}`,
+        status: task.done_at ? 'Done' : 'Open',
+        url: `/close/${task.month}`,
+      },
     },
-  });
-  await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`update ledger.close_tasks set pm_task_id = ${made.id}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${task.id}::uuid`,
-    );
-    await logActivity(tx, ctx, {
-      verb: 'close.task_in_projects',
-      entityType: 'close_task',
-      entityId: task.id,
-      meta: { month: task.month, task: made.key },
-    });
-  });
+    {
+      // The close task is held until the Projects task and its id here commit: a second click waits,
+      // then finds the task it already has.
+      hold: async (tx) => {
+        const held = await tx.execute<{ pm_task_id: string | null }>(
+          sql`select pm_task_id from ledger.close_tasks where org_id = ${ctx.orgId}::uuid and id = ${task.id}::uuid for update`,
+        );
+        if (!held.rows[0]) throw notFound('That task');
+        if (held.rows[0].pm_task_id) throw invalid('This close task already has a Projects task.');
+      },
+      record: async (tx, pmTask) => {
+        await tx.execute(
+          sql`update ledger.close_tasks set pm_task_id = ${pmTask.id}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${task.id}::uuid`,
+        );
+        await logActivity(tx, ctx, {
+          verb: 'close.task_in_projects',
+          entityType: 'close_task',
+          entityId: task.id,
+          meta: { month: task.month, task: pmTask.key },
+        });
+      },
+    },
+  );
   return { key: made.key, url: made.url };
 });
 

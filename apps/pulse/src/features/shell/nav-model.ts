@@ -4,7 +4,7 @@
  * list behind the top nav, the mobile menu and the command palette) and how badge counts read.
  */
 import { useMemo } from 'react';
-import { navFor, type NavEntry } from '@/lib/nav';
+import { navFor, shellNavRole, type NavEntry } from '@/lib/nav';
 import { useShell, type ShellBadges } from './shell-context';
 
 type BadgeKey = keyof ShellBadges;
@@ -57,7 +57,7 @@ export function useNavGroups(): {
 } {
   const { can, pulseRole, seesMoney, badges, programs } = useShell();
   return useMemo(() => {
-    const entries = navFor(pulseRole === 'none' && can('pulse:read') ? 'viewer' : pulseRole, seesMoney, {
+    const entries = navFor(shellNavRole(pulseRole, can('pulse:read')), seesMoney, {
       programs,
     });
     return {
