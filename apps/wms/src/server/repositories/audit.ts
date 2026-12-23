@@ -188,13 +188,16 @@ export async function listAuditLog(
       )[0]?.n ?? 0,
     { page: query.page, pageSize: query.pageSize },
   );
-  const rows = result.rows.map(({ hidden, ...r }) => ({
-    ...r,
-    detail: hidden ? withoutName(r.detail) : r.detail,
-    category: (r.category as AuditCategory) ?? auditCategory(r.action),
-    actionLabel: auditActionLabel(r.action),
-    summary: summarizeDetail(r.detail),
-  })) as AuditRow[];
+  const rows = result.rows.map(({ hidden, ...r }) => {
+    const detail = hidden ? withoutName(r.detail) : r.detail;
+    return {
+      ...r,
+      detail,
+      category: (r.category as AuditCategory) ?? auditCategory(r.action),
+      actionLabel: auditActionLabel(r.action),
+      summary: summarizeDetail(detail),
+    };
+  }) as AuditRow[];
   return { rows, total: result.total };
 }
 

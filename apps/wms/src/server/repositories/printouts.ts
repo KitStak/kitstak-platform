@@ -355,7 +355,9 @@ async function assertNameFree(db: AppDb, typeKey: string, name: string, exceptId
 /** 404 for a template the person may not see, 403 for one that is also open to clients they don't have. */
 async function assertEditable(db: AppDb, scope: Scope, id: string): Promise<void> {
   if (!(await getPrintout(db, scope, id)).editable)
-    throw forbiddenError('This template is also open to clients you are not working with');
+    throw forbiddenError(
+      'This template is also open to clients outside your current view. If you picked one client in the header, switch to All clients',
+    );
 }
 
 async function writeClients(

@@ -56,7 +56,8 @@ import { openPdf } from './pdf-fetch';
 const PERMS = ['view', 'create', 'edit', 'delete', 'change_log', 'duplicate'] as const;
 const hidden = { defaultVisible: false } as const;
 /** Why a template can't be changed by someone who does not work with all of its clients. */
-export const NOT_YOUR_CLIENTS = 'This template is also open to clients you are not working with';
+export const NOT_YOUR_CLIENTS =
+  'This template is also open to clients outside your current view. If you picked one client in the header, switch to All clients';
 
 function StatusBadge({ active }: { readonly active: boolean }) {
   return <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Passive'}</Badge>;
@@ -326,7 +327,7 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
         selected(ids).every((r) => r.isDefault)
           ? "Default templates can't be deleted"
           : selected(ids).every((r) => r.isDefault || !r.editable)
-            ? 'These templates are also open to clients you are not working with'
+            ? 'These templates are also open to clients outside your current view. If you picked one client in the header, switch to All clients'
             : null,
     },
   ];
