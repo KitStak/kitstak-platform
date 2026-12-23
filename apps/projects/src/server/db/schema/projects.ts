@@ -9,6 +9,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   primaryKey,
   text,
   uniqueIndex,
@@ -180,6 +181,33 @@ export const milestones = pmSchema.table(
     deletedAt: deletedAt(),
   },
   (t) => [index('milestones_project_idx').on(t.projectId)],
+);
+
+/**
+ * The manual material list of a project (FB-01): a plan typed by hand. No stock balance and no
+ * reservation; those stay with the WMS.
+ */
+export const materialRequirements = pmSchema.table(
+  'material_requirements',
+  {
+    id: id(),
+    orgId: orgId(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    sku: text('sku'),
+    quantity: numeric('quantity', { precision: 14, scale: 3 }).notNull(),
+    unit: text('unit').notNull().default('each'),
+    neededBy: date('needed_by', { mode: 'string' }),
+    status: text('status').$type<'needed' | 'ordered' | 'on_hand'>().notNull().default('needed'),
+    note: text('note'),
+    createdBy: uuid('created_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+  },
+  (t) => [index('material_requirements_project_idx').on(t.orgId, t.projectId)],
 );
 
 /** Labels. `project_id` null = available in every project of the org. */

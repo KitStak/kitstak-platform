@@ -194,6 +194,12 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
       return `reached the milestone “${str(record(event.after).name) ?? ''}”`;
     case 'milestone.deleted':
       return `removed the milestone “${str(record(event.before).name) ?? ''}”`;
+    case 'material.created':
+      return `added “${str(record(event.after).name) ?? ''}” to the material list`;
+    case 'material.updated':
+      return `updated “${str(record(event.after).name) ?? str(record(event.before).name) ?? ''}” on the material list`;
+    case 'material.deleted':
+      return `removed “${str(record(event.before).name) ?? ''}” from the material list`;
     case 'cycle.created':
       return `planned ${str(record(event.after).name) ?? 'a cycle'}`;
     case 'cycle.updated':
