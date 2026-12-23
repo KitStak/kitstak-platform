@@ -1,5 +1,7 @@
 import { coreAccess } from './member-roles';
 import { sql } from 'drizzle-orm';
+import { suggestCustomerCode } from './customer-codes';
+import { createCustomer } from './master-data';
 import { queryFirst, queryRows, type Executor } from './programs/executor';
 
 export type DirectoryActor = { orgId: string; userId: string };
@@ -42,6 +44,52 @@ export async function authorizeDirectory(tx: Executor, actor: DirectoryActor) {
     ).can('core.org.update')
   )
     throw new Error('Directory access denied');
+}
+
+/** A database whose transactions can run the Core customer writer (any Drizzle Postgres handle). */
+export interface CustomerDatabase {
+  transaction<T>(fn: (tx: Executor & Parameters<typeof createCustomer>[0]) => Promise<T>): Promise<T>;
+}
+export type NewSharedCustomer = { name: string; contactName?: string; email?: string; phone?: string };
+
+/**
+ * Core customer creation (FB-03): the one way to add a customer when no app that keeps customers
+ * is there to do it. The same guard as the rest of the directory, the Core writer for the row and
+ * a code no live or archived customer of the organization holds. A live customer with the same
+ * name is refused, so a second submit of the form adds nothing.
+ */
+export async function addSharedCustomer(
+  db: CustomerDatabase,
+  actor: DirectoryActor,
+  input: NewSharedCustomer,
+): Promise<{ id: string; code: string }> {
+  const clean = (value: string | undefined, max: number) => {
+    const text = (value ?? '').replace(/\s+/g, ' ').trim();
+    if (text.length > max) throw new Error('Invalid customer');
+    return text || null;
+  };
+  const name = clean(input.name, 200);
+  const contactName = clean(input.contactName, 200);
+  const contactEmail = clean(input.email, 320);
+  const phone = clean(input.phone, 50);
+  if (!name || (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)))
+    throw new Error('Invalid customer');
+  return db.transaction(async (tx) => {
+    await authorizeDirectory(tx, actor);
+    const org = actor.orgId;
+    // One customer at a time per organization, so two submits cannot take the same name or code.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${org + ':customer'},0))`);
+    const taken = await queryFirst(
+      tx,
+      sql`select 1 from core.customers where org_id=${org} and deleted_at is null
+        and lower(btrim(name))=lower(${name})`,
+    );
+    if (taken) throw new Error('Customer name in use');
+    const { code } = await suggestCustomerCode(tx, org, name);
+    if (!code) throw new Error('No customer code free');
+    const id = await createCustomer(tx, org, actor.userId, { code, name, phone, contactEmail, contactName });
+    return { id, code };
+  });
 }
 
 async function checkOwner(tx: Executor, org: string, o: DirectoryOwner) {

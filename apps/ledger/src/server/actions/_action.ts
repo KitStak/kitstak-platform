@@ -10,12 +10,13 @@
  * revalidates the app layout so server components refresh. Actions never throw to the client.
  */
 import 'server-only';
-import { requirePermission, type Permission } from '@/server/request-permission';
+import { requirePermission as checkPermission, type Permission } from '@/server/request-permission';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { z } from 'zod';
 import { withOrg } from '@/server/db/scope';
 import { asDomainError } from '@/server/domain/posting';
+import { ensureLedgerSetup } from '@/server/domain/setup';
 import { kickSync } from '@/server/domain/sync-worker';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { isDomainError, type ErrorCode } from '@/server/errors';
@@ -58,6 +59,15 @@ export function toActionError(error: unknown): ActionError {
     return { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(mapped) };
   console.error('[ledger] action failed', error);
   return { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' };
+}
+
+/**
+ * The permission check, then the org's defaults when this action is the first thing the org does
+ * in Ledger (SPEC 4). After the plan gate and the check, so a refused caller makes nothing.
+ */
+async function requirePermission(ctx: DomainContext, permission: Permission): Promise<void> {
+  await checkPermission(ctx, permission);
+  await ensureLedgerSetup(ctx.orgId);
 }
 
 export async function runAction<S extends z.ZodType, T>(

@@ -192,6 +192,8 @@ export interface MaterialUsageInput {
 export const saveMaterialUsage = scoped(async function saveMaterialUsage(
   ctx: DomainContext,
   input: MaterialUsageInput,
+  /** A transaction this save joins, so a caller can save many rows as one. */
+  executor?: Executor,
 ): Promise<MaterialUsageDTO> {
   const access = await requirePulse(ctx, 'material:log');
   return inTx(async (tx) => {
@@ -316,7 +318,7 @@ export const saveMaterialUsage = scoped(async function saveMaterialUsage(
     await finishWrite(tx, ctx, touched);
     const [fresh] = await tx.select().from(materialUsage).where(eq(materialUsage.id, row.id));
     return toUsageDTO(fresh!, access, await closedMonths(tx, ctx.orgId));
-  });
+  }, executor);
 });
 
 async function toggleUsage(ctx: DomainContext, id: string, restore: boolean): Promise<MaterialUsageDTO> {
@@ -446,6 +448,8 @@ async function touchCost(
 export const saveCost = scoped(async function saveCost(
   ctx: DomainContext,
   input: CostInput,
+  /** A transaction this save joins, so a caller can save many rows as one. */
+  executor?: Executor,
 ): Promise<CostEntryDTO> {
   const access = await requirePulse(ctx, 'cost:manage');
   return inTx(async (tx) => {
@@ -540,7 +544,7 @@ export const saveCost = scoped(async function saveCost(
     await touchCost(tx, ctx, touched, row);
     await finishWrite(tx, ctx, touched);
     return toCostDTO(row, access, await closedMonths(tx, ctx.orgId));
-  });
+  }, executor);
 });
 
 async function toggleCost(ctx: DomainContext, id: string, restore: boolean): Promise<CostEntryDTO> {
@@ -685,6 +689,8 @@ export interface RevenueInput {
 export const saveRevenue = scoped(async function saveRevenue(
   ctx: DomainContext,
   input: RevenueInput,
+  /** A transaction this save joins, so a caller can save many rows as one. */
+  executor?: Executor,
 ): Promise<RevenueEntryDTO> {
   const access = await requirePulse(ctx, 'revenue:manage');
   return inTx(async (tx) => {
@@ -803,7 +809,7 @@ export const saveRevenue = scoped(async function saveRevenue(
     touchJob(touched, row.jobId, row.clientId);
     await finishWrite(tx, ctx, touched);
     return toRevenueDTO(row, access, await closedMonths(tx, ctx.orgId));
-  });
+  }, executor);
 });
 
 async function toggleRevenue(ctx: DomainContext, id: string, restore: boolean): Promise<RevenueEntryDTO> {
@@ -989,6 +995,8 @@ export interface VasEntryInput {
 export const saveVasEntry = scoped(async function saveVasEntry(
   ctx: DomainContext,
   input: VasEntryInput,
+  /** A transaction this save joins, so a caller can save many rows as one. */
+  executor?: Executor,
 ): Promise<VasEntryDTO> {
   const access = await requirePulse(ctx, 'vas:manage');
   const wmsBase = await warehouseBase(ctx);
@@ -1137,7 +1145,7 @@ export const saveVasEntry = scoped(async function saveVasEntry(
     await finishWrite(tx, ctx, touched);
     const [fresh] = await tx.select().from(vasEntries).where(eq(vasEntries.id, row.id));
     return toVasEntryDTO(fresh!, access, await closedMonths(tx, ctx.orgId), wmsBase);
-  });
+  }, executor);
 });
 
 async function toggleVasEntry(ctx: DomainContext, id: string, restore: boolean): Promise<VasEntryDTO> {

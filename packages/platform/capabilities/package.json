@@ -17,7 +17,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./navigation": "./src/navigation.ts",
-    "./registry": "./src/registry.ts"
+    "./registry": "./src/registry.ts",
+    "./entity-panel": "./src/entity-panel/index.ts",
+    "./entity-panel/sections": "./src/entity-panel/sections.ts"
   },
   "dependencies": {
     "@kitstak/permissions": "workspace:*",

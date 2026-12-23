@@ -589,6 +589,39 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     }
   });
 
+  it('makes the defaults of an organization whose first Ledger call comes from a token', async () => {
+    const setUp = async (orgId: string) =>
+      (
+        await org.query<{ settings: number; accounts: number }>(
+          `select (select count(*)::int from ledger.settings where org_id = $1) as settings,
+                  (select count(*)::int from ledger.accounts where org_id = $1) as accounts`,
+          [orgId],
+        )
+      )[0];
+    const fresh = [await createTestOrg('agent-first-read'), await createTestOrg('agent-first-write')];
+    try {
+      await makeToken('firstRead', await fresh[0]!.member('owner'), ['ledger:read']);
+      await makeToken('firstWrite', await fresh[1]!.member('owner'), ['ledger:write']);
+      expect(await setUp(fresh[0]!.orgId)).toEqual({ settings: 0, accounts: 0 });
+      const [read, again, write] = await Promise.all([
+        call('firstRead', 'customers.list'),
+        call('firstRead', 'customers.list'),
+        call('firstWrite', 'vendors.create', {
+          name: 'First Supply',
+          kinds: ['supplier'],
+          tracks1099: false,
+          w9OnFile: false,
+          notes: null,
+        }),
+      ]);
+      expect([read.status, again.status, write.status]).toEqual([200, 200, 200]);
+      expect(await setUp(fresh[0]!.orgId)).toEqual({ settings: 1, accounts: 46 });
+      expect(await setUp(fresh[1]!.orgId)).toEqual({ settings: 1, accounts: 46 });
+    } finally {
+      for (const made of fresh) await made.destroy();
+    }
+  });
+
   it('never reaches another organization, not even by id', async () => {
     expect((await call('write', 'customers.get', { id: ids.theirCustomer })).status).toBe(404);
     expect(

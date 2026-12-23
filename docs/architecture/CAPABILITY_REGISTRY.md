@@ -826,6 +826,28 @@ the code. The app table stays, unwritten, for one release and is dropped in a la
 | 5     | CRM      | Backfill cannot run in the CRM runner (RD-4): it goes in a core migration after the CRM code writes both. Realtime and the email digest read the core table |
 | 6     | WMS      | One table per warehouse schema, text ids and no `org_id`: needs the tenant registry to map schema to organization, and a data fix, not a migration (RD-4)   |
 
+**Where the moves stand.** Crew, Ledger and Pulse are on the service (one PR each, stacked on the service PR). Their
+old tables stay for one release with a copy forward trigger, and are dropped in a later one (RD-4). Three apps are
+left, and each needs a decision the first three did not:
+
+- **Projects.** The inbox is not a plain list. Every read joins the notification to what the reader may still see
+  (`notification-visibility.ts`: the project, the task, the comment and the goal link, each checked against
+  `pm.projects`, `pm.tasks` and `pm.comments`), the tab counts use the same joins, and `pm.notifications` has
+  foreign keys that remove a row with its project, task or comment. Three more writers read the table in SQL: the
+  due reminders (one per task, person and day), the automation reminders, and the email digest, which paces itself
+  with the `emailed_at` column. The service lists by organization, app and reader only, and domain code may not
+  name a `core` table (R-5), so the join cannot be written in Projects today. What is needed first: a service read
+  that takes the visible record ids as a filter on `params` (or a `pm` view over the app's own rows, if the
+  boundary rule is to allow one), a place for `emailed_at` (a `pm` side table keyed by notification id), and
+  `removeLinkedNotifications` calls where projects, tasks and comments are deleted. Then the move is the same
+  shape as Pulse: grant and policy for `pm_app`, copy forward trigger, backfill keeping ids, in the reserved
+  Projects migration `0020_core_notifications`.
+- **CRM.** As in row 5. CRM is not a guarded app, so its rows are reached through the shared scope
+  (`core.org_id`), which the organization lock on the table already accepts; the grant goes to the CRM login in
+  the guard runner, not in a CRM migration.
+- **WMS.** As in row 6. It is a data fix per warehouse schema, reviewed and run as `deploy/data-fixes/` asks, and
+  needs production access for the run.
+
 ## 9. Unverified
 
 - Whether every bridge read filters by org; this file traced which edges exist, not each query's scoping.

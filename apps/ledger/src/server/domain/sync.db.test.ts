@@ -1408,6 +1408,189 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
     WIDE.timeout,
   );
 
+  it(
+    'DB-05: a bring in that fails leaves nothing behind, and two at once make one record',
+    async ({ onTestFinished }) => {
+      // Dated the month before M (after the start date), so the totals checks of M below are not moved.
+      const earlier = (day: number) => `${addMonths(M, -1)}-${String(day).padStart(2, '0')}`;
+      // Bringing in an expense sends it to the person who brings it in, so they approve their own here.
+      await w.org.query('update ledger.settings set separate_approval = false where org_id = $1', [
+        w.org.orgId,
+      ]);
+      onTestFinished(async () => {
+        await w.org.query('update ledger.settings set separate_approval = true where org_id = $1', [
+          w.org.orgId,
+        ]);
+      });
+      const customerRemote = (await objects('customer'))[0]!.remote_id!;
+      const vendorRemote = (await objects('vendor'))[0]!.remote_id!;
+      const revenue = (
+        await w.org.query<{ remote_id: string }>(
+          `select remote_id from ledger.sync_objects where org_id = $1 and local_type = 'account_item' limit 1`,
+          [w.org.orgId],
+        )
+      )[0]!.remote_id;
+      const expenseAccount = (
+        await w.org.query<{ remote_id: string }>(
+          `select o.remote_id from ledger.sync_objects o join ledger.accounts a on a.org_id = o.org_id and a.id = o.local_id
+            where o.org_id = $1 and o.local_type = 'account' and a.type = 'expense' and o.remote_id is not null limit 1`,
+          [w.org.orgId],
+        )
+      )[0]!.remote_id;
+      // A customer QuickBooks has and Ledger does not: the bring in makes it, in the same transaction.
+      const newCustomer = sandbox.seedParty('Customer', 'Tidewater Supply', null);
+      const invoice = sandbox.makeInQuickBooks('Invoice', {
+        DocNumber: '1002',
+        TxnDate: earlier(21),
+        CustomerRef: { value: newCustomer, name: 'Tidewater Supply' },
+        Line: [
+          {
+            DetailType: 'SalesItemLineDetail',
+            Amount: 310,
+            Description: 'Pallet build',
+            SalesItemLineDetail: { ItemRef: { value: revenue }, Qty: 1, UnitPrice: 310 },
+          },
+        ],
+      });
+      const bill = sandbox.makeInQuickBooks('Bill', {
+        DocNumber: 'X-10',
+        TxnDate: earlier(21),
+        VendorRef: { value: vendorRemote },
+        Line: [
+          {
+            DetailType: 'AccountBasedExpenseLineDetail',
+            Amount: 45,
+            AccountBasedExpenseLineDetail: { AccountRef: { value: expenseAccount } },
+          },
+        ],
+      });
+      const purchase = sandbox.makeInQuickBooks('Purchase', {
+        TxnDate: earlier(21),
+        PaymentType: 'CreditCard',
+        AccountRef: { value: sandbox.accountId('Checking') },
+        Line: [
+          {
+            DetailType: 'AccountBasedExpenseLineDetail',
+            Amount: 18,
+            AccountBasedExpenseLineDetail: { AccountRef: { value: expenseAccount } },
+          },
+        ],
+      });
+      const payment = sandbox.makeInQuickBooks('Payment', {
+        TxnDate: earlier(22),
+        CustomerRef: { value: customerRemote },
+        TotalAmt: 20,
+        Line: [],
+      });
+      await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 });
+      const changeOf = async (remoteType: string, remoteId: unknown) =>
+        (
+          await w.org.query<{ id: string; status: string; brought_in_id: string | null }>(
+            `select id, status, brought_in_id from ledger.remote_changes where org_id = $1 and remote_type = $2 and remote_id = $3 and kind = 'made_in_remote'`,
+            [w.org.orgId, remoteType, String(remoteId)],
+          )
+        )[0]!;
+      // Everything a bring in writes, counted.
+      const written = async () =>
+        (
+          await w.org.query<Record<string, number>>(
+            `select (select count(*)::int from ledger.invoices where org_id = $1) as invoices,
+                    (select count(*)::int from ledger.bills where org_id = $1) as bills,
+                    (select count(*)::int from ledger.payments where org_id = $1) as payments,
+                    (select count(*)::int from ledger.expenses where org_id = $1) as expenses,
+                    (select count(*)::int from ledger.journal_entries where org_id = $1) as entries,
+                    (select count(*)::int from ledger.sync_queue where org_id = $1) as queued,
+                    (select count(*)::int from ledger.sync_objects where org_id = $1) as objects,
+                    (select count(*)::int from ledger.activity where org_id = $1) as activity,
+                    (select count(*)::int from core.customers where org_id = $1) as customers`,
+            [w.org.orgId],
+          )
+        )[0]!;
+      // The last step (the link to the QuickBooks record) fails, after the record is made and posted.
+      const real = sandbox.provider();
+      const failsAtTheLink = new Proxy(real, {
+        get(target, property, receiver) {
+          if (property === 'ownedHashOf')
+            return () => {
+              throw new Error('forced failure at the link');
+            };
+          const value: unknown = Reflect.get(target, property, receiver);
+          return typeof value === 'function'
+            ? (value as (...args: unknown[]) => unknown).bind(target)
+            : value;
+        },
+      });
+      const made = [
+        ['Invoice', invoice.Id, 'invoice'],
+        ['Bill', bill.Id, 'bill'],
+        ['Purchase', purchase.Id, 'expense'],
+        ['Payment', payment.Id, 'payment'],
+      ] as const;
+      const before = await written();
+      for (const [remoteType, remoteId] of made) {
+        const change = await changeOf(remoteType, remoteId);
+        const failed = await bringIntoLedger(w.owner, change.id, failsAtTheLink).catch(
+          (error: unknown) => error,
+        );
+        expect(String(failed), remoteType).toContain('forced failure at the link');
+        expect(await written(), remoteType).toEqual(before);
+        expect((await changeOf(remoteType, remoteId)).status, remoteType).toBe('open');
+      }
+      // A worker tick in between has nothing of theirs to send to QuickBooks as new.
+      const postsBefore = sandbox.requests.filter((request) => request.method === 'POST').length;
+      await run();
+      expect(sandbox.requests.filter((request) => request.method === 'POST').length).toBe(postsBefore);
+
+      // Two clicks at once: one brings it in, the other reads that it is decided.
+      const invoiceChange = await changeOf('Invoice', invoice.Id);
+      const both = await Promise.allSettled([
+        bringIntoLedger(w.owner, invoiceChange.id),
+        bringIntoLedger(w.owner, invoiceChange.id),
+      ]);
+      const won = both.filter((result) => result.status === 'fulfilled');
+      const lost = both.filter((result) => result.status === 'rejected');
+      expect(won).toHaveLength(1);
+      expect(lost).toHaveLength(1);
+      expect(isDomainError(lost[0]!.reason) && lost[0]!.reason.code).toBe('CONFLICT');
+      const afterInvoice = await written();
+      expect(afterInvoice.invoices).toBe(before.invoices + 1);
+      expect(afterInvoice.entries).toBe(before.entries + 1);
+      expect(afterInvoice.customers).toBe(before.customers + 1);
+      expect(afterInvoice.queued).toBe(before.queued);
+      expect((await objects('invoice')).filter((row) => row.remote_id === invoice.Id)).toHaveLength(1);
+      expect(await changeOf('Invoice', invoice.Id)).toMatchObject({
+        status: 'brought_in',
+        brought_in_id: won[0]!.value.localId,
+      });
+
+      // The retry of each of the others makes exactly one record, linked, with nothing sent back.
+      for (const [remoteType, remoteId, localType] of made.slice(1)) {
+        const brought = await bringIntoLedger(w.owner, (await changeOf(remoteType, remoteId)).id);
+        expect(brought.localType).toBe(localType);
+        expect((await objects(localType)).filter((row) => row.remote_id === remoteId)).toHaveLength(1);
+        expect((await changeOf(remoteType, remoteId)).brought_in_id).toBe(brought.localId);
+      }
+      expect(
+        await w.org.query(
+          `select e.status from ledger.expenses e join ledger.remote_changes r on r.org_id = e.org_id and r.brought_in_id = e.id
+            where e.org_id = $1 and r.remote_type = 'Purchase' and r.remote_id = $2`,
+          [w.org.orgId, String(purchase.Id)],
+        ),
+      ).toEqual([{ status: 'approved' }]);
+      const after = await written();
+      expect(after).toMatchObject({
+        invoices: before.invoices + 1,
+        bills: before.bills + 1,
+        expenses: before.expenses + 1,
+        payments: before.payments + 1,
+        queued: before.queued,
+      });
+      await run();
+      expect(sandbox.requests.filter((request) => request.method === 'POST').length).toBe(postsBefore);
+    },
+    WIDE.timeout,
+  );
+
   it('asks for a new sign in when QuickBooks refuses the refresh, and pauses the queue', async () => {
     sandbox.refuseRefresh = true;
     await w.org.query(

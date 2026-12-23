@@ -95,6 +95,29 @@ export const whoRunsCrew = scoped(async function whoRunsCrew(ctx: DomainContext)
   return usesCoreRoles('crew') ? { ...state, canClaim: false } : state;
 });
 
+/**
+ * First open of Crew by someone who may manage it. The claim step is the only other place that
+ * makes the default site, and it cannot run once someone resolves to owner (the owner of an org
+ * made in the Portal does from the first day) or when roles are managed in Core. For those orgs
+ * the default site is made here, once: an org with any site is left alone, and so is an org whose
+ * claim is still open, because the claim makes the site with the time zone of the browser. Two
+ * opens at once make one site (`ensureSetup` and the unique key `sites_default_key`).
+ */
+export const ensureSetupOnOpen = scoped(async function ensureSetupOnOpen(
+  ctx: DomainContext,
+  access: CrewAccess,
+): Promise<void> {
+  if (ctx.actorKind !== 'user' || !crewAllows(ctx, access, 'settings:manage')) return;
+  const [site] = await db
+    .select({ id: sites.id })
+    .from(sites)
+    .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt)))
+    .limit(1);
+  if (site) return;
+  if (!usesCoreRoles('crew') && !claimState(await listMemberAccess(ctx), ctx.userId).hasOwner) return;
+  await ensureSetup(ctx.orgId);
+});
+
 /** "Run Crew for this workspace": an explicit owner row for the caller when nobody owns Crew yet. */
 export const claimCrewOwnership = scoped(async function claimCrewOwnership(
   ctx: DomainContext,
