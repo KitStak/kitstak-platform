@@ -25,6 +25,7 @@ import { createClient, createJobType, createVasService, listSites } from './cata
 import { saveCost, saveMaterialUsage, saveRevenue, saveVasEntry } from './entries';
 import { createJob, setJobStatus } from './jobs';
 import { createLaborClass, createLaborRate } from './labor';
+import { removeAllNotifications, removeNotificationsAbout } from './notifications';
 import { savePlan } from './plans';
 import { saveProductionBulk, type ProductionInput } from './production';
 import { recalcOrg } from './recalc';
@@ -598,6 +599,27 @@ async function markSample(
   );
 }
 
+/** The notifications about the alerts of these records go with the alerts (they were removed with them before). */
+async function removeAlertNotifications(
+  tx: Executor,
+  orgId: string,
+  entityType: 'job' | 'client',
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  const found = await rows<{ id: string }>(
+    tx,
+    sql`SELECT id FROM pulse.alerts WHERE org_id = ${orgId} AND entity_type = ${entityType}
+          AND entity_id IN (SELECT x::text FROM unnest(${uuidArray(ids)}) AS x)`,
+  );
+  await removeNotificationsAbout(
+    tx,
+    orgId,
+    'alert',
+    found.map((alert) => alert.id),
+  );
+}
+
 /** Deletes one row unless something real still points at it. Returns true when it is gone. */
 async function deleteIfFree(tx: Executor, table: string, id: string): Promise<boolean> {
   try {
@@ -655,6 +677,8 @@ export const clearSampleData = scoped(async function clearSampleData(
           sql`DELETE FROM pulse.${sql.raw(table)} WHERE org_id = ${org} AND job_id = ANY(${jobs})`,
         );
       }
+      await removeNotificationsAbout(tx, org, 'job', jobIds);
+      await removeAlertNotifications(tx, org, 'job', jobIds);
       await tx.execute(
         sql`DELETE FROM pulse.alerts WHERE org_id = ${org} AND entity_type = 'job' AND entity_id = ANY(${sql`ARRAY[${sql.join(
           jobIds.map((id) => sql`${id}`),
@@ -672,6 +696,12 @@ export const clearSampleData = scoped(async function clearSampleData(
       if (table === 'clients') {
         await tx.execute(
           sql`DELETE FROM pulse.fact_days WHERE org_id = ${org} AND client_id = ANY(${uuidArray(found.map((item) => item.id))})`,
+        );
+        await removeAlertNotifications(
+          tx,
+          org,
+          'client',
+          found.map((item) => item.id),
         );
         await tx.execute(
           sql`DELETE FROM pulse.alerts WHERE org_id = ${org} AND entity_type = 'client' AND entity_id = ANY(${
@@ -777,6 +807,7 @@ export const purgeAllData = scoped(async function purgeAllData(
       const result = await tx.execute(sql`DELETE FROM pulse.${sql.raw(table)} WHERE org_id = ${ctx.orgId}`);
       deleted += result.rowCount ?? 0;
     }
+    deleted += await removeAllNotifications(tx, ctx.orgId);
     deleted +=
       (await tx.execute(sql`DELETE FROM pulse.job_types WHERE org_id = ${ctx.orgId} AND NOT is_builtin`))
         .rowCount ?? 0;

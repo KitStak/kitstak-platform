@@ -32,7 +32,7 @@
  */
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
-import { deliverSignal, pendingSignalOrgs } from '@kitstak/events';
+import { deliverSignal, deliverWorkflow, pendingSignalOrgs } from '@kitstak/events';
 import { routes } from '@/lib/routes';
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { after } from 'next/server';
@@ -355,6 +355,40 @@ async function drainSignals(ctx: DomainContext) {
 }
 
 /**
+ * Workflow events addressed to Projects (EVT-06). `inventory.received.v1` is answered by the
+ * warehouse recipes (receipt discrepancy, count variance), the same run the warehouse feed starts.
+ * A recipe claims a purchase order once in `pm.record_trigger_runs`, so the event, the feed and the
+ * timed sweep make one task. The payload is not applied: quantities are reread from the warehouse.
+ * One run answers every receipt that was waiting before it began.
+ */
+async function drainWorkflows(ctx: DomainContext) {
+  let count = 0;
+  while (count < BATCH) {
+    const result = await deliverWorkflow(
+      db,
+      ctx.orgId,
+      'inventory.received.v1',
+      'projects',
+      () => drainMayRun(ctx.orgId),
+      (tx, event) =>
+        runUnitOfWork(
+          tx as typeof db,
+          async () => {
+            if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+            const { runRecordTriggers } = await import('./record-triggers');
+            await runRecordTriggers(ctx, { force: true, delivery: true, wmsDelivery: true });
+          },
+          { dryRun: false, beforeCommit: async () => undefined },
+        ),
+      { fold: true },
+    );
+    if (result !== 'delivered') break;
+    count++;
+  }
+  return count;
+}
+
+/**
  * Processes pending events for the org. Returns how many were handled. Never throws.
  * `force` skips the per-org throttle (cron, tests). Below full access, or when the access read
  * fails, nothing is claimed and 0 is returned (LC-2).
@@ -372,6 +406,7 @@ export async function drainIntegrationEvents(
   let handled = 0;
   try {
     handled += await drainSignals(runCtx);
+    handled += await drainWorkflows(runCtx);
     if (!(await tableExists('pm.integration_events'))) return handled;
     for (let round = 0; round < 5; round += 1) {
       const claimed = await claim(ctx.orgId);

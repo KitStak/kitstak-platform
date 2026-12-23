@@ -50,6 +50,7 @@
     "@kitstak/programs-engine": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",
     "@kitstak/ui": "workspace:*",
+    "@kitstak/workflow": "workspace:*",
     "@supabase/supabase-js": "2.120.0",
     "@tanstack/react-query": "5.108.7",
     "@tanstack/react-table": "^8.21.3",

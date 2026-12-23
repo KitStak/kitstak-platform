@@ -10,12 +10,14 @@ import {
   NotificationInputError,
   addNotifications,
   archiveNotifications,
+  archiveRepeatedNotifications,
   countUnreadNotifications,
   isInternalPath,
   listNotifications,
   markNotificationsRead,
   purgeReadNotifications,
   removeAppNotifications,
+  removeLinkedNotifications,
   type NotificationExecutor,
 } from '../src';
 
@@ -194,6 +196,38 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       expect(await listNotifications(tx, { ...owner, userId: ann })).toHaveLength(2);
     }));
 
+  it('puts away older copies with the very same words, for one reader in one app', () =>
+    world(async (tx, { orgA, orgB, ann, bob }) => {
+      const same = {
+        kind: 'week_approved',
+        params: { week: '2026-11-15', hours: '40.00' },
+        url: '/time/export',
+      };
+      const crew = { orgId: orgA, app: 'crew' } as const;
+      await addNotifications(tx, crew, [{ userId: ann, ...same }]);
+      await tx.execute(
+        sql`update core.notification_items set created_at = now() - interval '1 hour' where org_id = ${orgA}`,
+      );
+      await addNotifications(tx, crew, [
+        { userId: ann, ...same },
+        { userId: ann, ...same, params: { ...same.params, hours: '38.00' } },
+        { userId: ann, ...same, url: '/time' },
+        { userId: ann, ...same, subject: 'week:1' },
+        { userId: bob, ...same },
+      ]);
+      await addNotifications(tx, { orgId: orgA, app: 'ledger' }, [{ userId: ann, ...same }]);
+      await addNotifications(tx, { orgId: orgB, app: 'crew' }, [{ userId: ann, ...same }]);
+      const me = { ...crew, userId: ann };
+      expect(await listNotifications(tx, me)).toHaveLength(5);
+      expect(await archiveRepeatedNotifications(tx, me)).toBe(1);
+      expect(await archiveRepeatedNotifications(tx, me)).toBe(0);
+      expect(await listNotifications(tx, me)).toHaveLength(4);
+      // Nobody else's list changed.
+      expect(await listNotifications(tx, { ...crew, userId: bob })).toHaveLength(1);
+      expect(await listNotifications(tx, { orgId: orgA, app: 'ledger', userId: ann })).toHaveLength(1);
+      expect(await listNotifications(tx, { orgId: orgB, app: 'crew', userId: ann })).toHaveLength(1);
+    }));
+
   it('adds only the last of several inputs about one subject for one reader', () =>
     world(async (tx, { orgA, ann, bob }) => {
       const owner = { orgId: orgA, app: 'crew' } as const;
@@ -360,6 +394,37 @@ describe.skipIf(!withDb)('core.notification_items', () => {
         { org_id: orgA, app: 'crew' },
         { org_id: orgB, app: 'ledger' },
       ]);
+    }));
+
+  it('removes the notifications about given records, for one app in one organization', () =>
+    world(async (tx, { orgA, orgB, ann, bob }) => {
+      const [alert, other] = [randomUUID(), randomUUID()];
+      const pulse = { orgId: orgA, app: 'pulse' } as const;
+      await addNotifications(tx, pulse, [
+        { userId: ann, kind: 'a', params: { _alertId: alert } },
+        { userId: bob, kind: 'a', params: { _alertId: alert } },
+        { userId: ann, kind: 'b', params: { _alertId: other } },
+        { userId: ann, kind: 'c' },
+      ]);
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [
+        { userId: ann, kind: 'a', params: { _alertId: alert } },
+      ]);
+      await addNotifications(tx, { orgId: orgB, app: 'pulse' }, [
+        { userId: ann, kind: 'a', params: { _alertId: alert } },
+      ]);
+      expect(await removeLinkedNotifications(tx, pulse, '_alertId', [alert, 'not-an-id'])).toBe(2);
+      expect(await removeLinkedNotifications(tx, pulse, '_alertId', [])).toBe(0);
+      const left = await tx.execute(sql`select app, kind from core.notification_items
+        where org_id in (${orgA}::uuid, ${orgB}::uuid) order by app, kind`);
+      expect(left.rows.map((row) => `${row.app}:${row.kind}`)).toEqual([
+        'crew:a',
+        'pulse:a',
+        'pulse:b',
+        'pulse:c',
+      ]);
+      await expect(removeLinkedNotifications(tx, pulse, "x' or 1=1", [alert])).rejects.toBeInstanceOf(
+        NotificationInputError,
+      );
     }));
 
   it('holds the same rules in the table as in code', () =>
