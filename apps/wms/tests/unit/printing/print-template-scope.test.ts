@@ -136,6 +136,15 @@ describe('printout templates stay within the caller customers (F-162)', () => {
     }
   }, 60_000);
 
+  it('gives a person with no customer only the templates open to everyone', async () => {
+    const { assertTemplateInScope, printTemplatesFor } = await import('@/server/repositories/printouts');
+    const { db } = current();
+    const nobody = { warehouseIds: [], clientIds: [] };
+    expect(mineOnly(await printTemplatesFor(db, nobody, [TYPE], null))).toEqual([ids.open]);
+    await expect(assertTemplateInScope(db, nobody, ids.open)).resolves.toBeUndefined();
+    await expect(assertTemplateInScope(db, nobody, ids.mine)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  }, 60_000);
+
   it('leaves a person who works for every customer as before', async () => {
     const w = current();
     expect(mineOnly((await list(admin)).rows).sort()).toEqual(Object.values(ids).sort());
