@@ -32,6 +32,11 @@ ALTER TABLE crm.files ALTER COLUMN storage_key DROP NOT NULL;
 CREATE OR REPLACE FUNCTION crm.files_one_home() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
+  -- Between the CRM runner and the core runner the table may be missing. The earlier release keeps
+  -- storing files in the object store meanwhile, and must not be refused.
+  IF NEW.storage_key IS NOT NULL AND to_regclass('core.document_files') IS NULL THEN
+    RETURN NULL;
+  END IF;
   IF (NEW.storage_key IS NULL) <> EXISTS (
     SELECT FROM core.document_files d
      WHERE d.id = NEW.id AND d.app = 'crm' AND d.org_id = NEW.org_id

@@ -270,6 +270,27 @@ describe.skipIf(!available)('files (integration)', async () => {
     ).rejects.toMatchObject(refused);
   });
 
+  it('lets the earlier release store a file while the core table is not there yet', async () => {
+    const { Client } = await import('pg');
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    const insert = (key: string | null) =>
+      client.query(
+        "insert into crm.files (org_id, name, mime, size, storage_key) values ($1, 'a', 'text/plain', 1, $2)",
+        [org.orgId, key],
+      );
+    try {
+      await client.query('begin');
+      // The CRM runner goes before the core runner. Everything here is rolled back.
+      await client.query('alter table core.document_files rename to document_files_gone');
+      expect((await insert(`probe/${org.orgId}`)).rowCount).toBe(1);
+      await expect(insert(null)).rejects.toThrow(/document_files/);
+    } finally {
+      await client.query('rollback');
+      await client.end();
+    }
+  });
+
   it('exports a file with no storage key', async () => {
     const ctx = await ctxFor(org, 'owner');
     const file = await uploadFile(ctx, { itemId, file: note('exported', 'exported.txt') });
