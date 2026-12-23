@@ -532,7 +532,9 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
     const boardColumns = await loadBoardColumns(tx, board.id);
     const known = new Set(boardColumns.map((column) => column.key));
     let reverted = 0;
-    const toRevert = metadata.flatMap((batch) => batch.updated ?? []);
+    // Newest write first, so an item that two rows of the file updated ends on the value from
+    // before the first of them. The batches already come newest first.
+    const toRevert = metadata.flatMap((batch) => [...(batch.updated ?? [])].reverse());
     // Locked in id order before any is written back (see `lockItemsForWrite`).
     await lockItemsForWrite(
       tx,

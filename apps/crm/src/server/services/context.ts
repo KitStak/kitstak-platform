@@ -69,8 +69,8 @@ export async function inTransaction<T>(
   fn: (tx: ServiceContext) => Promise<T>,
 ): Promise<T> {
   const run = () => ctx.db.transaction(async (tx) => fn(withExecutor(ctx, tx)));
-  // A savepoint cannot recover from a deadlock: the whole transaction is gone, so only the
-  // outermost call retries.
+  // Only the outermost call retries: running a savepoint again keeps the outer locks that are part
+  // of the deadlock. A caller that catches errors inside a transaction must let this one through.
   if (ctx.db instanceof PgTransaction) return run();
   for (let attempt = 1; ; attempt += 1) {
     try {

@@ -5,7 +5,7 @@
  * requests mark it won. Each case runs several rounds because the race needs both requests to
  * read before either writes. Throwaway org, removed afterwards. Skipped with no database.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fixture';
@@ -308,5 +308,89 @@ describe.skipIf(!available)('concurrent writers of one item (integration)', asyn
     expect(done).toEqual([first.id, second.id]);
     // Two first runs, and the one Postgres rolled back ran once more.
     expect(attempts).toBe(3);
+  });
+
+  it('undo gives back the value from before the import when two rows of a file wrote it', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const groupId = groupByTitle.get('This quarter') as string;
+    const deal = await createItem(owner, boardId, {
+      name: 'Repeated target',
+      groupId,
+      values: { deal_value: { amount: 100, currency: 'USD' } },
+    });
+    const batchId = `repeat-${Date.now()}`;
+    const line = (row: number, amount: number) => ({
+      row,
+      name: 'Repeated target',
+      key: 'Repeated target',
+      values: { deal_value: { amount, currency: 'USD' } },
+    });
+    const run = (rows: ReturnType<typeof line>[]) =>
+      runImportBatch(owner, {
+        batchId,
+        boardId,
+        groupId,
+        fileName: 'deals.csv',
+        dedupe: { mode: 'update', key: 'name' },
+        createMissingLinks: false,
+        rows,
+      });
+    // Twice in one batch, and once more in the next batch of the same run.
+    await run([line(1, 200), line(2, 300)]);
+    await run([line(3, 400)]);
+    expect((await storedItem(deal.id)).values.deal_value).toMatchObject({ amount: 400 });
+    await undoImport(owner, { batchId, boardId, removeSchema: false, deleteBoard: false });
+    expect((await storedItem(deal.id)).values.deal_value).toMatchObject({ amount: 100 });
+  });
+
+  it('runs an import batch again when a row of it is ended by a deadlock', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const groupId = groupByTitle.get('This quarter') as string;
+    const deal = await createItem(owner, boardId, {
+      name: 'Deadlock import',
+      groupId,
+      values: { deal_value: { amount: 100, currency: 'USD' } },
+    });
+    const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await other.connect();
+    try {
+      // The other side never looks for the deadlock itself, so Postgres always ends the import.
+      await other.query(`set deadlock_timeout = '60s'`);
+      const { rows } = await other.query('select pg_backend_pid() as pid');
+      await other.query('begin');
+      // The history line of the import row needs the board, and holds the item by then.
+      await other.query('select id from crm.boards where id = $1 for update', [boardId]);
+      const pending = runImportBatch(owner, {
+        batchId: `deadlock-${Date.now()}`,
+        boardId,
+        groupId,
+        fileName: 'deals.csv',
+        dedupe: { mode: 'update', key: 'name' },
+        createMissingLinks: false,
+        rows: [
+          {
+            row: 1,
+            name: 'Deadlock import',
+            key: 'Deadlock import',
+            values: { deal_value: { amount: 777, currency: 'USD' } },
+          },
+        ],
+      });
+      await vi.waitFor(
+        async () => {
+          const waiting = await db.execute(
+            sql`select 1 from pg_stat_activity where ${rows[0].pid}::int = any(pg_blocking_pids(pid))`,
+          );
+          expect(waiting.rows).toHaveLength(1);
+        },
+        { timeout: 5000, interval: 25 },
+      );
+      await other.query('select id from crm.items where id = $1 for update', [deal.id]);
+      await other.query('commit');
+      expect(await pending).toMatchObject({ updated: 1, failed: [] });
+    } finally {
+      await other.end();
+    }
+    expect((await storedItem(deal.id)).values.deal_value).toMatchObject({ amount: 777 });
   });
 });

@@ -613,7 +613,8 @@ fields of one item both land (PR #461). What remains:
 - Two edits of the same field at the same moment: the last write wins. There is no version check and no
   warning. This is the accepted behavior until an owner decision asks for more.
 - Import update, import undo, a column type change and the removal of a dropdown label now lock the rows they
-  rewrite, in id order, and build the new values from the locked row. An import run can be undone once. A
+  rewrite, in id order, and build the new values from the locked row. An import run can be undone once,
+  and undo goes back through the writes newest first. A
   column delete writes no item values, so it has nothing to lock; a cell edit can still be checked against a
   column that is being deleted in the same moment.
 - Two merges that share a link source, or two cross links made in opposite order, can still deadlock.

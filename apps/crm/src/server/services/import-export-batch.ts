@@ -21,7 +21,7 @@ import {
   type ValidationColumn,
   type ValuesPatch,
 } from './cell-validation';
-import { inTransaction, type ServiceContext } from './context';
+import { inTransaction, isDeadlock, type ServiceContext } from './context';
 import { createGroup } from './groups';
 import type { ItemEvent } from './item-events';
 import { loadBoardColumns } from './item-reads';
@@ -568,6 +568,8 @@ export async function runImportBatch(
           : group.id;
         candidates.push({ row, groupId, values, matchKey });
       } catch (error) {
+        // Not a problem with the row: the outermost transaction runs the batch again.
+        if (isDeadlock(error)) throw error;
         failed.push({ row: row.row, message: rowMessage(error) });
       }
     }
@@ -577,7 +579,8 @@ export async function runImportBatch(
     if (pending.length) {
       try {
         created = await bulkInsert(tx, board, pending);
-      } catch {
+      } catch (bulkError) {
+        if (isDeadlock(bulkError)) throw bulkError;
         // Something the in-memory checks missed: isolate the offending rows one by one.
         for (const entry of pending) {
           try {
@@ -591,6 +594,7 @@ export async function runImportBatch(
             );
             created.push(result.row);
           } catch (error) {
+            if (isDeadlock(error)) throw error;
             failed.push({ row: entry.row.row, message: rowMessage(error) });
           }
         }
