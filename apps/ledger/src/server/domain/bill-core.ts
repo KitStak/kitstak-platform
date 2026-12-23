@@ -90,7 +90,7 @@ export const lockBill = scoped(async function lockBill(
 ): Promise<BillHead> {
   if (!isUuid(id)) throw notFound('That bill');
   const result = await tx.execute<HeadRow>(
-    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
+    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, coalesce(b.vendor_name, v.name) as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
                b.total_cents::text as total, b.paid_cents::text as paid, b.credited_cents::text as credited, b.balance_cents::text as balance,
                b.approver_id, b.approval_requested_at::text, b.approved_by, b.created_by, b.last_entry_id, b.version
           from ledger.bills b join core.vendors v on v.id = b.vendor_id

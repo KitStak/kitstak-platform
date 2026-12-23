@@ -180,7 +180,7 @@ export const approveInTx = scoped(async function approveInTx(
     { activityId, isSample: options.isSample },
   );
   await tx.execute(
-    sql`update ledger.bills set status = 'approved', approved_at = now(), approved_by = ${by}::uuid, auto_approved = ${options.auto ?? false},
+    sql`update ledger.bills set status = 'approved', approved_at = now(), approved_by = ${by}::uuid, auto_approved = ${options.auto ?? false}, vendor_name = ${head.vendorName},
                approval_requested_at = coalesce(approval_requested_at, now()), sent_back_note = null,
                last_entry_id = ${posted.entryId}::uuid, posting_seq = ${posted.postingSeq}, version = version + 1, updated_at = now()
          where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,

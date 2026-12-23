@@ -128,7 +128,7 @@ export const listBills = scoped(async function listBills(
   const today = await orgToday(ctx);
   const q = filter.q?.trim().slice(0, 80) ?? '';
   const search = q
-    ? sql`and (b.number ilike ${`%${q}%`} or v.name ilike ${`%${q}%`} or b.vendor_ref ilike ${`%${q}%`})`
+    ? sql`and (b.number ilike ${`%${q}%`} or v.name ilike ${`%${q}%`} or b.vendor_name ilike ${`%${q}%`} or b.vendor_ref ilike ${`%${q}%`})`
     : sql``;
   const vendor =
     filter.vendorId && isUuid(filter.vendorId) ? sql`and b.vendor_id = ${filter.vendorId}::uuid` : sql``;
@@ -138,7 +138,7 @@ export const listBills = scoped(async function listBills(
       : TAB_ORDER[filter.tab];
   const [rows, counts] = await Promise.all([
     db.execute<ListDbRow>(
-      sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
+      sql`select b.id, b.kind, b.number, b.status, b.vendor_id, coalesce(b.vendor_name, v.name) as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
                  b.total_cents::text as total, b.balance_cents::text as balance, b.paid_cents::text as paid, b.approver_id, u.name as approver_name,
                  b.approval_requested_at is not null as requested, b.sent_back_note is not null as sent_back,
                  (b.checks -> 'receipt' ->> 'flagged')::boolean as receipt_flag, (b.checks -> 'agency' ->> 'flagged')::boolean as agency_flag,
@@ -452,7 +452,7 @@ export const getBillDetail = scoped(async function getBillDetail(
   const scope = await scopeFor(ctx);
   const today = await orgToday(ctx);
   const result = await db.execute<DetailRow>(
-    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, v.kinds as vendor_kinds, b.vendor_ref, b.bill_date::text, b.due_date::text,
+    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, coalesce(b.vendor_name, v.name) as vendor_name, v.kinds as vendor_kinds, b.vendor_ref, b.bill_date::text, b.due_date::text,
                b.terms_id, t.name as terms_name, b.pay_on::text, b.memo, b.total_cents::text as total, b.paid_cents::text as paid, b.credited_cents::text as credited,
                b.balance_cents::text as balance, b.agency_week_start::text, b.billed_hours::text, b.version, b.checks, b.source, b.is_sample,
                b.approver_id, ua.name as approver_name, b.approval_requested_at::text, b.approved_at::text, b.approved_by, ub.name as approved_by_name, b.auto_approved,

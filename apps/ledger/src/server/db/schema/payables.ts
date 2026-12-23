@@ -20,6 +20,8 @@ export const bills = ledgerSchema.table('bills', {
   kind: text('kind').$type<'bill' | 'vendor_credit'>().notNull().default('bill'),
   number: text('number'),
   vendorId: uuid('vendor_id').notNull(),
+  /** The vendor's name when the bill was approved or imported (0035). Null on a draft: read the vendor live. */
+  vendorName: text('vendor_name'),
   vendorRef: text('vendor_ref'),
   billDate: date('bill_date').notNull(),
   dueDate: date('due_date'),
