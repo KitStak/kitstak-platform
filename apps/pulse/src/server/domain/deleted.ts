@@ -16,12 +16,13 @@ import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { clients, jobs } from '@/server/db/schema';
 import { notFound } from '@/server/errors';
-import { canPulse } from '@/lib/permissions';
 import { isUuid, type DomainContext } from './_shared';
-import { requirePulse, type PulseAccess } from './access';
+import { mayPulse, requirePulse, type PulseAccess } from './access';
 
 /** True for a person who may manage jobs: they see deleted jobs, deleted clients and their rows. */
-export const seesDeleted = (access: Pick<PulseAccess, 'role'>): boolean => canPulse(access, 'job:manage');
+export const seesDeleted = scoped(function seesDeleted(ctx: DomainContext, access: Pick<PulseAccess, 'role'>): boolean {
+  return mayPulse(ctx, access, 'job:manage');
+});
 
 /**
  * Refuses a job or client id that names a deleted one, unless the reader may see deleted ones.
@@ -35,7 +36,7 @@ export const assertReadableRefs = scoped(async function assertReadableRefs(
   executor: Executor = db,
 ): Promise<boolean> {
   const reader = access ?? (await requirePulse(ctx, 'pulse:read'));
-  if (seesDeleted(reader)) return true;
+  if (seesDeleted(ctx, reader)) return true;
   if (refs.jobId && isUuid(refs.jobId)) {
     const [job] = await executor
       .select({ deletedAt: jobs.deletedAt })
