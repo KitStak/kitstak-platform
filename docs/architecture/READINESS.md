@@ -568,6 +568,9 @@ Read on `main` at `61b5f91` on 2026-12-23. The audit covers every write of more 
 inventory, entitlements and links between apps, in the seven apps and `@kitstak/billing`. A gap is a write that
 could commit part of its rows.
 
+The fixes named below are on `main`: PR #450 (`af489e9`), #457 (`fcca7c3`), #461 (`a35e108`), #465 (`24d6ecb`),
+#466 (`791d412`), #467 (`d0ac1a2`) and #474 (`a9ba9ff`).
+
 ### 9.1 Multi-step writes (DB-05)
 
 | App             | How writes are made atomic                                                                                                                           | Gaps found and where they are fixed                                                                                                         |
