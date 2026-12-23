@@ -84,9 +84,14 @@ const routes = createRouteRunner<ProjectsContext, DomainContext>({
 
 type RouteContext<P> = { params: Promise<P> };
 
-export function apiRoute<P = Record<string, never>, T = unknown>(
+/**
+ * The checks every /api/v1 route runs, in one place: origin, session, plan gate, sibling app and
+ * permission. `respond` turns what the handler returns into the answer.
+ */
+function guardedRoute<P, T>(
   handler: (args: ApiArgs<P>) => Promise<T>,
   options: ApiOptions,
+  respond: (data: T, cors: Record<string, string>) => NextResponse,
 ) {
   return runRequest(async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
@@ -108,8 +113,50 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       },
       authorize: ({ ctx, params }) => requirePermission(ctx, options.permission, params),
       handler,
-      respond: (data): NextResponse => NextResponse.json({ data: data ?? null }, { headers: cors }),
+      respond: (data): NextResponse => respond(data, cors),
       fail: (error) => errorResponse(error, cors),
+    });
+  });
+}
+
+export function apiRoute<P = Record<string, never>, T = unknown>(
+  handler: (args: ApiArgs<P>) => Promise<T>,
+  options: ApiOptions,
+) {
+  return guardedRoute(handler, options, (data, cors) =>
+    NextResponse.json({ data: data ?? null }, { headers: cors }),
+  );
+}
+
+/** What a file route answers with. */
+export interface FileAnswer {
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly body: Uint8Array | string;
+}
+
+/**
+ * A file download route (the export ZIP): the same origin, session, plan gate and permission checks
+ * as `apiRoute`, answered with the file as an attachment that is never cached or sniffed.
+ */
+export function apiFileRoute<P = Record<string, never>>(
+  handler: (args: ApiArgs<P>) => Promise<FileAnswer>,
+  options: ApiOptions,
+) {
+  return guardedRoute(handler, options, (file, cors) => {
+    const body =
+      typeof file.body === 'string'
+        ? file.body
+        : new Blob([new Uint8Array(file.body)], { type: file.contentType });
+    const safeName = file.fileName.replace(/[^A-Za-z0-9._-]+/g, '-');
+    return new NextResponse(body, {
+      headers: {
+        ...cors,
+        'Content-Type': file.contentType,
+        'Content-Disposition': `attachment; filename="${safeName}"`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
     });
   });
 }

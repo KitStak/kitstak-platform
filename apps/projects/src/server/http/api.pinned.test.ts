@@ -1,5 +1,5 @@
 /**
- * Pins what Projects's `apiRoute` does, step by step, so a move of the plumbing (T-13) cannot change
+ * Pins what Projects's `apiRoute` and `apiFileRoute` do, step by step, so a move of the plumbing (T-13) cannot change
  * the order of the checks, the status, body or headers of an answer, or what is audited, without a
  * failing test.
  */
@@ -68,7 +68,7 @@ vi.mock('@kitstak/db/request-pool', () => ({
     (...args: A): R => (steps.push('request'), work(...args)),
 }));
 
-const { apiRoute, corsPreflight, errorResponse } = await import('./api');
+const { apiFileRoute, apiRoute, corsPreflight, errorResponse } = await import('./api');
 const { DomainError, forbidden } = await import('@/server/errors');
 
 function call(method = 'GET', headers: Record<string, string> = {}, path = '/api/v1/people?job=J-1') {
@@ -324,6 +324,126 @@ describe('Projects apiRoute', () => {
     expect((await answer(await closed(call('GET', { origin: SIBLING }), NO_ROUTE))).headers).toEqual(
       JSON_ONLY,
     );
+  });
+});
+
+describe('Projects apiFileRoute', () => {
+  const FILE = {
+    fileName: 'acme export/2026 (1).zip',
+    contentType: 'application/zip',
+    body: new Uint8Array([80, 75, 3, 4]),
+  };
+  const FILE_HEADERS = {
+    'cache-control': 'no-store',
+    'content-disposition': 'attachment; filename="acme-export-2026-1-.zip"',
+    'content-type': 'application/zip',
+    'x-content-type-options': 'nosniff',
+  };
+
+  it('runs the same steps as apiRoute and answers the file as an attachment that is never cached or sniffed', async () => {
+    const handler = vi.fn(async () => (steps.push('handler'), FILE));
+    const request = call('GET', {}, '/api/v1/export/everything.zip?job=J-1');
+    const response = await apiFileRoute<{ id: string }>(handler, { permission: 'core.org.read' })(request, {
+      params: Promise.resolve({ id: 'p1' }),
+    });
+    expect(response.status).toBe(200);
+    expect(Object.fromEntries(response.headers)).toEqual(FILE_HEADERS);
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([80, 75, 3, 4]);
+    expect(steps).toEqual(['request', 'context', 'plan', 'permission', 'handler']);
+    expect(getApiContext).toHaveBeenCalledWith(request, forbidden);
+    expect(assertPlanAllows).toHaveBeenCalledWith(CONTEXT.org.id, { write: false });
+    expect(requirePermission).toHaveBeenCalledWith(CTX, 'core.org.read', { id: 'p1' });
+    const [args] = handler.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(Object.keys(args).sort()).toEqual(['context', 'ctx', 'params', 'request', 'searchParams']);
+    expect(args.params).toEqual({ id: 'p1' });
+    expect(auditDenied).not.toHaveBeenCalled();
+  });
+
+  it('sends a text body as it is, and the CORS headers of a cors route to a trusted sibling', async () => {
+    const route = apiFileRoute(async () => ({ fileName: 'a.csv', contentType: 'text/csv', body: 'a,b' }), {
+      permission: 'core.org.read',
+      cors: true,
+    });
+    const response = await route(call('GET', { origin: SIBLING }), NO_ROUTE);
+    expect(Object.fromEntries(response.headers)).toEqual({
+      ...CORS,
+      'cache-control': 'no-store',
+      'content-disposition': 'attachment; filename="a.csv"',
+      'content-type': 'text/csv',
+      'x-content-type-options': 'nosniff',
+    });
+    expect(await response.text()).toBe('a,b');
+  });
+
+  it('refuses a write from another site before it reads the session, and asks the plan gate for a write', async () => {
+    const handler = vi.fn(async () => FILE);
+    const route = apiFileRoute(handler, { permission: 'core.org.read' });
+    const refused = await route(call('POST', { origin: 'https://evil.example' }), NO_ROUTE);
+    expect(await answer(refused)).toEqual({
+      status: 403,
+      body: { error: { code: 'FORBIDDEN', message: CROSS_SITE } },
+      headers: JSON_ONLY,
+    });
+    expect(steps).toEqual(['request']);
+    expect(auditDenied).not.toHaveBeenCalled();
+    await route(call('POST', { origin: APP }), NO_ROUTE);
+    expect(assertPlanAllows).toHaveBeenCalledWith(CONTEXT.org.id, { write: true });
+  });
+
+  it('answers 401 with nobody signed in and stops at the plan gate with 402, the handler never runs', async () => {
+    const handler = vi.fn(async () => FILE);
+    const route = apiFileRoute(handler, { permission: 'core.org.read' });
+    getApiContext.mockImplementationOnce(async () => (steps.push('context'), null));
+    const signedOut = await route(call(), NO_ROUTE);
+    expect(await answer(signedOut)).toEqual({
+      status: 401,
+      body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in to KitStak to continue.' } },
+      headers: JSON_ONLY,
+    });
+    expect(steps).toEqual(['request', 'context']);
+    steps.length = 0;
+    assertPlanAllows.mockImplementationOnce(async () => {
+      steps.push('plan');
+      throw new DomainError('NOT_ENTITLED', 'Projects is not in your plan.');
+    });
+    const locked = await route(call(), NO_ROUTE);
+    expect(locked.status).toBe(402);
+    expect(steps).toEqual(['request', 'context', 'plan']);
+    expect(requirePermission).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+    expect(auditDenied).not.toHaveBeenCalled();
+  });
+
+  it('checks the sibling app before the permission, and audits a refused permission with the JSON envelope', async () => {
+    const handler = vi.fn(async () => (steps.push('handler'), FILE));
+    const route = apiFileRoute(handler, { permission: 'core.org.read', provider: () => 'crm', cors: true });
+    requirePermission.mockImplementationOnce(async () => {
+      steps.push('permission');
+      throw forbidden();
+    });
+    const refused = await route(call('GET', { origin: SIBLING }), NO_ROUTE);
+    expect(refused.status).toBe(403);
+    expect(Object.fromEntries(refused.headers)).toEqual({ ...CORS, ...JSON_ONLY });
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+    expect(steps).toEqual(['request', 'context', 'plan', 'provider', 'permission', 'audit']);
+    expect(orgSiblingLevel).toHaveBeenCalledWith(CONTEXT.org.id, 'crm', 'read', 'crm.app');
+    expect(auditDenied).toHaveBeenCalledWith(CONTEXT);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('hides an unknown error from the handler behind the fixed 500 body', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const boom = new Error('disk full');
+    const response = await apiFileRoute(async () => Promise.reject(boom), { permission: 'core.org.read' })(
+      call(),
+      NO_ROUTE,
+    );
+    expect(await answer(response)).toEqual({
+      status: 500,
+      body: { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } },
+      headers: JSON_ONLY,
+    });
+    expect(logged).toHaveBeenCalledWith('[projects] api error', boom);
   });
 });
 

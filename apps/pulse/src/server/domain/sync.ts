@@ -69,7 +69,7 @@ import {
 } from './recalc';
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
-import { crewSyncIfStale } from './sync-crew';
+import { crewReady, crewSyncIfStale, runCrewSync } from './sync-crew';
 import { ledgerReadiness, runLedgerSync, ledgerSyncIfStale } from './sync-ledger';
 import { BILL_REVENUE_PREFIX, billRevenueRef } from './warehouse-bill';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
@@ -1419,14 +1419,32 @@ async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
 // stores the fact by its `source_ref`, so the event and the timed or feed pull converge on one row
 // and never count a thing twice. The payload is not applied: money and units are reread from the
 // owner. One reread answers every event of the kind that was waiting before it began.
-const WORKFLOW_SOURCES = { 'shipment.confirmed.v1': 'wms' } as const satisfies {
-  readonly [kind: string]: SiblingApp;
-};
+type WorkflowPull = (ctx: DomainContext) => Promise<void>;
+
+/** A sibling's pull: wait when its availability is unknown, pass when it is off for the workspace. */
+const siblingPull =
+  (source: SiblingApp): WorkflowPull =>
+  async (ctx) => {
+    const ready = await signalReadiness(ctx, source);
+    if (ready === null) throw new Error('Source availability unknown');
+    if (ready && (await runOne(ctx, source, 'event')).status !== 'ok')
+      throw new Error('Source refresh incomplete');
+  };
+
+const WORKFLOW_PULLS = {
+  'shipment.confirmed.v1': siblingPull('wms'),
+  // Approved hours: the Crew pull rereads every approved week and keys punches by person, day and
+  // labor class, so the event, the feed pull and "Sync now" land on one row.
+  'time_entry.approved.v1': async (ctx) => {
+    if (!(await crewReady(ctx))) return;
+    if ((await runCrewSync(ctx, 'cron')).status !== 'ok') throw new Error('Source refresh incomplete');
+  },
+} as const satisfies { readonly [kind: string]: WorkflowPull };
 
 async function drainWorkflows(ctx: DomainContext) {
-  for (const [kind, source] of Object.entries(WORKFLOW_SOURCES) as [
-    keyof typeof WORKFLOW_SOURCES,
-    SiblingApp,
+  for (const [kind, pull] of Object.entries(WORKFLOW_PULLS) as [
+    keyof typeof WORKFLOW_PULLS,
+    WorkflowPull,
   ][]) {
     for (let i = 0; i < 10; i++) {
       const result = await deliverWorkflow(
@@ -1440,10 +1458,7 @@ async function drainWorkflows(ctx: DomainContext) {
             tx as typeof db,
             async () => {
               if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
-              const ready = await signalReadiness(ctx, source);
-              if (ready === null) throw new Error('Source availability unknown');
-              if (ready && (await runOne(ctx, source, 'event')).status !== 'ok')
-                throw new Error('Source refresh incomplete');
+              await pull(ctx);
             },
             { dryRun: false, beforeCommit: async () => undefined },
           ),

@@ -105,6 +105,8 @@ export interface ProgramListItemDTO {
   readonly archivedAt: string | null;
   readonly updatedAt: string;
   readonly moneyHidden: boolean;
+  /** This person may plan builds here (`build:plan`), so quick add can offer the program. */
+  readonly canPlan: boolean;
 }
 
 export interface ProgramSettingsDTO {
