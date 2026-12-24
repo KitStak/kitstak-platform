@@ -11,6 +11,7 @@ import { useFormat } from '@/lib/format';
 import { useApiQuery } from '@/lib/query-client';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { FieldError, FieldLabel, FormGrid, FormSection } from '@/components/ui/form';
 import { NumberInput } from '@/components/ui/number-input';
@@ -94,9 +95,7 @@ export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply 
       dirty={dirty && !ro}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {ro ? 'Close' : 'Cancel'}
-          </Button>
+          <DrawerCancel onCancel={() => onOpenChange(false)}>{ro ? 'Close' : 'Cancel'}</DrawerCancel>
           {!ro ? (
             <Button
               variant="primary"

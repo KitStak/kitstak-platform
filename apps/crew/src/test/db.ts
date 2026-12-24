@@ -9,21 +9,42 @@ import type { OrgRole } from '@/lib/permissions';
 
 export const TEST_DATABASE_URL = process.env.DATABASE_URL ?? '';
 
-/** True when the database answers and the `crew` schema is migrated. Never throws. */
+/**
+ * What to do when the database is not ready for a suite: in CI (`CI=true`) or with `REQUIRE_DB=1`
+ * the suite fails, so its tests are never skipped silently (F-224); anywhere else a warning says
+ * why they are skipped.
+ */
+function reportNotReady(reason: string): void {
+  const message = `DATABASE TESTS SKIPPED: ${reason}. Set DATABASE_URL to a migrated database to run them.`;
+  if (process.env.CI === 'true' || process.env.REQUIRE_DB === '1') throw new Error(message);
+  process.stderr.write(`\n\u001b[33m!!! ${message} !!!\u001b[0m\n\n`);
+}
+
+/**
+ * True when the database answers and the `crew` schema is migrated. Throws in CI (or with
+ * `REQUIRE_DB=1`) instead of returning false.
+ */
 export async function databaseReady(): Promise<boolean> {
-  if (!TEST_DATABASE_URL) return false;
-  const client = new pg.Client({ connectionString: TEST_DATABASE_URL, connectionTimeoutMillis: 2000 });
-  try {
-    await client.connect();
-    const result = await client.query(
-      "select to_regclass('crew.people') as people, to_regclass('core.organization') as org",
-    );
-    return Boolean(result.rows[0]?.people && result.rows[0]?.org);
-  } catch {
-    return false;
-  } finally {
-    await client.end().catch(() => undefined);
+  let missing: string | null = null;
+  if (!TEST_DATABASE_URL) missing = 'DATABASE_URL is not set';
+  else {
+    const client = new pg.Client({ connectionString: TEST_DATABASE_URL, connectionTimeoutMillis: 2000 });
+    try {
+      await client.connect();
+      for (const table of ['crew.people', 'core.organization']) {
+        const result = await client.query('select to_regclass($1) is not null as ok', [table]);
+        if (result.rows[0]?.ok === true) continue;
+        missing = `table ${table} is missing (run the migrations)`;
+        break;
+      }
+    } catch (error) {
+      missing = `the database does not answer (${error instanceof Error ? error.message : String(error)})`;
+    } finally {
+      await client.end().catch(() => undefined);
+    }
   }
+  if (missing) reportNotReady(missing);
+  return missing === null;
 }
 
 export interface TestOrg {

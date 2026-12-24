@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { NumberInput } from '@/components/ui/number-input';
 import { Select } from '@/components/ui/select';
@@ -823,9 +824,7 @@ export function ReturnInfoDrawer({
             Import return info from Excel
           </Link>
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>
-              Cancel
-            </Button>
+            <DrawerCancel onCancel={() => onOpenChange(false)} disabled={busy} />
             <DisabledReason reason={dirty ? null : 'Enter at least one return field'}>
               <Button variant="primary" disabled={!dirty || busy} onClick={() => void submit()}>
                 {busy ? <Spinner className="h-3.5 w-3.5" /> : null}Update

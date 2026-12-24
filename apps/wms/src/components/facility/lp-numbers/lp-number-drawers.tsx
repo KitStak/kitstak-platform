@@ -26,6 +26,7 @@ import { lpNumberPreview } from '@/lib/grid-defs/facility/lp-types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Callout } from '@/components/ui/callout';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Form, FormGrid, FormSection, useZodForm } from '@/components/ui/form';
@@ -172,9 +173,7 @@ export function CreateLpNumberDrawer({
       description="Issue numbers from the LP type's sequence, or register custom numbers."
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          <DrawerCancel variant="ghost" onCancel={() => onOpenChange(false)} />
           <Button
             variant="primary"
             type="submit"
@@ -425,9 +424,7 @@ function EditForm({
         </FormGrid>
       </FormSection>
       <div className="flex justify-end gap-2 border-t border-border pt-3">
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
+        <DrawerCancel variant="ghost" onCancel={onCancel} />
         <Button
           type="submit"
           variant="primary"

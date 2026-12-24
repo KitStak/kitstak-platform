@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useFormContext, useFormState } from 'react-hook-form';
 import { cn } from '@/lib/utils';
 import { Button } from '../button';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Spinner } from '../spinner';
 import { DisabledReason } from '../tooltip';
 
@@ -41,7 +42,8 @@ export function submitDisabledReason({
 }
 
 /**
- * Cancel / Save. Save is disabled while the form has validation errors or is
+ * Cancel / Save. In a drawer with unsaved changes Cancel asks first, like the drawer's ×.
+ * Save is disabled while the form has validation errors or is
  * submitting, with the reason in a tooltip. (Errors appear once fields are touched or
  * on the first submit attempt, so an untouched create form can still be submitted to
  * reveal everything that is required.)
@@ -75,9 +77,9 @@ export function SubmitBar({
       <div className="flex items-center gap-2">{secondary}</div>
       <div className="flex items-center gap-2">
         {onCancel ? (
-          <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          <DrawerCancel onCancel={onCancel} disabled={busy}>
             {cancelLabel}
-          </Button>
+          </DrawerCancel>
         ) : null}
         <DisabledReason reason={busy ? null : reason}>
           <Button type="submit" variant="primary" disabled={reason !== null} aria-busy={busy}>
