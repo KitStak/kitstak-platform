@@ -18,6 +18,7 @@ import {
   setStepper,
   skipDays,
   trialAccount,
+  onScreen,
 } from './support';
 
 /**
@@ -324,7 +325,7 @@ test.describe('review round 4: the setup guide on a phone', () => {
     await trialAccount(page, 'guidephone', CART_CRM_WMS);
     // The home page is the apps and a search box. The guide is not on it, with or without the old query.
     await page.goto('/?setup=1');
-    await expect(page.getByTestId('tile-crm')).toBeVisible({ timeout: 90_000 });
+    await expect(onScreen(page, 'tile-crm')).toBeVisible({ timeout: 90_000 });
     await expect(page.getByTestId('setup-progress')).toHaveCount(0);
     await expect(page.getByTestId('setup-steps')).toHaveCount(0);
 
