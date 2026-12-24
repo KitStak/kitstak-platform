@@ -34,6 +34,7 @@ import {
   WizardSteps,
   toast,
 } from '@/components/ui';
+import { useUnsavedChanges } from '@kitstak/ui/primitives/unsaved-changes';
 import { cn } from '@/components/ui/cn';
 import { MarginPill, marginHealth } from '@/components/charts/stats';
 import { Panel } from '@/components/layout/page';
@@ -348,6 +349,9 @@ export function NewJobWizard(props: NewJobWizardProps) {
       };
     return state;
   });
+  // What the page opened with (a deal or a work order may have filled it): anything else is typed work.
+  const [opened] = useState(form);
+  const { guard, leave } = useUnsavedChanges(JSON.stringify(form) !== JSON.stringify(opened), router.push);
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -772,6 +776,7 @@ export function NewJobWizard(props: NewJobWizardProps) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]" data-testid="new-job-wizard">
+      {guard}
       <div className="flex min-w-0 flex-col gap-4">
         <WizardSteps steps={STEPS.map((item) => ({ id: item.id, title: item.title }))} current={step} />
 
@@ -1816,7 +1821,7 @@ export function NewJobWizard(props: NewJobWizardProps) {
 
         <div className="flex items-center justify-between gap-2">
           {step === 0 ? (
-            <Button variant="ghost" onClick={() => router.push(routes.jobs())}>
+            <Button variant="ghost" onClick={() => leave(routes.jobs())}>
               Cancel
             </Button>
           ) : (

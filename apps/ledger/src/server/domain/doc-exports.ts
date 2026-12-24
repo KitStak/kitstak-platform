@@ -182,6 +182,10 @@ async function openInvoicesRows(ctx: DomainContext): Promise<Rows> {
   };
 }
 
+/**
+ * `vendor` is the name the vendor has today, because the import finds the vendor by it. The name the
+ * vendor had when the bill was approved or imported is the last column, which the import does not read.
+ */
 async function billsRows(ctx: DomainContext): Promise<Rows> {
   const result = await db.execute<{
     ref: string;
@@ -193,8 +197,9 @@ async function billsRows(ctx: DomainContext): Promise<Rows> {
     description: string;
     amount: string;
     customer: string | null;
+    vendor_at_approval: string | null;
   }>(
-    sql`select coalesce(b.number, b.id::text) as ref, v.name as vendor, b.vendor_ref, b.bill_date::text as bill_date, b.due_date::text as due_date, a.number as account, l.description,
+    sql`select coalesce(b.number, b.id::text) as ref, v.name as vendor, b.vendor_name as vendor_at_approval, b.vendor_ref, b.bill_date::text as bill_date, b.due_date::text as due_date, a.number as account, l.description,
                l.amount_cents::text as amount, c.code as customer
           from ledger.bills b
           join core.vendors v on v.id = b.vendor_id
@@ -205,7 +210,7 @@ async function billsRows(ctx: DomainContext): Promise<Rows> {
          order by b.bill_date, b.number, l.position`,
   );
   return {
-    headers: cols('bills'),
+    headers: [...cols('bills'), 'vendor_at_approval'],
     rows: result.rows.map((row) => [
       row.ref,
       row.vendor,
@@ -216,6 +221,7 @@ async function billsRows(ctx: DomainContext): Promise<Rows> {
       row.description,
       centsCsv(row.amount),
       row.customer ?? '',
+      row.vendor_at_approval ?? '',
     ]),
   };
 }

@@ -15,9 +15,10 @@ describe.skipIf(!available)('services (integration)', async () => {
   const { and, eq } = await import('drizzle-orm');
   const schema = await import('@/server/db/schema');
   const { createWorkspace } = await import('../workspaces');
-  const { createBoard, getBoardPayload, listBoards, setBoardMembers, updateBoard } =
+  const { changeBoardLifecycle, createBoard, getBoardPayload, listBoards, setBoardMembers, updateBoard } =
     await import('../boards');
-  const { createItem, moveItem, setCellValue, updateItem } = await import('../items');
+  const { changeItemLifecycle, createItem, moveItem, setCellValue, updateItem } = await import('../items');
+  const { createColumn } = await import('../columns');
   const { getItem, listBoardItems } = await import('../item-reads');
   const { createAutomation, deleteAutomation } = await import('../automations');
   const { createUpdate } = await import('../updates');
@@ -134,6 +135,44 @@ describe.skipIf(!available)('services (integration)', async () => {
     expect(await listBoards(outsider, { state: 'active' })).toHaveLength(0);
     const results = await search(outsider, { q: 'Secret deal', types: ['item'], limit: 10 });
     expect(results).toHaveLength(0);
+  });
+
+  // CFG-10, N-1 (CONFIGURATION_MATRIX.md 4.3): delete and link fields; read and update are above.
+  it('N-1: another org cannot delete, comment on or link a foreign board or item', async () => {
+    const owner = await ctxFor(orgA, 'owner');
+    const item = await createItem(owner, boardId, { name: 'Held deal' });
+    const outsider = await ctxFor(orgB, 'owner');
+    await expect(changeItemLifecycle(outsider, item.id, 'delete')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(changeBoardLifecycle(outsider, boardId, 'delete')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(updateBoard(outsider, boardId, { name: 'Taken' })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      createUpdate(outsider, item.id, { body: { type: 'doc', content: [] } } as never),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    const workspace = await createWorkspace(outsider, { name: 'Outside', color: 'blue', kind: 'open' });
+    const board = await createBoard(outsider, {
+      workspaceId: workspace.id,
+      name: 'Outside deals',
+      templateId: 'crm-deals',
+      privacy: 'main',
+      withSampleData: false,
+    });
+    const link = (boardIds: string[]) =>
+      createColumn(outsider, board.id, {
+        title: 'Linked',
+        type: 'connect_boards',
+        settings: { boardIds },
+      } as never);
+    await expect(link([boardId])).rejects.toBeInstanceOf(ValidationError);
+    const column = await link([board.id]);
+    const own = await createItem(outsider, board.id, { name: 'Own deal' });
+    await expect(
+      setCellValue(outsider, own.id, { columnKey: column.key, value: { itemIds: [item.id] } }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    expect((await getItem(outsider, own.id)).values[column.key] ?? null).toBeNull();
+    expect(await getItem(owner, item.id)).toMatchObject({ name: 'Held deal' });
+    expect((await getBoardPayload(owner, boardId, { limit: 1 })).board.name).toBe('Deals');
   });
 
   it('enforces board privacy and board-level viewer access', async () => {

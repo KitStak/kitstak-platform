@@ -11,6 +11,7 @@ import { mapHeaders } from '@/lib/csv/headers';
 import { toCsv } from '@/lib/csv/write';
 import { PEOPLE_COLUMNS } from '@/lib/csv/people';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+import { leakText } from '@/test/leak-text';
 import { todayInZone, type DomainContext } from './_shared';
 import {
   acceptSubmissions,
@@ -312,13 +313,17 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
         overtimeExempt: null,
         emergencyName: null,
         emergencyPhone: null,
+        emergencyRelation: null,
+        homeAddress: null,
+        privateNotes: null,
         email: null,
         phone: null,
         notes: null,
         payHidden: true,
         privateHidden: true,
       });
-      expect(JSON.stringify(leadView)).not.toMatch(/1950|19\.50|555-01|Luis/);
+      // And in no other field either.
+      expect(leakText(leadView)).not.toMatch(/1950|19\.50|555-01|Luis/);
       expect((await as(viewer)).privateHidden).toBe(true);
     });
 
@@ -329,7 +334,7 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
       const detail = await getPerson(lead, crewPersonId);
       expect(detail.activity.length).toBeGreaterThan(0);
       expect(detail.activity.map((entry) => entry.entityType)).not.toContain('person_wage');
-      expect(JSON.stringify(detail.activity)).not.toMatch(/1950|maria@example\.com|555-01/);
+      expect(leakText(detail.activity)).not.toMatch(/1950|maria@example\.com|555-01/);
       await expect(getPerson(lead, leadPersonId)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
 
@@ -393,7 +398,7 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
       await expect(
         setWage(supervisor, salaried.id, { effectiveFrom: '2026-02-01', annualSalaryCents: 5_200_000 }),
       ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      expect(JSON.stringify((await getPerson(supervisor, salaried.id)).person)).not.toMatch(/5200000|52,000/);
+      expect(leakText((await getPerson(supervisor, salaried.id)).person)).not.toMatch(/5200000|52,000/);
     });
 
     it('adds a salaried person with their yearly salary in one step', async () => {
@@ -430,7 +435,9 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
         'select pin_hash, pin_fails, pin_locked_until from crew.people where id = $1',
         [crewPersonId],
       );
-      expect(row!.pin_hash).not.toContain(slip!.pin);
+      // Only `salt:hash`, with no room for the PIN itself. Searching the hash for the 4 digits would
+      // find them by chance about once in 700 runs (F-201).
+      expect(row!.pin_hash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/);
       expect(await verifyPin(row!.pin_hash, slip!.pin)).toBe(true);
       expect(row).toMatchObject({ pin_fails: 0, pin_locked_until: null });
       const [again] = await issuePinSlips(owner, [crewPersonId]);

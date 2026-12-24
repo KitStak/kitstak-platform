@@ -42,6 +42,7 @@
     "./primitives/checkbox": "./src/primitives/checkbox.tsx",
     "./primitives/feedback": "./src/primitives/feedback.tsx",
     "./primitives/empty-state": "./src/primitives/empty-state.tsx",
+    "./primitives/unsaved-changes": "./src/primitives/unsaved-changes.tsx",
     "./primitives/breadcrumbs": "./src/primitives/breadcrumbs.tsx",
     "./primitives/page-header": "./src/primitives/page-header.tsx",
     "./primitives/user-picker": "./src/primitives/user-picker.tsx",
