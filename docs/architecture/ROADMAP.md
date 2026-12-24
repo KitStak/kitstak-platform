@@ -79,8 +79,8 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
       on production.
 
 Rows with no task also moved. The nine structural rows and DYN-12 are verified complete, and DYN-18, DYN-21 and
-DYN-23 are implemented (#445, #475). DYN-25, DYN-27 and AZ-10 are partial with the owner decisions named in the
-matrix (#458, #475, #477). AZ-03 stays partial after F-137 (#522): Ledger and the WMS still read CRM accounts
+DYN-23 are implemented (#445, #475). DYN-25, DYN-27 and AZ-10 were partial then, with the owner decisions named
+in the matrix (#458, #475, #477). The matrix has their status today. AZ-03 stays partial after F-137 (#522): Ledger and the WMS still read CRM accounts
 without the board rule.
 
 See [V-035](VERIFICATION.md#v-035-structural-architecture-tests),

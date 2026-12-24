@@ -789,8 +789,8 @@ suites and did not run per PR. The last nightly run was on `4d9fb3f7`, before th
   S-6 and several negative cases, as [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md) section 4.4 lists. The
   four large WMS roles are sampled, with the total pinned.
 - **T-20 · AZ-21.** #456 `462b98e8`. `registry.test.ts`, `wrappers.test.ts`, `golden.test.ts` and
-  `inline-role-checks.test.ts` in `packages/permissions/test`. The 260 role name comparisons are frozen, not
-  moved. The scan test timed out on `main` under load and #523 `67eb58ab` (F-139) fixed it.
+  `inline-role-checks.test.ts` in `packages/permissions/test`. The 260 role name comparisons were frozen, not
+  moved. The lists are now per app, in `packages/permissions/test/role-names/`. The scan test timed out on `main` under load and #523 `67eb58ab` (F-139) fixed it.
 - **T-21 · DB-05, DB-08.** #457 `fcca7c3e`, #461 `a35e1080`, #465 `24d6ecbc`, #466 `791d4129`, #467 `d0ac1a2f`,
   #474 `a9ba9ff3` and the audit #476 `487d066a`. `packages/billing/src/server/atomic-writes.db.test.ts`, the
   "DB-05:" tests in Ledger `sync.db.test.ts` and `projects-tasks.db.test.ts`, Pulse and Projects

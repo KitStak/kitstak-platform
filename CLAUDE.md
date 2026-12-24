@@ -45,14 +45,15 @@ suites run nightly on `main` (`.github/workflows/nightly.yml`); a nightly failur
   own parts to a shared module. Fix a rule once, in the module: `@kitstak/billing/app-auth` (the Better Auth setup of
   every app, over `createAuth`, which mounts the org metadata guard), `@kitstak/auth/request-context` (the
   `session.ts` of Pulse, Ledger, Crew and Projects), `@kitstak/auth/request-guards` (the origin and CORS rule of all
-  six product apps), `@kitstak/auth/route-runner` and `@kitstak/auth/action-runner` (the order of checks for `/api/v1`
+  six product apps, and `sendsJson`), `@kitstak/auth/route-runner` and `@kitstak/auth/action-runner` (the order of checks for `/api/v1`
   routes and server actions in Crew, Ledger, Projects and Pulse), `@kitstak/auth/server-env` (the environment loader
   and trusted origins, every app but the WMS), `@kitstak/auth/route-responses` (the CSV and paged answers of Pulse and
-  Ledger), `@kitstak/auth/csp`, `@kitstak/auth/domain-errors`, `@kitstak/entitlements/plan-gate`,
-  `@kitstak/db/db-scope`, `@kitstak/db/guarded-db` (the `server/db.ts` guard of Crew and Ledger), and
-  `@kitstak/contracts/api-error` with `@kitstak/contracts/api-client` (the one error body, and the browser helper of
-  Pulse, Crew, Ledger and Projects). What is still copied (the CRM and WMS route wrappers, the stricter Pulse
-  `server/db.ts`, and anything a binding adds) gets a security fix in every copy in the same PR. Each binding is pinned by a test next
+  Ledger, and the file answers of Crew, Projects and Ledger), `@kitstak/auth/csp`, `@kitstak/auth/domain-errors`, `@kitstak/entitlements/plan-gate`, `createModuleAccessReader`
+  in `@kitstak/entitlements`,
+  `@kitstak/db/db-scope`, `@kitstak/db/guarded-db` (the `server/db.ts` guard of Pulse, Crew and Ledger), and
+  `@kitstak/contracts/api-error` with `@kitstak/contracts/api-client` (the one error body, the browser helper of
+  Pulse, Crew, Ledger and Projects, and the error base, sentence and retry rule). What is still copied (the CRM and WMS route wrappers, and anything a
+  binding adds) gets a security fix in every copy in the same PR. Each binding is pinned by a test next
   to it (`*.pinned.test.ts`, `env.characterization.test.ts`); a change in behaviour should fail there first. Run
   `/security-review` on any change to auth, sessions, billing, entitlements or tenancy.
 - **Shared Core services.** In app notifications, attached files and workflow rules have one service each in
