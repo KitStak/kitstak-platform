@@ -111,9 +111,9 @@ describe('carrier connection label', () => {
 
 describe('imports hub', () => {
   it('upper-cases acronyms in titles', () => {
-    expect(importTitle('Bulk Import Vas Operations')).toBe('Bulk Import VAS Operations');
-    expect(importTitle('Import Po Serial Numbers')).toBe('Import PO Serial Numbers');
-    expect(importTitle('Import Products')).toBe('Import Products');
+    expect(importTitle('Bulk Import Vas Operations')).toBe('Bulk import VAS operations');
+    expect(importTitle('Import Po Serial Numbers')).toBe('Import PO serial numbers');
+    expect(importTitle('Import Products')).toBe('Import products');
   });
   it('has a working handler for every registered import, so the hub hides none today', () => {
     expect(IMPORT_DEFINITIONS.filter((def) => !def.handler.configured).map((def) => def.key)).toEqual([]);

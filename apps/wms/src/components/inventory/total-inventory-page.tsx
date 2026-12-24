@@ -124,16 +124,16 @@ export function buildTotalColumns(): Col[] {
       meta: { label: 'SKU', alwaysVisible: true },
       cell: ({ row }) => <SkuLink sku={row.original.sku} clientId={row.original.clientId} />,
     },
-    text('productName', 'Product Name', 240),
+    text('productName', 'Product name', 240),
     // Key quantities first, so they are on screen at 1440px (Logiwa parity order puts them off-screen).
-    qtyCol('availableQty', 'Available UOM Qty'),
-    qtyCol('uomQty', 'UOM Quantity', { sortable: true }),
+    qtyCol('availableQty', 'Available UOM qty'),
+    qtyCol('uomQty', 'UOM quantity', { sortable: true }),
     {
       id: 'byLocation',
-      header: 'By Location',
+      header: 'By location',
       size: 120,
       enableSorting: false,
-      meta: { label: 'By Location' },
+      meta: { label: 'By location' },
       cell: ({ row }) => (
         <ByLocationLink
           sku={row.original.sku}
@@ -142,14 +142,14 @@ export function buildTotalColumns(): Col[] {
         />
       ),
     },
-    text('uomPackType', 'UOM Pack Type', 120, false),
-    qtyCol('totalQty', 'Total Quantity'),
+    text('uomPackType', 'UOM pack type', 120, false),
+    qtyCol('totalQty', 'Total quantity'),
     {
       id: 'openSoQty',
       accessorKey: 'openSoQty',
-      header: 'Open SO Qty',
-      size: headerWidth('Open SO Qty', 128, true),
-      meta: rightMeta('Open SO Qty', TOTAL_INVENTORY_TIPS.openSoQty),
+      header: 'Open SO qty',
+      size: headerWidth('Open SO qty', 128, true),
+      meta: rightMeta('Open SO qty', TOTAL_INVENTORY_TIPS.openSoQty),
       cell: ({ row }) => (
         <OpenSoLink
           productId={row.original.productId}
@@ -159,12 +159,12 @@ export function buildTotalColumns(): Col[] {
         />
       ),
     },
-    qtyCol('undamagedQty', 'Undamaged Quantity'),
-    qtyCol('undamagedAvailableQty', 'Undamaged Available UOM Qty'),
-    text('kitType', 'Kit Type', 120),
-    text('productType', 'Product Type', 140),
-    text('productGroup', 'Product Group', 140),
-    qtyCol('damagedQty', 'Damaged Qty', { tone: 'warning' }),
+    qtyCol('undamagedQty', 'Undamaged quantity'),
+    qtyCol('undamagedAvailableQty', 'Undamaged available UOM qty'),
+    text('kitType', 'Kit type', 120),
+    text('productType', 'Product type', 140),
+    text('productGroup', 'Product group', 140),
+    qtyCol('damagedQty', 'Damaged qty', { tone: 'warning' }),
   ];
 }
 
@@ -182,7 +182,7 @@ export function TotalInventoryPage() {
         trailing={
           <>
             <SearchChip grid={g.grid} noun="SKU" />
-            <ShortageToggle grid={g.grid} field="availableQty" label="Available UOM Qty" />
+            <ShortageToggle grid={g.grid} field="availableQty" label="Available UOM qty" />
           </>
         }
       />

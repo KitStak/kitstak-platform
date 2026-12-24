@@ -2,14 +2,12 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { eq, inArray } from 'drizzle-orm';
-import { desc } from '@/server/db/order';
 import { getAppDb } from '@/server/api/db';
 import { getSessionUser } from '@/server/auth/session';
 import { can, loadPermissions } from '@/server/auth/permissions';
 import { isPermissionKey } from '@/server/auth/permission-catalog';
-import { files, importBatches, users } from '@/server/db/schema';
-import { IMPORT_DEFINITIONS } from '@/server/imports';
+import { IMPORT_DEFINITIONS, listRecentImports } from '@/server/imports';
+import { importUploaderOf } from '@/server/imports/visibility';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { groupImports, importTitle } from '@/components/integrations/imports-hub';
@@ -28,19 +26,12 @@ async function Hub() {
   if (allowed.length === 0) redirect('/forbidden?from=%2Fimports');
   const titleByKey = new Map(allowed.map((d) => [d.key, d.title]));
   const recent = (
-    await db
-      .select({ b: importBatches, by: users.name, fileName: files.name })
-      .from(importBatches)
-      .leftJoin(users, eq(users.id, importBatches.uploadedBy))
-      .leftJoin(files, eq(files.id, importBatches.fileId))
-      .where(
-        inArray(
-          importBatches.importKey,
-          allowed.map((d) => d.key),
-        ),
-      )
-      .orderBy(desc(importBatches.createdAt))
-      .limit(40)
+    await listRecentImports(
+      db,
+      allowed.map((d) => d.key),
+      40,
+      importUploaderOf(user, grant),
+    )
   )
     // QA harness uploads (ks-crit-*, ks-test-*) are kept in the DB but not shown to buyers.
     .filter((r) => !QA_FILE.test(r.fileName ?? ''))
@@ -68,7 +59,7 @@ async function Hub() {
             {groups.map((g) => (
               <div key={g.area} className="rounded-lg border border-border bg-surface p-4">
                 <div className="mb-2 flex items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold capitalize text-foreground">{g.area}</h3>
+                  <h3 className="text-sm font-semibold text-foreground first-letter:uppercase">{g.area}</h3>
                   <Link href={g.href} className="text-xs text-primary hover:underline">
                     Open {g.area}
                   </Link>

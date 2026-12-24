@@ -106,17 +106,17 @@ export function buildAtpColumns(): Col[] {
       meta: { label: 'SKU', alwaysVisible: true },
       cell: ({ row }) => <SkuLink sku={row.original.sku} clientId={row.original.clientId} />,
     },
-    text('productName', 'Product Name', 220),
+    text('productName', 'Product name', 220),
     qty('currentAtp', 'Current ATP', { emphasis: true }),
-    qty('plannedAtp', 'Planned ATP Qty', { emphasis: true }),
-    qty('sellableQty', 'Sellable Qty'),
-    qty('pickableQty', 'Pickable Qty'),
+    qty('plannedAtp', 'Planned ATP qty', { emphasis: true }),
+    qty('sellableQty', 'Sellable qty'),
+    qty('pickableQty', 'Pickable qty'),
     {
       id: 'openSoQty',
       accessorKey: 'openSoQty',
-      header: 'Open SO Qty',
-      size: headerWidth('Open SO Qty', 120, true),
-      meta: rightMeta('Open SO Qty', ATP_TIPS.openSoQty),
+      header: 'Open SO qty',
+      size: headerWidth('Open SO qty', 120, true),
+      meta: rightMeta('Open SO qty', ATP_TIPS.openSoQty),
       cell: ({ row }) => (
         <OpenSoLink
           productId={row.original.productId}
@@ -127,7 +127,7 @@ export function buildAtpColumns(): Col[] {
       ),
     },
     {
-      ...qty('openPoQty', 'Open PO Qty'),
+      ...qty('openPoQty', 'Open PO qty'),
       cell: ({ row }) => (
         <OpenPoLink
           productId={row.original.productId}
@@ -149,14 +149,14 @@ export function buildAtpColumns(): Col[] {
       ),
     },
     text('client', 'Client', 190),
-    qty('totalQty', 'Total Quantity'),
-    qty('damagedQty', 'Damaged Qty', { tone: 'warning' }),
-    qty('undamagedQty', 'Undamaged Quantity'),
-    qty('allocatedSoQty', 'Allocated SO Item Qty'),
-    qty('onHandQty', 'On Hand Qty'),
-    qty('unallocatedSoQty', 'Unallocated SO Item Qty', { tone: 'warning' }),
+    qty('totalQty', 'Total quantity'),
+    qty('damagedQty', 'Damaged qty', { tone: 'warning' }),
+    qty('undamagedQty', 'Undamaged quantity'),
+    qty('allocatedSoQty', 'Allocated SO item qty'),
+    qty('onHandQty', 'On hand qty'),
+    qty('unallocatedSoQty', 'Unallocated SO item qty', { tone: 'warning' }),
     text('barcode', 'Barcode', 140, false),
-    text('kitType', 'Kit Type', 110, false),
+    text('kitType', 'Kit type', 110, false),
   ];
 }
 

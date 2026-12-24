@@ -248,7 +248,9 @@ describe('pipeline', () => {
     expect(errorFile.headers).toEqual(['Row', 'Tag Name', 'Color', 'Weight', 'Error']);
     expect(errorFile.rows).toHaveLength(3);
     expect((await getImportBatch(testDb.db, batch.id))?.finishedAt).toBeTruthy();
-    expect((await listImportBatches(testDb.db, 'test-tags', 1, 10)).rows[0]?.uploadedByName).toBe('Admin');
+    expect((await listImportBatches(testDb.db, 'test-tags', 1, 10, null)).rows[0]?.uploadedByName).toBe(
+      'Admin',
+    );
   });
 
   it('refuses stubs, missing columns, empty files and unauthorized users', async () => {

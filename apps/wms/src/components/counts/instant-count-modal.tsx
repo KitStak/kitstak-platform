@@ -314,7 +314,7 @@ function Body({
                   >
                     {location.lockedBy}
                   </Link>{' '}
-                  holds this location (Lock Locations), so a quick count can&apos;t change its stock. Count it
+                  holds this location (Lock locations), so a quick count can&apos;t change its stock. Count it
                   on that plan&apos;s count sheet, or finish or cancel the plan first.
                 </Callout>
               ) : location.openCount ? (

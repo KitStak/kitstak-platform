@@ -69,8 +69,17 @@ export interface ListOptions {
   readonly within?: NotificationsWithin;
   /** The ones put away instead of the listed ones. */
   readonly archived?: boolean;
-  /** Only older than this: the `createdAt` a page ended with. */
-  readonly before?: Date;
+  /** Only what comes after this one in the list: the last notification of the page before. */
+  readonly before?: PageEnd;
+}
+
+/**
+ * The last notification of a page. Its own time is read from its row, because a `Date` has no
+ * microseconds; `createdAt` counts only when that row is gone.
+ */
+export interface PageEnd {
+  readonly id: string;
+  readonly createdAt: Date;
 }
 
 /**
@@ -260,6 +269,14 @@ export async function listNotifications(
   const { orgId, app, userId } = reader(scope);
   const limit = Math.max(1, Math.min(Math.trunc(options.limit ?? 20) || 20, 200));
   if (options.kinds && options.kinds.length === 0) return [];
+  const end = options.before;
+  const older = end
+    ? sql`and (created_at, id) < (
+        coalesce((select last.created_at from core.notification_items last
+                   where last.id = ${uuid(end.id, 'before.id')}::uuid and last.org_id = ${orgId}::uuid
+                     and last.user_id = ${userId}::uuid and last.app = ${app}),
+                 ${end.createdAt.toISOString()}::timestamptz), ${end.id}::uuid)`
+    : sql``;
   const kinds = options.kinds
     ? sql`and kind in (select jsonb_array_elements_text(${JSON.stringify(options.kinds)}::jsonb))`
     : sql``;
@@ -268,8 +285,7 @@ export async function listNotifications(
       from core.notification_items
      where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
        and ${options.archived ? sql`archived_at is not null` : sql`archived_at is null`}
-       ${options.unreadOnly ? sql`and read_at is null` : sql``} ${kinds} ${only(options.within)}
-       ${options.before ? sql`and created_at < ${options.before.toISOString()}::timestamptz` : sql``}
+       ${options.unreadOnly ? sql`and read_at is null` : sql``} ${kinds} ${only(options.within)} ${older}
      order by created_at desc, id desc
      limit ${limit}`);
   return rows(found).map((row) => ({

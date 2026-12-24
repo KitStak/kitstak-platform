@@ -180,6 +180,24 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       expect(await markNotificationsRead(tx, me)).toBe(0);
     }));
 
+  it('pages through notifications made at the same moment without losing one', () =>
+    world(async (tx, { orgA, ann }) => {
+      const me = { orgId: orgA, userId: ann, app: 'projects' } as const;
+      const ids = Array.from({ length: 5 }, () => randomUUID());
+      await addNotifications(
+        tx,
+        me,
+        ids.map((id) => ({ id, userId: ann, kind: 'mention' })),
+      );
+      const seen: string[] = [];
+      let [last] = await listNotifications(tx, me, { limit: 1 });
+      while (last && seen.length < 10) {
+        seen.push(last.id);
+        [last] = await listNotifications(tx, me, { limit: 1, before: last });
+      }
+      expect(seen).toEqual(ids.toSorted().toReversed());
+    }));
+
   it('serves an app that keeps its own record of each notification', () =>
     world(async (tx, { orgA, orgB, ann, bob }) => {
       const me = { orgId: orgA, userId: ann, app: 'projects' } as const;
@@ -207,7 +225,11 @@ describe.skipIf(!withDb)('core.notification_items', () => {
 
       expect(await listed()).toEqual([ids.a, ids.b, ids.c]);
       const [first] = await listNotifications(tx, me, { within, limit: 1 });
-      expect(await listed({ before: first!.createdAt })).toEqual([ids.b, ids.c]);
+      expect(await listed({ before: first })).toEqual([ids.b, ids.c]);
+      // A row that is gone, or that is not this reader's, counts by the time the caller kept.
+      for (const id of [randomUUID(), others.bob])
+        expect(await listed({ before: { id, createdAt: new Date(Date.now() - 90_000) } })).toEqual([ids.c]);
+      await expect(listed({ before: { id: 'x', createdAt: new Date() } })).rejects.toThrow('before.id');
       expect(await countUnreadNotifications(tx, me, { within })).toBe(3);
       expect(await hasReadNotifications(tx, me)).toBe(false);
 

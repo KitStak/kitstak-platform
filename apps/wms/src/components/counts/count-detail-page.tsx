@@ -438,7 +438,7 @@ function Loaded({
       </span>
       <span>
         {plan.countType} count · {plan.operationType}
-        {plan.isAi ? ' · AI Count Plan' : ''}
+        {plan.isAi ? ' · AI count plan' : ''}
       </span>
       {plan.waveRuleId ? (
         <span>

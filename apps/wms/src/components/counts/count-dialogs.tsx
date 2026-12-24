@@ -676,7 +676,7 @@ function RecountBody({
     <>
       <DialogHeader
         title={`Create recount for ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}?`}
-        description="Each line gets a new Ready to Count line (Recount Line = Yes) in a new job. The original line becomes Recount Created and no longer updates inventory."
+        description="Each line gets a new Ready to Count line (Recount line = Yes) in a new job. The original line becomes Recount Created and no longer updates inventory."
       />
       <DialogBody>
         <div className="flex flex-col gap-3">

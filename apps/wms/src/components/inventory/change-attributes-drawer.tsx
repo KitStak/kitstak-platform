@@ -286,7 +286,7 @@ function AttributeForm({
         <Callout variant="attention" title="Attention">
           {copy.attention}
           {allocated > 0 ? ` Allocated units (${formatQty(allocated)}) keep their current value.` : ''}
-          {attribute === 'damageReason' ? ' Damaged units leave Undamaged Quantity and Current ATP.' : ''}
+          {attribute === 'damageReason' ? ' Damaged units leave Undamaged quantity and Current ATP.' : ''}
         </Callout>
       </div>
       <DrawerFooter

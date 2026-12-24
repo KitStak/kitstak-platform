@@ -78,10 +78,40 @@ describe.skipIf(!ready)('the Projects inbox', () => {
     for (const title of ['One', 'Two', 'Three']) await tell(reader, title);
     const first = await listNotifications(reader, { limit: 2 });
     expect(first.items.map((item) => item.title)).toEqual(['Three', 'Two']);
-    expect(first.nextCursor).toBe(first.items[1]?.createdAt);
     const next = await listNotifications(reader, { limit: 2, before: first.nextCursor ?? undefined });
     expect(next.items.map((item) => item.title)).toEqual(['One']);
     expect(next.nextCursor).toBeNull();
+  });
+
+  it('shows every notification once when several were made at the same moment (F-215)', async () => {
+    const reader = await org.member('member');
+    const titles = ['One', 'Two', 'Three', 'Four', 'Five'];
+    for (const title of titles) await tell(reader, title);
+    // Two moments inside one millisecond: a cursor in milliseconds cannot tell them apart.
+    await db.execute(sql`update core.notification_items set created_at =
+        case when params ->> 'title' in ('One', 'Two') then timestamptz '2026-12-01 10:00:00.123400+00'
+          else timestamptz '2026-12-01 10:00:00.123900+00' end
+      where org_id = ${reader.orgId}::uuid and user_id = ${reader.userId}::uuid`);
+    const seen: string[] = [];
+    let before: string | undefined;
+    for (let page = 0; page < titles.length; page += 1) {
+      const { items, nextCursor } = await listNotifications(reader, { limit: 1, before });
+      seen.push(...items.map((item) => item.title));
+      before = nextCursor ?? undefined;
+    }
+    expect(before).toBeUndefined();
+    expect(seen.toSorted()).toEqual(titles.toSorted());
+    expect(new Set(seen.slice(3))).toEqual(new Set(['One', 'Two']));
+  });
+
+  it('still takes the time alone that an open page of the earlier release sends, and refuses anything else', async () => {
+    const reader = await org.member('member');
+    for (const title of ['Old', 'New']) await tell(reader, title);
+    const [newest] = (await listNotifications(reader)).items;
+    const next = await listNotifications(reader, { before: newest?.createdAt });
+    expect(next.items.map((item) => item.title)).toEqual(['Old']);
+    for (const before of ['nonsense', `${newest?.createdAt}_nonsense`, `nonsense_${newest?.id}`])
+      await expect(listNotifications(reader, { before })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('marks read and unread, and puts away and back without touching the read state', async () => {

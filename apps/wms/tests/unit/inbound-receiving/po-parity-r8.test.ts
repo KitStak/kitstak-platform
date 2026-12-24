@@ -170,7 +170,7 @@ describe('PO import pages', () => {
       expect(def, key).toBeDefined();
       if (!def) continue;
       expect(summarizeImport(def).key).toBe(key);
-      expect(await listImportBatches(w.db, key, 1, 100)).toEqual({ rows: [], total: 0 });
+      expect(await listImportBatches(w.db, key, 1, 100, null)).toEqual({ rows: [], total: 0 });
     }
   });
 });
