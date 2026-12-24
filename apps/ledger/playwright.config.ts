@@ -40,8 +40,6 @@ const e2eDb = { DATABASE_URL: databaseUrl(), DIRECT_URL: databaseUrl() };
 const gatedLedger = {
   ...GATE_ENV,
   NEXT_DIST_DIR: '.next-gate',
-  BETTER_AUTH_URL: GATE_URL,
-  NEXT_PUBLIC_APP_URL: GATE_URL,
   NEXT_PUBLIC_LEDGER_URL: GATE_URL,
 };
 const ledgerOrigins = { NEXT_PUBLIC_LEDGER_URL: GATE_URL };
@@ -84,7 +82,13 @@ const servers: readonly Server[] = [
   },
 ];
 
-const ownEnv = (server: Server): Record<string, string> => ({ ...server.env, ...e2eDb });
+/** Each server's own address: a value set for the whole run (the nightly job sets the Ledger's) is wrong for the others. */
+const ownEnv = (server: Server): Record<string, string> => ({
+  BETTER_AUTH_URL: server.url,
+  NEXT_PUBLIC_APP_URL: server.url,
+  ...server.env,
+  ...e2eDb,
+});
 
 function webServer(server: Server, index: number) {
   const env = ownEnv(server);
