@@ -14,6 +14,7 @@ import type { LinkSearchOption } from '@/server/repositories/products-options';
 import { Check, Link2, PackagePlus, Search, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { FieldLabel } from '@/components/ui/form';
 import { NumberInput } from '@/components/ui/number-input';
@@ -654,9 +655,7 @@ export function ListingLinkDrawer({
 
   const footer = (
     <>
-      <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={busy !== null}>
-        Cancel
-      </Button>
+      <DrawerCancel onCancel={() => onOpenChange(false)} disabled={busy !== null} />
       {tab === 'search' ? (
         <Button
           variant="primary"

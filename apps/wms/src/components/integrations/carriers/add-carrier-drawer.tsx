@@ -7,6 +7,7 @@ import { apiRequest, isApiError } from '@/lib/api-client';
 import { useApiQuery } from '@/lib/query-client';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -138,9 +139,7 @@ export function AddCarrierDrawer({
       title={provider === 'kitstaks-sandbox' ? 'KitStak Sandbox carrier' : `${providerName} Carrier API Keys`}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          <DrawerCancel onCancel={() => onOpenChange(false)} />
           <Button
             variant="primary"
             disabled={pending || !parsed.success || !parsed.data.live}

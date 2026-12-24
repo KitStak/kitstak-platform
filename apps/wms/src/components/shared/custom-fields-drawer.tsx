@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiRequest, isApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { ChipInput } from '@/components/ui/chip-input';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -106,9 +107,7 @@ export function CustomFieldsDrawer({
 
   const footer = (
     <div className="flex w-full justify-end gap-2">
-      <Button variant="secondary" onClick={() => onOpenChange(false)}>
-        Cancel
-      </Button>
+      <DrawerCancel onCancel={() => onOpenChange(false)} />
       <DisabledReason
         reason={saving ? 'Saving…' : submitted && hasErrors ? 'Fix the highlighted fields' : null}
       >

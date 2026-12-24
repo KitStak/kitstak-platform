@@ -11,6 +11,7 @@ import { CheckCircle2, Lock, Search } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { useApiMutation } from '@/lib/query-client';
 import { useMe } from '@/lib/permissions-client';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -424,9 +425,7 @@ function TransferContainerBody({
       ) : null}
 
       <div className="mt-auto flex justify-end gap-2 border-t border-border pt-3">
-        <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
-          Cancel
-        </Button>
+        <DrawerCancel onCancel={onClose} disabled={mutation.isPending} />
         <DisabledReason reason={mutation.isPending ? null : transferReason}>
           <Button
             type="submit"

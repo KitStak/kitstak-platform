@@ -5,7 +5,8 @@
  *  - `QtyInput`: a quantity box that never rewrites what the user typed (no clamping or
  *    rounding: -2, 0 or 1.5 stay on screen and the schema says why they are wrong).
  *  - `qtyIssue`: the one set of quantity messages every drawer uses.
- *  - `DrawerFooter`: Cancel / Save, disabled while any field error is showing.
+ *  - `DrawerFooter`: Cancel / Save, disabled while any field error is showing. It also tells the
+ *    drawer about unsaved changes, so every way out of an inventory drawer asks first.
  *  - `usePlacementCheck` + `PlacementNotice`: destination pre-flight (count lock, only 1 SKU).
  */
 import * as React from 'react';
@@ -17,6 +18,7 @@ import { useMe } from '@/lib/permissions-client';
 import { Combobox } from '@/components/ui/combobox';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { DrawerCancel, useDrawerDirty } from '@/components/ui/drawer-cancel';
 import { Spinner } from '@/components/ui/spinner';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { controlVariants } from '@/components/ui/control-styles';
@@ -112,22 +114,24 @@ export function DrawerFooter({
   onCancel,
   pending,
   blockedReason,
+  dirty = false,
 }: {
   readonly submitLabel?: string;
   readonly onCancel: () => void;
   readonly pending: boolean;
   readonly blockedReason?: string | null;
+  /** Changes the form keeps outside its fields. */
+  readonly dirty?: boolean;
 }) {
   const { control } = useFormContext();
-  const { errors, isSubmitting } = useFormState({ control });
+  const { errors, isSubmitting, isDirty } = useFormState({ control });
+  useDrawerDirty(isDirty || dirty);
   const hasErrors = Object.keys(errors).length > 0;
   const busy = pending || isSubmitting;
   const reason = blockedReason ?? (hasErrors ? 'Fix the highlighted fields first' : null);
   return (
     <div className="sticky bottom-0 -mx-5 mt-auto flex justify-end gap-2 border-t border-border bg-surface px-5 py-3">
-      <Button variant="secondary" onClick={onCancel} disabled={busy}>
-        Cancel
-      </Button>
+      <DrawerCancel onCancel={onCancel} disabled={busy} />
       <DisabledReason reason={busy ? null : reason}>
         <Button
           type="submit"

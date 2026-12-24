@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import {
   DropdownMenu,
@@ -217,9 +218,7 @@ function ExecuteDrawer({
       description={`Task ID(s) ${tasks.map((t) => t.taskNo).join(', ')}`}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
+          <DrawerCancel variant="ghost" onCancel={onClose} disabled={saving} />
           <Button variant="primary" onClick={() => void execute()} disabled={saving} aria-busy={saving}>
             {saving ? (
               <Spinner className="h-3.5 w-3.5" label="Executing" />
