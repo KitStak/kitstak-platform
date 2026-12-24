@@ -8,6 +8,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Lock, Save, X } from 'lucide-react';
+import { useUnsavedChanges } from '@kitstak/ui/primitives/unsaved-changes';
 import { pulseUrls } from '@kitstak/pulse-bridge/urls';
 import {
   Button,
@@ -149,7 +150,6 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
   const [quick, setQuick] = useState(initial.quick);
   const [tried, setTried] = useState<ReadonlySet<StepId>>(new Set());
   const [creating, setCreating] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [draft, setDraft] = useState<{
     id: string | null;
@@ -160,6 +160,17 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
   const [, tick] = useState(0);
   const formRef = useRef<HTMLDivElement>(null);
   const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  // What is on the page now: a save that took a while covers only what it was given.
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
+  // Picking a way to start is not work yet; anything after that is, with or without a name.
+  const { leave, asking, stay, discard } = useUnsavedChanges(
+    dirty && !creating && (state.step !== 'start' || state.basics.name.trim() !== ''),
+    router.push,
+  );
 
   const set = useCallback((update: (s: WizardState) => WizardState) => {
     setState((old) => update(old));
@@ -183,13 +194,14 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
   }, []);
 
   const saveDraft = useCallback(
-    async (manual: boolean) => {
-      if (savingRef.current) return;
+    async (manual: boolean): Promise<boolean> => {
+      if (savingRef.current) return false;
       if (!state.basics.name.trim()) {
         if (manual) toast.info('Name the program first', 'Drafts save once the program has a name.');
-        return;
+        return false;
       }
       savingRef.current = true;
+      setSaving(true);
       const result = await saveProgramDraftAction({
         id: draft.id ?? undefined,
         title: state.basics.name.trim(),
@@ -198,17 +210,19 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
         expectedVersion: draft.version,
       });
       savingRef.current = false;
+      setSaving(false);
       if (!result.ok) {
         if (result.error.code === 'CONFLICT') {
           // Someone (another tab) saved this draft: keep typing on a fresh copy.
           setDraft({ id: null, version: undefined, savedAt: null });
         }
         if (manual) toast.error("Couldn't save the draft", result.error.message);
-        return;
+        return false;
       }
       setDraft({ id: result.data.id, version: result.data.version, savedAt: result.data.savedAt });
-      setDirty(false);
+      setDirty(latest.current !== state);
       if (manual) toast.success('Draft saved', 'Find it under New program, Resume a draft.');
+      return true;
     },
     [draft.id, draft.version, state],
   );
@@ -338,10 +352,8 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
     router.refresh();
   };
 
-  const close = () => {
-    if (dirty && state.basics.name.trim()) setLeaving(true);
-    else router.push(routes.programs());
-  };
+  const close = () => leave(routes.programs());
+  const named = state.basics.name.trim() !== '';
 
   if (!can('project:create')) {
     return (
@@ -387,27 +399,34 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
   );
 
   const leaveDialog = (
-    <Dialog open={leaving} onOpenChange={setLeaving}>
+    <Dialog open={asking} onOpenChange={(open) => (open ? undefined : stay())}>
       <DialogContent size="sm" role="alertdialog" hideClose>
         <DialogHeader
           title="Leave without saving?"
-          description="Your latest changes are not in the draft yet."
+          description={
+            named
+              ? 'Your latest changes are not in the draft yet.'
+              : 'What you entered will be lost. Name the program to keep it as a draft.'
+          }
         />
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setLeaving(false)}>
+          <Button variant="ghost" onClick={stay}>
             Keep editing
           </Button>
-          <Button variant="secondary" onClick={() => router.push(routes.programs())}>
+          <Button variant="secondary" onClick={discard}>
             Discard
           </Button>
-          <Button
-            onClick={async () => {
-              await saveDraft(true);
-              router.push(routes.programs());
-            }}
-          >
-            Save draft
-          </Button>
+          {named ? (
+            <Button
+              loading={saving}
+              onClick={async () => {
+                // Leave only once it is saved: after a failed save the work is still on the page.
+                if (await saveDraft(true)) discard();
+              }}
+            >
+              Save draft
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -510,7 +529,7 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
               problems={problems}
               showErrors={showErrors}
               moneyVisible={moneyVisible}
-              onChangeStart={() => router.push(routes.newProgram())}
+              onChangeStart={() => leave(routes.newProgram())}
             />
           ) : state.step === 'variants' ? (
             <StepVariants state={state} set={set} data={data} problems={problems} showErrors={showErrors} />

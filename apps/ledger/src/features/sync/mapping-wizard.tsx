@@ -7,6 +7,7 @@
  */
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { useUnsavedChanges } from '@kitstak/ui/primitives/unsaved-changes';
 import { Check, Search } from 'lucide-react';
 import { BrandLoader } from '@/components/ledger/brand-loader';
 import { Badge, Button, Checkbox, Field, Input, IsoDatePicker, Select, toast } from '@/components/ui';
@@ -121,6 +122,16 @@ export function MappingWizard({ data }: { readonly data: WizardData }) {
   const [startDate, setStartDate] = useState(data.startDate);
   const [taxMode, setTaxMode] = useState<'item_liability' | 'clearing_journal'>(data.taxMode);
 
+  // The matches Ledger picked are not the person's work: only a choice they changed is.
+  const choices = JSON.stringify([accounts, terms, parties, openings, startDate, taxMode]);
+  const [opened] = useState(choices);
+  const { guard, leave } = useUnsavedChanges(choices !== opened, router.push);
+  // Every step starts with its whole list: a search left behind would hide rows on another step.
+  const goTo = (next: number) => {
+    setFilter('');
+    setStep(next);
+  };
+
   const accountOptions = useMemo(
     () => [
       { value: CREATE, label: 'Create it in QuickBooks' },
@@ -193,7 +204,7 @@ export function MappingWizard({ data }: { readonly data: WizardData }) {
       });
       if (!result.ok) {
         toast.error(result.error.message);
-        if (result.error.fields?.accounts) setStep(0);
+        if (result.error.fields?.accounts) goTo(0);
         return;
       }
       toast.success(
@@ -207,7 +218,7 @@ export function MappingWizard({ data }: { readonly data: WizardData }) {
 
   return (
     <div className="flex flex-col gap-5" data-testid="mapping-wizard">
-      <Stepper current={step} onPick={setStep} />
+      <Stepper current={step} onPick={goTo} />
       <section className="rounded-xl border border-border-subtle bg-panel shadow-xs">
         <header className="flex flex-col gap-2 border-b border-border-subtle px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -491,18 +502,12 @@ export function MappingWizard({ data }: { readonly data: WizardData }) {
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-4 py-3">
           <Button
             variant="ghost"
-            onClick={() => (step === 0 ? router.push('/settings/accounting') : setStep(step - 1))}
+            onClick={() => (step === 0 ? leave('/settings/accounting') : goTo(step - 1))}
           >
             {step === 0 ? 'Cancel' : 'Back'}
           </Button>
           {step < STEPS.length - 1 ? (
-            <Button
-              onClick={() => {
-                setFilter('');
-                setStep(step + 1);
-              }}
-              data-testid="map-next"
-            >
+            <Button onClick={() => goTo(step + 1)} data-testid="map-next">
               Next: {STEPS[step + 1]}
             </Button>
           ) : (
@@ -512,6 +517,7 @@ export function MappingWizard({ data }: { readonly data: WizardData }) {
           )}
         </footer>
       </section>
+      {guard}
     </div>
   );
 }
