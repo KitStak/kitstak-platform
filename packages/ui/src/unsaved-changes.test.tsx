@@ -86,6 +86,8 @@ it.each([
   'pulse/src/features/jobs/new-job-wizard.tsx',
   'projects/src/features/projects/new-project-wizard.tsx',
   'crm/src/features/admin/sections/general-section.tsx',
+  'projects/src/features/programs/imports/import-dialog.tsx',
+  'ledger/src/features/sync/mapping-wizard.tsx',
 ])('%s asks before it drops typed work', (file) => {
   const source = readFileSync(`../../apps/${file}`, 'utf8');
   expect(source).toMatch(/useUnsavedChanges\(/);

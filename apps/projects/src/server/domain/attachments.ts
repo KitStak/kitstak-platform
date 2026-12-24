@@ -6,7 +6,8 @@
  * every read checks it first (GET /api/v1/attachments/[id]).
  *
  * A file an earlier release kept in the public Blob store (`storage = 'blob'`) is not in the service.
- * It opens from there until it is brought in (docs/architecture/CAPABILITY_REGISTRY.md 8.2).
+ * It is read from there on the server until it is brought in (docs/architecture/CAPABILITY_REGISTRY.md
+ * 8.2). Its address opens for anyone who has it, so it never goes to a browser (F-217).
  */
 import 'server-only';
 import { and, desc, eq, isNull } from 'drizzle-orm';
@@ -183,9 +184,20 @@ export interface AttachmentContent {
   readonly name: string;
   readonly contentType: string;
   readonly sizeBytes: number;
-  /** The file, or null for one that is still in the public Blob store (`redirectUrl`). */
-  readonly bytes: Uint8Array | null;
-  readonly redirectUrl: string | null;
+  /** The file itself, or a stream of one that is still in the public Blob store. Never its address. */
+  readonly body: Uint8Array | ReadableStream<Uint8Array>;
+}
+
+const PUBLIC_BLOB_HOST = '.public.blob.vercel-storage.com';
+
+/** Reads a file an earlier release kept in the public Blob store. Only that store is ever asked. */
+async function readPublicBlob(address: string | null): Promise<ReadableStream<Uint8Array>> {
+  const url = address && URL.canParse(address) ? new URL(address) : null;
+  if (url?.protocol !== 'https:' || !url.hostname.endsWith(PUBLIC_BLOB_HOST)) throw notFound('That file');
+  const answer = await fetch(url, { cache: 'no-store', redirect: 'error' });
+  if (answer.status === 404) throw notFound('That file');
+  if (!answer.ok || !answer.body) throw new Error(`The Blob store answered ${answer.status}`);
+  return answer.body;
 }
 
 export async function readAttachment(ctx: DomainContext, attachmentId: string): Promise<AttachmentContent> {
@@ -202,8 +214,7 @@ export async function readAttachment(ctx: DomainContext, attachmentId: string): 
       name: row.name,
       contentType: row.contentType,
       sizeBytes: row.sizeBytes,
-      bytes: null,
-      redirectUrl: row.storageKey,
+      body: await readPublicBlob(row.storageKey),
     };
   const file = await readDocument(db, filesOf(ctx), row.id, recordOf(row));
   if (!file) throw notFound('That file');
@@ -211,8 +222,7 @@ export async function readAttachment(ctx: DomainContext, attachmentId: string): 
     name: file.name,
     contentType: file.contentType,
     sizeBytes: file.sizeBytes,
-    bytes: file.bytes,
-    redirectUrl: null,
+    body: file.bytes,
   };
 }
 

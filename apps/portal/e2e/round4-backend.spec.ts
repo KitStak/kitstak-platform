@@ -19,6 +19,7 @@ import {
   trialAccount,
   userIdOf,
   type Person,
+  whenReady,
 } from './support';
 
 /**
@@ -58,7 +59,7 @@ async function newestCode(email: string, kind: 'sign_in' | 'verify' | 'reset', a
 /** Opens the code step of the sign in page for this address. `at` is the page to start from. */
 async function askForCode(page: Page, email: string, at = '/login'): Promise<void> {
   await page.goto(at);
-  await page.getByLabel('Work email').fill(email);
+  await (await whenReady(page.getByLabel('Work email'))).fill(email);
   await page.getByTestId('login-email-code').click();
   await expect(page.getByTestId('login-code-form')).toBeVisible();
 }
@@ -75,7 +76,7 @@ async function signInWithCode(page: Page, email: string, at = '/login'): Promise
 
 async function signInWithPassword(page: Page, person: Person): Promise<void> {
   await resetRateLimits();
-  await page.getByLabel('Work email').fill(person.email);
+  await (await whenReady(page.getByLabel('Work email'))).fill(person.email);
   await page.getByLabel('Password', { exact: true }).fill(person.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
@@ -778,7 +779,7 @@ test.describe('round 4: one front door', () => {
 
     await resetRateLimits();
     const asked = new Date();
-    await page.getByLabel('Work email').fill(person.email);
+    await (await whenReady(page.getByLabel('Work email'))).fill(person.email);
     await page.getByTestId('login-email-code').click();
     await expect(page.getByTestId('login-code-form')).toBeVisible();
     await page.getByTestId('login-code').fill(await newestCode(person.email, 'sign_in', asked));

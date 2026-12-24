@@ -847,6 +847,8 @@ What the data team added on top of sections 5 to 10. Everything here is additive
   records (codes instead of ids, one statement per stream). `exportStream(ctx, stream, filters)` and
   `exportEverything(ctx, filters)` build the files (money columns dropped without `money:read`, wage columns without
   `wage:read`, labor rates refused without money, cut at 200,000 rows) and write an `export.run` activity row.
+  `exportEverything` returns a file name and a stream: it reads one file at a time, stops at 240 seconds or 3.5 GB, and
+  `README.txt`, the last entry, names every file that is cut, skipped or could not be read.
   `countStreamRows(ctx)`. Filters: `from,to,clientId,jobTypeId,siteId,status,layout,hideMoney`.
 - **`imports`**: one engine for every stream. `createImportBatch`, `appendImportRows(ctx, id, rows, { done })`,
   `checkImportBatch(ctx, id, { mapping, options, savePresetAs })` (the dry run), `editImportRows` (fix cells or leave rows

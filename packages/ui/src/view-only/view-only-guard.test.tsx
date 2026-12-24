@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ViewOnlyGuard, WRITE_LABEL } from './index';
+import { ViewOnlyGuard, WRITE_COMMAND_OPERATIONS, WRITE_LABEL } from './index';
 
 const pressed = vi.fn();
 let host: HTMLElement;
@@ -151,6 +151,34 @@ describe('the view only guard on a page', () => {
     await page(button('Archive'));
     await press('Archive');
     expect(pressed).not.toHaveBeenCalled();
+    expect(asked()).toBe(true);
+  });
+
+  it('opens a record whose name starts with a write word, and stops the icon that edits it (F-211)', async () => {
+    const name = 'Transfer Logistics Inc';
+    await React.act(async () =>
+      root.render(
+        <>
+          {button(name)}
+          {button(`Edit ${name}`, { 'aria-label': `Edit ${name}`, children: <svg /> })}
+          <ViewOnlyGuard
+            active
+            notice={null}
+            pathname="/"
+            writeLabel={WRITE_COMMAND_OPERATIONS}
+            writeIconLabel={WRITE_LABEL}
+          />
+        </>,
+      ),
+    );
+    await React.act(async () => new Promise((done) => requestAnimationFrame(() => done(undefined))));
+    expect(find(name).hasAttribute('data-plan-write')).toBe(false);
+    expect(find(`Edit ${name}`).hasAttribute('data-plan-write')).toBe(true);
+    await press(name);
+    expect(pressed.mock.calls).toEqual([[name]]);
+    expect(asked()).toBe(false);
+    await press(`Edit ${name}`);
+    expect(pressed).toHaveBeenCalledOnce();
     expect(asked()).toBe(true);
   });
 });

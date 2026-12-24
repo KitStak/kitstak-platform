@@ -6,7 +6,13 @@
  * In view only the server refuses every change with one plain sentence (`src/server/plan-gate.ts`).
  */
 import { usePathname } from 'next/navigation';
-import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import {
+  ViewOnlyGuard,
+  ViewOnlyPage,
+  WRITE_COMMAND_OPERATIONS,
+  WRITE_LABEL,
+  isWritePath,
+} from '@kitstak/ui/view-only';
 import { WRITE_PATHS } from './write-paths';
 import type { ReactNode } from 'react';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
@@ -39,7 +45,8 @@ export function AppShell({
         notice={notice}
         pathname={pathname}
         writePaths={WRITE_PATHS}
-        writeLabel={WRITE_LABEL}
+        writeLabel={WRITE_COMMAND_OPERATIONS}
+        writeIconLabel={WRITE_LABEL}
         writePage="inline"
       />
       <a

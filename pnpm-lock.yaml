@@ -1129,6 +1129,9 @@ importers:
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../../packages/entitlements
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
@@ -2279,6 +2282,9 @@ importers:
       react-dom:
         specifier: ^19
         version: 19.3.1(react@19.3.1)
+      sonner:
+        specifier: ^2.0.8
+        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
