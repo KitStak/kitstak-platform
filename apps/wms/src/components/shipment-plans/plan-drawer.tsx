@@ -226,14 +226,10 @@ export function PlanDrawer({ open, onOpenChange, editId, onSaved }: PlanDrawerPr
     { staleTime: 0 },
   );
   const options = usePlanOptions(null, null);
-  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const close = () => {
     setDirty(false);
-    setConfirmDiscard(false);
     onOpenChange(false);
   };
-  /** Cancel button: same unsaved-changes guard as Esc / the close icon. */
-  const cancel = () => (dirty ? setConfirmDiscard(true) : close());
   const d = detail.data?.data ?? null;
   const initial: F | null = editId
     ? d
@@ -281,7 +277,7 @@ export function PlanDrawer({ open, onOpenChange, editId, onSaved }: PlanDrawerPr
           initial={initial}
           detail={d}
           onDirtyChange={setDirty}
-          onCancel={cancel}
+          onCancel={close}
           onDone={(row) => {
             setDirty(false);
             invalidate();
@@ -290,16 +286,6 @@ export function PlanDrawer({ open, onOpenChange, editId, onSaved }: PlanDrawerPr
           }}
         />
       )}
-      <ConfirmDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        variant="danger"
-        title="Discard unsaved changes?"
-        description="Your changes to this shipment plan haven't been saved. Leaving now discards them."
-        cancelLabel="Keep editing"
-        confirmLabel="Discard"
-        onConfirm={close}
-      />
     </Drawer>
   );
 }
