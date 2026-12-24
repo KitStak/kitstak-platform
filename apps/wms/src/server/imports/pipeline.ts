@@ -9,13 +9,14 @@
  *
  * `previewImport` runs step 1 only (validation preview, nothing written).
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { desc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
 import { AppError, toAppError, validationError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { can } from '@/server/auth/permissions';
 import { files, importBatches, importRows, users } from '@/server/db/schema';
+import type { ImportUploader } from './visibility';
 import { fileStore, type FileStore } from '@/server/files/files';
 import { log } from '@/server/log';
 import { parseImportFile, type ParsedImportFile } from './parser';
@@ -311,14 +312,18 @@ export interface ImportBatchListRow extends ImportBatch {
   readonly uploadedByName: string | null;
 }
 
-/** Import history grid for one import key (newest first). */
+/** Import history grid for one import key (newest first), of one uploader or of everybody (null). */
 export async function listImportBatches(
   db: AppDb,
   importKey: string,
   page: number,
   pageSize: number,
+  uploader: ImportUploader,
 ): Promise<{ rows: ImportBatchListRow[]; total: number }> {
-  const where = eq(importBatches.importKey, importKey);
+  const where = and(
+    eq(importBatches.importKey, importKey),
+    uploader === null ? undefined : eq(importBatches.uploadedBy, uploader),
+  );
   const total =
     (
       await db
@@ -338,6 +343,28 @@ export async function listImportBatches(
       .offset((Math.max(1, page) - 1) * pageSize)
   ).map((r) => ({ ...r.batch, uploadedByName: r.uploadedByName }));
   return { rows, total };
+}
+
+/** The newest imports of the given keys, of one uploader or of everybody (null). */
+export async function listRecentImports(
+  db: AppDb,
+  importKeys: readonly string[],
+  limit: number,
+  uploader: ImportUploader,
+) {
+  return await db
+    .select({ b: importBatches, by: users.name, fileName: files.name })
+    .from(importBatches)
+    .leftJoin(users, eq(users.id, importBatches.uploadedBy))
+    .leftJoin(files, eq(files.id, importBatches.fileId))
+    .where(
+      and(
+        inArray(importBatches.importKey, [...importKeys]),
+        uploader === null ? undefined : eq(importBatches.uploadedBy, uploader),
+      ),
+    )
+    .orderBy(desc(importBatches.createdAt))
+    .limit(limit);
 }
 
 export async function getImportBatch(db: AppDb, batchId: string): Promise<ImportBatch | undefined> {

@@ -19,6 +19,7 @@ import {
   type ImportDefinitionSummary,
   type ImportRowRecord,
 } from '@/server/imports';
+import { importUploaderFor } from '@/server/imports/visibility';
 import { idSchema, pagingSchema } from './platform-common';
 
 export const importKeyParamsSchema = z.object({
@@ -55,7 +56,13 @@ export async function importOverview(
   readonly total: number;
 }> {
   const def = requireImport(auth, key);
-  const { rows, total } = await listImportBatches(db, def.key, paging.page, paging.ps);
+  const { rows, total } = await listImportBatches(
+    db,
+    def.key,
+    paging.page,
+    paging.ps,
+    await importUploaderFor(db, auth, def.permission),
+  );
   return { definition: summarizeImport(def), history: rows, total };
 }
 
@@ -74,6 +81,8 @@ export async function importBatchDetails(
   const def = getImportDefinition(batch.importKey);
   if (!def) throw notFoundError('Import batch');
   requirePermission(auth, def.permission);
+  const uploader = await importUploaderFor(db, auth, def.permission);
+  if (uploader !== null && batch.uploadedBy !== uploader) throw notFoundError('Import batch');
   const { rows, total } = await listImportRows(db, id, {
     errorsOnly: query.errorsOnly,
     page: query.page,
