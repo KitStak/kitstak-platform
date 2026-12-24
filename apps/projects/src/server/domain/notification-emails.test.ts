@@ -11,8 +11,7 @@ const row = (over: Partial<Parameters<typeof sortRows>[0][number]> = {}) => ({
   title: 'Mike assigned you OPS-12',
   body: null,
   url: '/p/OPS/12',
-  read_at: null,
-  archived_at: null,
+  settled: false,
   ...over,
 });
 const active = { email: 'lauren@team-01.com', member: true, active: true, digest: null };
@@ -23,16 +22,11 @@ describe('sortRows', () => {
     expect(sortRows(rows, active).send).toHaveLength(EMAIL_KINDS.length);
   });
 
-  it('sets aside read, archived and inbox only rows', () => {
-    const rows = [
-      row({ read_at: new Date() }),
-      row({ archived_at: new Date() }),
-      row({ kind: 'automation' }),
-      row(),
-    ];
+  it('sets aside settled (read or put away) and inbox only rows', () => {
+    const rows = [row({ settled: true }), row({ kind: 'automation' }), row()];
     const result = sortRows(rows, active);
     expect(result.send).toHaveLength(1);
-    expect(result.settle).toHaveLength(3);
+    expect(result.settle).toHaveLength(2);
   });
 
   it('sets everything aside for people who never signed in, left, or turned email off', () => {

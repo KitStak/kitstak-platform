@@ -25,6 +25,7 @@ import {
   type SendResult,
 } from '@kitstak/mail';
 import { jobAccess } from '@kitstak/entitlements';
+import { hasReadNotifications, settledNotifications } from '@kitstak/notifications';
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
 import { visibleMailIds } from './notification-visibility';
@@ -70,8 +71,8 @@ type PendingRow = {
   readonly title: string;
   readonly body: string | null;
   readonly url: string | null;
-  readonly read_at: Date | null;
-  readonly archived_at: Date | null;
+  /** Read or put away in the inbox, so no longer news. */
+  readonly settled: boolean;
 };
 
 type Person = {
@@ -121,7 +122,7 @@ export function sortRows(
   const send: PendingRow[] = [];
   const settle: PendingRow[] = [];
   for (const row of rows) {
-    if (row.read_at || row.archived_at || !EMAIL_KIND_SET.has(row.kind)) settle.push(row);
+    if (row.settled || !EMAIL_KIND_SET.has(row.kind)) settle.push(row);
     else send.push(row);
   }
   return { send, settle };
@@ -189,8 +190,8 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       continue;
     }
     const outcome = await db.transaction(async (tx) => {
-      const locked = await tx.execute<PendingRow>(sql`
-        select id::text as id, kind, title, body, url, read_at, archived_at
+      const locked = await tx.execute<Omit<PendingRow, 'settled'>>(sql`
+        select id::text as id, kind, title, body, url
         from pm.notifications
         where org_id = ${orgId} and user_id = ${userId} and email_handled_at is null
         order by created_at
@@ -215,7 +216,19 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
         );
         return { handled: locked.rows.length } as const;
       }
-      const { send: candidates, settle } = sortRows(locked.rows, { ...person, member: Boolean(person.role) });
+      const inbox = { orgId, app: 'projects', userId } as const;
+      const active = person.active || (await hasReadNotifications(tx, inbox));
+      const settled = await settledNotifications(
+        tx,
+        inbox,
+        locked.rows.map((row) => row.id),
+      );
+      const pending = locked.rows.map((row) => ({ ...row, settled: settled.has(row.id) }));
+      const { send: candidates, settle } = sortRows(pending, {
+        ...person,
+        active,
+        member: Boolean(person.role),
+      });
       const visible = await visibleMailIds(
         tx,
         orgId,

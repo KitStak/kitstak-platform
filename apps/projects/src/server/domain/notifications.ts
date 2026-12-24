@@ -8,14 +8,28 @@
  *  - status change: watchers + assignee (minus actor) get `status_changed`.
  * The actor never notifies themselves. Per-user kind toggles (prefs.notifications) are honored.
  * Participants (creator, assignee, commenters, mentioned) automatically become watchers.
+ *
+ * The inbox itself is the shared service, `@kitstak/notifications` (notification-store.ts).
  */
 import 'server-only';
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import {
+  archiveNotifications as archiveItems,
+  countNotificationsByKind,
+  countUnreadNotifications,
+  listNotifications as listItems,
+  markNotificationsRead as markRead,
+  markNotificationsUnread,
+  restoreNotifications,
+  type KindCount,
+  type NotificationItem,
+} from '@kitstak/notifications';
 import { db, type Executor } from '@/server/db';
 import { notifications, userPrefs, watchers } from '@/server/db/schema';
 import type { NotificationKind } from '@/lib/constants';
 import type { NotificationDTO } from '@/lib/types';
 import { iso, isoRequired, type DomainContext } from './_shared';
+import { storeNotifications } from './notification-store';
 import { visibleNotificationsWhere } from './notification-visibility';
 import { requireTask } from './access';
 import { scheduleAutomationSweep } from './automation-sweep';
@@ -56,9 +70,10 @@ export async function notify(executor: Executor, ctx: DomainContext, input: Noti
   );
   const recipients = members.filter((id) => !muted.has(id));
   if (recipients.length === 0) return 0;
-  await executor.insert(notifications).values(
+  await storeNotifications(
+    executor,
+    ctx.orgId,
     recipients.map((userId) => ({
-      orgId: ctx.orgId,
       userId,
       actorId: ctx.actorKind === 'user' ? ctx.userId : null,
       kind: input.kind,
@@ -73,22 +88,42 @@ export async function notify(executor: Executor, ctx: DomainContext, input: Noti
   return recipients.length;
 }
 
-function toDTO(row: typeof notifications.$inferSelect): NotificationDTO {
+const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+function toDTO(item: NotificationItem): NotificationDTO {
   return {
-    id: row.id,
-    kind: row.kind,
-    actorId: row.actorId,
-    projectId: row.projectId,
-    taskId: row.taskId,
-    commentId: row.commentId,
-    title: row.title,
-    body: row.body,
-    url: row.url,
-    readAt: iso(row.readAt),
-    archivedAt: iso(row.archivedAt),
-    createdAt: isoRequired(row.createdAt),
+    id: item.id,
+    kind: item.kind as NotificationKind,
+    actorId: item.actorId,
+    projectId: text(item.params.projectId),
+    taskId: text(item.params.taskId),
+    commentId: text(item.params.commentId),
+    title: text(item.params.title) ?? '',
+    body: text(item.params.body),
+    url: item.url,
+    readAt: iso(item.readAt),
+    archivedAt: iso(item.archivedAt),
+    createdAt: isoRequired(item.createdAt),
   };
 }
+
+const inbox = (ctx: DomainContext) => ({ orgId: ctx.orgId, app: 'projects', userId: ctx.userId }) as const;
+
+/** The ids of the person's notifications whose record they may open now. */
+const visible = (ctx: DomainContext, more?: SQL) =>
+  db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(and(visibleNotificationsWhere(ctx), more));
+
+const ABOUT_PROGRAMS = sql`exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`;
+
+const FILTER_KINDS = {
+  mentions: ['mention'],
+  assigned: ['assigned'],
+  comments: ['comment'],
+  due: ['due_soon', 'overdue'],
+} as const;
 
 /** `programs`: the inbox "Programs" chip (docs/programs/SPEC.md 5.17), notifications about program work only. */
 export type InboxFilter =
@@ -103,24 +138,20 @@ export interface InboxPage {
 }
 
 async function inboxCounts(ctx: DomainContext, unread: number): Promise<Record<InboxFilter, number>> {
-  const live = sql`${notifications.archivedAt} is null`;
-  const when = (condition: SQL) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
-  const none = { all: 0, mentions: 0, assigned: 0, comments: 0, due: 0, programs: 0, archived: 0 };
-  const [row] = await db
-    .select({
-      all: when(live),
-      mentions: when(sql`${live} and ${notifications.kind} = 'mention'`),
-      assigned: when(sql`${live} and ${notifications.kind} = 'assigned'`),
-      comments: when(sql`${live} and ${notifications.kind} = 'comment'`),
-      due: when(sql`${live} and ${notifications.kind} in ('due_soon', 'overdue')`),
-      programs: when(
-        sql`${live} and exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`,
-      ),
-      archived: when(sql`${notifications.archivedAt} is not null`),
-    })
-    .from(notifications)
-    .where(visibleNotificationsWhere(ctx));
-  return { ...(row ?? none), unread };
+  const kinds = await countNotificationsByKind(db, inbox(ctx), { within: visible(ctx) });
+  const programs = await countNotificationsByKind(db, inbox(ctx), { within: visible(ctx, ABOUT_PROGRAMS) });
+  const listed = (rows: readonly KindCount[], only?: readonly string[]) =>
+    rows.reduce((sum, row) => sum + (!only || only.includes(row.kind) ? row.listed : 0), 0);
+  return {
+    all: listed(kinds),
+    unread,
+    mentions: listed(kinds, FILTER_KINDS.mentions),
+    assigned: listed(kinds, FILTER_KINDS.assigned),
+    comments: listed(kinds, FILTER_KINDS.comments),
+    due: listed(kinds, FILTER_KINDS.due),
+    programs: listed(programs),
+    archived: kinds.reduce((sum, row) => sum + row.archived, 0),
+  };
 }
 
 export async function listNotifications(
@@ -128,26 +159,15 @@ export async function listNotifications(
   options: { readonly filter?: InboxFilter; readonly before?: string; readonly limit?: number } = {},
 ): Promise<InboxPage> {
   const filter = options.filter ?? 'all';
-  const limit = Math.min(options.limit ?? 50, 200);
-  const conditions: SQL[] = [visibleNotificationsWhere(ctx)];
-  if (filter === 'archived') conditions.push(isNotNull(notifications.archivedAt));
-  else conditions.push(isNull(notifications.archivedAt));
-  if (filter === 'unread') conditions.push(isNull(notifications.readAt));
-  if (filter === 'mentions') conditions.push(eq(notifications.kind, 'mention'));
-  if (filter === 'assigned') conditions.push(eq(notifications.kind, 'assigned'));
-  if (filter === 'comments') conditions.push(eq(notifications.kind, 'comment'));
-  if (filter === 'due') conditions.push(inArray(notifications.kind, ['due_soon', 'overdue']));
-  if (filter === 'programs')
-    conditions.push(
-      sql`exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`,
-    );
-  if (options.before) conditions.push(lt(notifications.createdAt, new Date(options.before)));
-  const rows = await db
-    .select()
-    .from(notifications)
-    .where(and(...conditions))
-    .orderBy(desc(notifications.createdAt))
-    .limit(limit + 1);
+  const limit = Math.min(options.limit ?? 50, 199);
+  const rows = await listItems(db, inbox(ctx), {
+    limit: limit + 1,
+    archived: filter === 'archived',
+    unreadOnly: filter === 'unread',
+    within: visible(ctx, filter === 'programs' ? ABOUT_PROGRAMS : undefined),
+    ...(filter in FILTER_KINDS ? { kinds: FILTER_KINDS[filter as keyof typeof FILTER_KINDS] } : {}),
+    ...(options.before ? { before: new Date(options.before) } : {}),
+  });
   const items = rows.slice(0, limit).map(toDTO);
   const unread = await unreadCount(ctx);
   return {
@@ -165,17 +185,7 @@ export async function unreadCount(ctx: DomainContext): Promise<number> {
   scheduleAutomationSweep(ctx);
   // CRM/WMS events (deal stage changes, orders shipped, tasks created there) → automations.
   scheduleIntegrationEvents(ctx);
-  const [row] = await db
-    .select({ n: count() })
-    .from(notifications)
-    .where(
-      and(visibleNotificationsWhere(ctx), isNull(notifications.readAt), isNull(notifications.archivedAt)),
-    );
-  return Number(row?.n ?? 0);
-}
-
-function own(ctx: DomainContext, ids: readonly string[]): SQL {
-  return and(visibleNotificationsWhere(ctx), inArray(notifications.id, [...ids])) as SQL;
+  return countUnreadNotifications(db, inbox(ctx), { within: visible(ctx) });
 }
 
 export async function markNotificationsRead(
@@ -183,22 +193,13 @@ export async function markNotificationsRead(
   ids: readonly string[],
   read = true,
 ): Promise<void> {
-  if (ids.length === 0) return;
-  await db
-    .update(notifications)
-    .set({ readAt: read ? new Date() : null })
-    .where(own(ctx, ids));
+  const within = visible(ctx);
+  if (read) await markRead(db, inbox(ctx), ids, { within });
+  else await markNotificationsUnread(db, inbox(ctx), ids, { within });
 }
 
 export async function markAllNotificationsRead(ctx: DomainContext): Promise<number> {
-  const rows = await db
-    .update(notifications)
-    .set({ readAt: new Date() })
-    .where(
-      and(visibleNotificationsWhere(ctx), isNull(notifications.readAt), isNull(notifications.archivedAt)),
-    )
-    .returning({ id: notifications.id });
-  return rows.length;
+  return markRead(db, inbox(ctx), undefined, { within: visible(ctx), listedOnly: true });
 }
 
 export async function archiveNotifications(
@@ -206,12 +207,10 @@ export async function archiveNotifications(
   ids: readonly string[],
   archived = true,
 ): Promise<void> {
-  if (ids.length === 0) return;
-  await db
-    .update(notifications)
-    // Archiving leaves the read state alone, so Undo brings an unread item back as unread.
-    .set({ archivedAt: archived ? new Date() : null })
-    .where(own(ctx, ids));
+  const within = visible(ctx);
+  // Archiving leaves the read state alone, so Undo brings an unread item back as unread.
+  if (archived) await archiveItems(db, inbox(ctx), ids, { within, keepUnread: true });
+  else await restoreNotifications(db, inbox(ctx), ids, { within });
 }
 
 // --- Watchers -------------------------------------------------------------------------------
