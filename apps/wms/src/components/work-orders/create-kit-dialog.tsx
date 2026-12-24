@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { DatePicker } from '@/components/ui/date-picker';
 import { DateTimePicker } from '@/components/ui/datetime-picker';
+import { DrawerCancel, useDrawerDirty } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { NumberInput } from '@/components/ui/number-input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -215,6 +216,9 @@ function Body({
   // and its label read only from here, never from live form state.
   const [summary, setSummary] = React.useState<KitBuildSummary | null>(null);
   const [printing, setPrinting] = React.useState(false);
+  // Scanned, typed or picked by the person, not seeded from the work order; nothing is left once it is built.
+  const [touched, setTouched] = React.useState(false);
+  useDrawerDirty(touched && !summary);
   // One idempotency key per build attempt: a retry after a lost response replays, never re-consumes.
   const idemKey = React.useRef<string | null>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -800,6 +804,7 @@ function Body({
                   className={errors.scan ? undefined : 'focus-within:border-focus focus-within:ring-focus/25'}
                   leading={<ScanLine className="h-3.5 w-3.5 text-faint" aria-hidden />}
                   onChange={(e) => {
+                    setTouched(true);
                     setScan(e.target.value);
                     if (!groups.length) setFefoConfirmed(null);
                     setErr('scan');
@@ -827,6 +832,7 @@ function Body({
                         id="forcePicks"
                         checked={forcePicks}
                         onCheckedChange={(v) => {
+                          setTouched(true);
                           setForcePicks(v === true);
                           resetScans();
                           setErr('scan');
@@ -963,6 +969,7 @@ function Body({
                   id="qty"
                   value={qty}
                   onChange={(v) => {
+                    setTouched(true);
                     setQty(v);
                     setErr('qty');
                   }}
@@ -984,6 +991,7 @@ function Body({
                   value={locationId}
                   selectedLabel={locationLabel}
                   onChange={(v, o) => {
+                    setTouched(true);
                     setLocationId(v);
                     setLocationLabel(o?.label);
                     setErr('locationId');
@@ -997,6 +1005,7 @@ function Body({
                   warehouseId={wo.warehouseId}
                   value={lpId}
                   onChange={(v, o) => {
+                    setTouched(true);
                     setLpId(v);
                     setLpLabel(o?.label);
                   }}
@@ -1013,6 +1022,7 @@ function Body({
                   placeholder={d.kit.trackLot ? 'Enter lot number' : 'Optional'}
                   invalid={Boolean(errors.lotNumber)}
                   onChange={(e) => {
+                    setTouched(true);
                     setLot(e.target.value);
                     setErr('lotNumber');
                   }}
@@ -1028,6 +1038,7 @@ function Body({
                   id="expiryDate"
                   value={expiry}
                   onChange={(v) => {
+                    setTouched(true);
                     setExpiry(v);
                     setErr('expiryDate');
                   }}
@@ -1044,6 +1055,7 @@ function Body({
                   id="productionDate"
                   value={production}
                   onChange={(v) => {
+                    setTouched(true);
                     setProduction(v);
                     setErr('productionDate');
                   }}
@@ -1063,6 +1075,7 @@ function Body({
                   value={startAt}
                   disabled={Boolean(wo.actualStartAt)}
                   onChange={(v) => {
+                    setTouched(true);
                     setStartAt(v);
                     setErr('actualFinishAt');
                   }}
@@ -1083,6 +1096,7 @@ function Body({
                   value={build >= remaining ? finishAt : null}
                   disabled={build < remaining}
                   onChange={(v) => {
+                    setTouched(true);
                     setFinishAt(v);
                     setErr('actualFinishAt');
                   }}
@@ -1271,9 +1285,7 @@ function Body({
         </div>
       </div>
       <Footer>
-        <Button type="button" variant="ghost" className="mr-auto" onClick={onClose} disabled={saving}>
-          Cancel
-        </Button>
+        <DrawerCancel variant="ghost" className="mr-auto" onCancel={onClose} disabled={saving} />
         {index > 0 ? (
           <Button
             type="button"

@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DrawerFormContext } from './drawer-cancel';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -42,7 +43,8 @@ export const DialogContent = React.forwardRef<
   <DialogPrimitive.Portal>
     <DialogPrimitive.Overlay className={overlayClass} />
     <DialogPrimitive.Content ref={ref} className={cn(dialogContentVariants({ size }), className)} {...props}>
-      {children}
+      {/* Its own Cancel closes this dialog, never a drawer it was opened from. */}
+      <DrawerFormContext.Provider value={null}>{children}</DrawerFormContext.Provider>
       {hideClose ? null : (
         <DialogPrimitive.Close
           aria-label="Close"

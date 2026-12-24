@@ -2,8 +2,9 @@
 
 /**
  * Right sheet (BUILD_PLAN F4.2) at 35 / 45 / 60 % width with a sticky footer.
- * When `dirty`, every close path — X, Esc, overlay click, `useDrawerClose` (a form's Cancel),
- * in-app navigation and reload — asks "You have unsaved changes!… No / Leave" first.
+ * When `dirty`, or when a form in it says so (`useDrawerDirty`), every close path (X, Esc, overlay
+ * click, the form's own Cancel through `DrawerCancel` or `SubmitBar`,
+ * in-app navigation and reload) asks "You have unsaved changes!… No / Leave" first.
  * On open, focus lands on the first form field in the body (`[data-autofocus]` wins) so
  * the user can type immediately; with no field it falls back to Radix's default.
  */
@@ -13,7 +14,10 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useBeforeUnload, useNavigationGuard } from '@/lib/use-unsaved-changes';
 import { overlayClass } from './dialog';
+import { DrawerFormContext, type DrawerForm } from './drawer-cancel';
 import { UnsavedChangesDialog } from './unsaved-changes';
+
+export { useDrawerClose } from './drawer-cancel';
 
 export type DrawerWidth = 35 | 45 | 60;
 
@@ -77,18 +81,6 @@ export function escapeBelongsToInnerControl(event: Pick<KeyboardEvent, 'target' 
   return target.closest(OPEN_POPUP_OWNER) !== null;
 }
 
-const DrawerCloseContext = React.createContext<(() => void) | null>(null);
-
-/**
- * Closes the drawer around this component the way its × does: with unsaved changes it asks first.
- * For the Cancel button of a form inside a `dirty` drawer.
- */
-export function useDrawerClose(): () => void {
-  const close = React.useContext(DrawerCloseContext);
-  if (!close) throw new Error('useDrawerClose needs a Drawer around it');
-  return close;
-}
-
 export function Drawer({
   open,
   onOpenChange,
@@ -97,13 +89,25 @@ export function Drawer({
   headerExtra,
   footer,
   width = 45,
-  dirty = false,
+  dirty: dirtyProp = false,
   children,
   className,
   bodyClassName,
 }: DrawerProps) {
   const [confirmClose, setConfirmClose] = React.useState(false);
   const bodyRef = React.useRef<HTMLDivElement>(null);
+  // Forms inside that have unsaved changes, by their own report.
+  const [forms, setForms] = React.useState<ReadonlySet<string>>(new Set());
+  const report = React.useCallback((form: string, formDirty: boolean) => {
+    setForms((prev) => {
+      if (prev.has(form) === formDirty) return prev;
+      const next = new Set(prev);
+      if (formDirty) next.add(form);
+      else next.delete(form);
+      return next;
+    });
+  }, []);
+  const dirty = dirtyProp || forms.size > 0;
   const guarded = open && dirty;
   useBeforeUnload(guarded);
   const nav = useNavigationGuard(guarded);
@@ -131,8 +135,10 @@ export function Drawer({
     nav.cancel();
   };
 
+  const form: DrawerForm = { dirty, close: () => requestOpenChange(false), report };
+
   return (
-    <>
+    <DrawerFormContext.Provider value={form}>
       <DialogPrimitive.Root open={open} onOpenChange={requestOpenChange}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className={overlayClass} />
@@ -182,9 +188,7 @@ export function Drawer({
                 bodyClassName,
               )}
             >
-              <DrawerCloseContext.Provider value={() => requestOpenChange(false)}>
-                {children}
-              </DrawerCloseContext.Provider>
+              {children}
             </div>
             {footer ? (
               <div className="sticky bottom-0 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 shadow-[0_-1px_2px_rgba(16,24,40,0.04)]">
@@ -195,6 +199,6 @@ export function Drawer({
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
       <UnsavedChangesDialog open={confirmClose || nav.pendingHref !== null} onStay={stay} onLeave={leave} />
-    </>
+    </DrawerFormContext.Provider>
   );
 }

@@ -13,6 +13,7 @@ import { STORE_NAME_MAX, channelCredentialProfile } from '@/lib/grid-defs/integr
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Combobox } from '@/components/ui/combobox';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { RadioCards } from '@/components/ui/radio-cards';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -199,9 +200,7 @@ export function ConnectStoreDrawer({
       title={`Connect ${providerName} store`}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          <DrawerCancel onCancel={() => onOpenChange(false)} />
           <Button
             variant="primary"
             onClick={() => void submit()}
