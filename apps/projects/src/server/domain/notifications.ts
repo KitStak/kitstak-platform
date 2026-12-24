@@ -13,6 +13,7 @@
  */
 import 'server-only';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
 import {
   archiveNotifications as archiveItems,
   countNotificationsByKind,
@@ -23,6 +24,7 @@ import {
   restoreNotifications,
   type KindCount,
   type NotificationItem,
+  type PageEnd,
 } from '@kitstak/notifications';
 import { db, type Executor } from '@/server/db';
 import { notifications, userPrefs, watchers } from '@/server/db/schema';
@@ -32,6 +34,7 @@ import { iso, isoRequired, type DomainContext } from './_shared';
 import { storeNotifications } from './notification-store';
 import { visibleNotificationsWhere } from './notification-visibility';
 import { requireTask } from './access';
+import { invalid } from '@/server/errors';
 import { scheduleAutomationSweep } from './automation-sweep';
 import { scheduleIntegrationEvents } from '@/server/integrations/events';
 import { ensureDueReminders } from './due-reminders';
@@ -154,6 +157,18 @@ async function inboxCounts(ctx: DomainContext, unread: number): Promise<Record<I
   };
 }
 
+const pageEndSchema = z.tuple([z.iso.datetime(), z.uuid()]);
+/** Below every real id, so a time alone means strictly older than it. */
+const NO_ID = '00000000-0000-0000-0000-000000000000';
+
+/** `time_id` of the last notification of a page. A page opened before F-215 sends the time alone. */
+function pageEnd(cursor: string): PageEnd {
+  const [at, id = NO_ID, ...rest] = cursor.split('_');
+  const parsed = pageEndSchema.safeParse([at, id]);
+  if (!parsed.success || rest.length > 0) throw invalid('That page of the inbox could not be found.');
+  return { createdAt: new Date(parsed.data[0]), id: parsed.data[1] };
+}
+
 export async function listNotifications(
   ctx: DomainContext,
   options: { readonly filter?: InboxFilter; readonly before?: string; readonly limit?: number } = {},
@@ -166,13 +181,14 @@ export async function listNotifications(
     unreadOnly: filter === 'unread',
     within: visible(ctx, filter === 'programs' ? ABOUT_PROGRAMS : undefined),
     ...(filter in FILTER_KINDS ? { kinds: FILTER_KINDS[filter as keyof typeof FILTER_KINDS] } : {}),
-    ...(options.before ? { before: new Date(options.before) } : {}),
+    ...(options.before ? { before: pageEnd(options.before) } : {}),
   });
   const items = rows.slice(0, limit).map(toDTO);
+  const last = items.at(-1);
   const unread = await unreadCount(ctx);
   return {
     items,
-    nextCursor: rows.length > limit ? (items.at(-1)?.createdAt ?? null) : null,
+    nextCursor: rows.length > limit && last ? `${last.createdAt}_${last.id}` : null,
     unread,
     counts: await inboxCounts(ctx, unread),
   };
