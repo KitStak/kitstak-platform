@@ -26,7 +26,14 @@ import { Panel } from '@/components/layout/page';
 import { PersonAvatar } from '@/components/pulse/person';
 import { useShell } from '@/features/shell/shell-context';
 import { useMemberRoles, useRunState } from '@/lib/hooks/use-data';
-import { PULSE_ROLES, PULSE_ROLE_LABELS, canPulse, canSeeMoney, type PulseRole } from '@/lib/permissions';
+import {
+  PULSE_ROLES,
+  PULSE_ROLE_LABELS,
+  canPulse,
+  canSeeMoney,
+  defaultRoleChoices,
+  type PulseRole,
+} from '@/lib/permissions';
 import { qk } from '@/lib/query-keys';
 import type { MemberRoleDTO, SettingsDTO } from '@/lib/types';
 import {
@@ -381,7 +388,7 @@ export function PeopleSection({
                 }
                 disabled={!canEdit}
                 onValueChange={(value) => void setDefault(value)}
-                options={(['none', 'viewer', 'supervisor', 'manager'] as const).map((role) => ({
+                options={defaultRoleChoices(settings.defaultMemberRole).map((role) => ({
                   value: role,
                   label: PULSE_ROLE_LABELS[role],
                   description: ROLE_HELP[role],

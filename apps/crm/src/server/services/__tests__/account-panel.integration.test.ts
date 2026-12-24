@@ -158,7 +158,7 @@ describe.skipIf(!available)('the account panel in the CRM (integration)', async 
         );
         await tx.execute(sql`insert into ${t('roles')} values ('desk', '[]'::jsonb)`);
         await tx.execute(
-          sql`insert into ${t('role_permissions')} values ('desk', 'settings.customers.view'), ('desk', 'fulfillment.shipment_orders.view')`,
+          sql`insert into ${t('role_permissions')} values ('desk', 'settings.clients.view'), ('desk', 'fulfillment.shipment_orders.view')`,
         );
         await tx.execute(sql`insert into ${t('user_roles')} values (${org.users.rep!.id}, 'desk')`);
         await tx.execute(sql`insert into ${t('user_warehouses')} values (${org.users.rep!.id}, 'EAST')`);
@@ -253,6 +253,17 @@ describe.skipIf(!available)('the account panel in the CRM (integration)', async 
       expect(await has()).toBe(true);
       await tx.execute(sql`update ${t('user_clients')} set client_id = 'someone-else'`);
       expect(await has()).toBe(false);
+    });
+  });
+
+  it('asks for the clients right of the warehouse, as the client page it links to does', async () => {
+    await inWorld(async ({ panel, tx, schema }) => {
+      expect(ids(await panel('rep'))).toContain('wms.customer.warehouse');
+      // The ship to customers list is another screen: its right does not open the client.
+      await tx.execute(
+        sql`update ${sql.identifier(schema)}.role_permissions set permission = 'settings.customers.view' where permission = 'settings.clients.view'`,
+      );
+      expect(ids(await panel('rep'))).not.toContain('wms.customer.warehouse');
     });
   });
 

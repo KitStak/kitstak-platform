@@ -2,6 +2,7 @@
 /** Admin → General: organization name, URL, logo, default workspace and data region. */
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useUnsavedChanges } from '@kitstak/ui/primitives/unsaved-changes';
 import { Globe2, Lock, TriangleAlert } from 'lucide-react';
 import { Button, Field, Input, Select, toast } from '@/components/ui';
 import { useOrg } from '@/features/shell/org-context';
@@ -10,7 +11,6 @@ import { useOrgAdmin, useUpdateOrgGeneral } from '../api';
 import { formatDate } from '../format';
 import { ImageUpload } from '../image-upload';
 import { ErrorPanel, SectionHeader, SettingRow, SettingsCard, SettingsSkeleton } from '../ui';
-import { useUnsavedChangesGuard } from '../use-unsaved-guard';
 
 const NO_DEFAULT = '__none__';
 
@@ -78,7 +78,7 @@ export function GeneralSection() {
   const liveErrors = useMemo(() => (draft && initial ? validateDraft(draft, initial) : {}), [draft, initial]);
   const errors: DraftErrors = { ...liveErrors, ...serverErrors };
   const hasErrors = Object.keys(liveErrors).length > 0;
-  const guard = useUnsavedChangesGuard(dirty && !save.isPending);
+  const { guard } = useUnsavedChanges(dirty && !save.isPending, router.push);
 
   const submit = () => {
     if (!draft || !initial) return;

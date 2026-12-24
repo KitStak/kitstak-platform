@@ -35,7 +35,7 @@ import { billingOrganizationOptions } from './auth-hooks';
 import { scheduleCancel } from './cancel';
 import { applyPlanChange, previewPlanChange } from './changes';
 import { createCheckout } from './checkout';
-import type { BillingRuntime } from './db';
+import { type BillingDb, type BillingRuntime, rows } from './db';
 import { withOrgBillingTurn } from './lock';
 import { billingRecipients } from './outbox';
 import { createPaymentUpdateSession } from './payment';
@@ -66,6 +66,9 @@ const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSel
   people: 1,
   interval,
 });
+
+/** The part of the database a billing turn uses. */
+type Lockable = Pick<BillingDb, 'execute'>;
 
 const orgs: TestOrg[] = [];
 
@@ -796,29 +799,57 @@ describe.skipIf(!available)('one billing step at a time per organization', () =>
     const a = await scene();
     const b = await scene();
     const order: string[] = [];
-    const step = (orgId: string, name: string, ms: number) =>
-      withOrgBillingTurn(db, { orgId, purpose: 'test' }, async () => {
+    const signal = () => {
+      let fire = () => {};
+      const fired = new Promise<void>((resolve) => (fire = resolve));
+      return { fire, fired };
+    };
+    const a1Entered = signal();
+    const a1MayLeave = signal();
+    const a2Refused = signal();
+    const step = (orgId: string, name: string, body?: () => Promise<void>, on: Lockable = db) =>
+      withOrgBillingTurn(on, { orgId, purpose: 'test', waitMs: 60_000 }, async () => {
         order.push(`${name} in`);
-        await new Promise((resolve) => setTimeout(resolve, ms));
+        await body?.();
         order.push(`${name} out`);
         return name;
       });
-    const results = await Promise.all([
-      step(a.org.orgId, 'a1', 150),
-      step(a.org.orgId, 'a2', 10),
-      step(b.org.orgId, 'b1', 10),
-    ]);
-    expect(results).toEqual([
+    // The database as a2 sees it: an answer without a row means the turn was asked for and not given.
+    const watched = {
+      execute: async (query: Parameters<Lockable['execute']>[0]) => {
+        const answer = await db.execute(query);
+        if (rows(answer).length === 0 && !order.includes('a2 refused') && !order.includes('a2 in')) {
+          order.push('a2 refused');
+          a2Refused.fire();
+        }
+        return answer;
+      },
+    } as Lockable;
+
+    // Each part starts on what happened before it, never on a delay, so a slow machine changes nothing.
+    const a1 = step(a.org.orgId, 'a1', () => {
+      a1Entered.fire();
+      return a1MayLeave.fired;
+    });
+    let a2: ReturnType<typeof step> | undefined;
+    try {
+      await Promise.race([a1Entered.fired, a1]);
+      a2 = step(a.org.orgId, 'a2', undefined, watched);
+      // A lock that lets a2 in ends this wait too, and the order below then fails.
+      await Promise.race([a2Refused.fired, a2]);
+      // The other organization runs from start to end while a1 still holds its turn.
+      expect(await step(b.org.orgId, 'b1')).toEqual({ ok: true, value: 'b1' });
+      expect(order).toEqual(['a1 in', 'a2 refused', 'b1 in', 'b1 out']);
+    } finally {
+      a1MayLeave.fire();
+      await Promise.allSettled([a1, a2]);
+    }
+    expect(await Promise.all([a1, a2])).toEqual([
       { ok: true, value: 'a1' },
       { ok: true, value: 'a2' },
-      { ok: true, value: 'b1' },
     ]);
-    const a1 = [order.indexOf('a1 in'), order.indexOf('a1 out')];
-    const a2 = [order.indexOf('a2 in'), order.indexOf('a2 out')];
-    // Never inside each other.
-    expect(a1[1]! < a2[0]! || a2[1]! < a1[0]!).toBe(true);
-    // The other organization did not wait for the slow step.
-    expect(order.indexOf('b1 out')).toBeLessThan(order.indexOf('a1 out'));
+    // a2 got its turn only after a1 was done.
+    expect(order).toEqual(['a1 in', 'a2 refused', 'b1 in', 'b1 out', 'a1 out', 'a2 in', 'a2 out']);
   });
 
   it('a turn that is not given back ends by itself, and a caller that cannot wait is told so', async () => {

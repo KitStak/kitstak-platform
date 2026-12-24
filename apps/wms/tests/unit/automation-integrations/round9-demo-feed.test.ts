@@ -172,7 +172,9 @@ describe('demo feed (seeded store without credentials)', () => {
 describe('Recent Errors reconciles with Missing Shipment Orders', () => {
   it('counts open missing orders that have no run item, with a drilldown', async () => {
     const { c } = await demoStore();
-    const now = new Date();
+    // Fixed, because the rows are grouped by UTC day: #1 and #2 are 6 minutes apart and must share one.
+    // At 18:00 every row below is 6 hours or more from midnight.
+    const now = new Date('2026-06-15T18:00:00.000Z');
     const at = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
     const mk = async (
       n: string,
