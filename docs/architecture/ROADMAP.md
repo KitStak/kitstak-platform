@@ -1,5 +1,12 @@
 # Roadmap
 
+## December 24 checkpoint
+
+Round two is merged. The December 23 list below is kept as it was written, and parts of it are done since: payment
+events to Pulse, the export streams, shared files in four apps, shared notifications in five and the record page
+tests. What remains per row is in [V-054](VERIFICATION.md#v-054-round-two-rows-that-stay-open) and in section 22 of
+[`FINAL_VERIFICATION_REPORT.md`](FINAL_VERIFICATION_REPORT.md).
+
 ## December 23 implementation checkpoint
 
 The fan-out merges of December 22 to 23 landed slices of the tasks below. No task closes on them. Each still owns

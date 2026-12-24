@@ -12,11 +12,6 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   `sentence-case-grids.test.ts` hold the WMS navigation, search groups, settings and the count, inventory, kit, work
   order, return and import screens. The row asks for one set of layouts, terms and interactions in the whole suite. The
   WMS report, rule, billing and permission grids are still in title case.
-- **DYN-19.** #646, #687 and #688. `role-pages.db.test.ts` (Crew, Ledger, Pulse, Projects),
-  `record-page-access.integration.test.ts` (CRM, through its API route, because that page loads in the browser) and
-  `order-page-access.test.ts` (WMS) open one record page per app without the right and find nothing of the record.
-  `page-checks.test.ts` finds WMS pages with no check at all, not a wrong one. Refused by the independent review: one
-  page stands for many, and only the CRM test opens a record that does not exist.
 - **ACC-08, ACC-09.** #599 and #680. An agent that built none of it read the rows of round two, and Claude reviews every
   pull request. Rows from before round two were read only where their entry names a reviewer. `deploy/records.test.mjs`
   checks that a verified row is named by an entry it cites, not that the entry supports it. Of 67 rows from before round
@@ -77,7 +72,8 @@ nothing ran against production.
 and real pull request CI logs on `aed80aeb` (ADR-019). It ran no tests and checked nothing on production. It refused
 UX-03, ME-10, ME-11 and ME-12, and asked for a stated limit on most of the others. Those four, FB-01 and FB-02 are in
 [V-054](#v-054-round-two-rows-that-stay-open), and the limits it named are written below. A second agent read DYN-14,
-DYN-19, ACC-09, PROC-04 and a sample of the rest on `a9966607`. It confirmed DYN-14 with limits and refused DYN-19.
+DYN-19, ACC-09, PROC-04 and a sample of the rest on `a9966607`. It confirmed DYN-14 with limits and refused DYN-19. The same agent read #697
+on `1700ef29` with its CI logs, and UX-09 and LIFE-04 again after #672 and #682. It accepted all three with the limits below.
 
 - **MOD-06.** #537. `packages/billing/src/server/subscription-history.db.test.ts` walks a workspace through adding,
   trial end, removal and return, and compares every seeded record and the ids of `core.entitlements` with the first
@@ -123,6 +119,13 @@ DYN-19, ACC-09, PROC-04 and a sample of the rest on `a9966607`. It confirmed DYN
   (CRM) and `dashboard-permissions.test.ts` (WMS) test the reads behind theirs. Limits: Ledger tests one figure, "You
   owe", in an empty workspace with a stubbed custom role. The CRM dashboards are covered under DYN-23. A test sees what
   the page or the read returns, not what a nested server component reads by itself.
+- **DYN-19.** #646, #687, #688 and #697. `record-pages.db.test.ts` (Crew, Ledger, Pulse, Projects),
+  `record-pages.integration.test.ts` (CRM) and `record-pages.test.ts` (WMS) open every page with a value in its address:
+  6, 18, 13, 30, 11 and 24 pages. A person without the right gets nothing of the record, a control with it does, and a
+  missing record is answered as missing. A list per app fails on a page that is not in it. Limits: 15 Projects pages
+  and some CRM and WMS reads prove the refusal, not what the control sees. Not tested: the Portal invoice page without
+  the billing right, a WMS record of another warehouse or client for every record type, the secondary routes of a
+  screen, and page titles. Records opened by a query or in a drawer are not on the lists.
 - **DYN-27.** #458 and #540. `print-export-rules.test.ts` covers the WMS print, label and document routes, with
   `export-rules.integration.test.ts` (CRM), `approvals.db.test.ts` (Crew) and `print-template-scope.test.ts` for the
   customer rule (F-162, F-169, F-171, F-172). Limits: the cross customer case is tested on some WMS routes, not on the
@@ -144,7 +147,9 @@ DYN-19, ACC-09, PROC-04 and a sample of the rest on `a9966607`. It confirmed DYN
   `export-everything.test.ts` and `everything-tables.test.ts` (WMS), `export-everything.db.test.ts` (Projects, Pulse,
   Crew, Ledger), `export-readme.test.ts` (Pulse) and `data-export.test.ts` (Portal). The CRM, Projects, Crew and Ledger
   downloads were also tried on a protected Preview with more than 4.5 MB, the Pulse one was not. Not tested: a file near
-  the 3.5 GB limit. The links in Portal Billing show no message when a download is refused.
+  the 3.5 GB limit. The links in Portal Billing show no message when a download is refused. The link on Billing
+  home in the recovery period is tested as a rule, not on the page. The plan and cancel pages are tested with the CRM
+  and WMS only, and with sign in, the plan read and the forms stubbed.
 - **UX-04.** #486, #502, #554, #555, #566 and #621. `palette-actions.test.ts` and `mobile-nav.test.tsx` (Crew, Pulse,
   Ledger), `shortcuts.test.ts` (Ledger), `palette-rules.test.ts` (Projects), `shell-access.test.tsx` (CRM) and
   `goto-shortcuts-access.test.tsx` (WMS), each with a case per role. Limits: only Projects also reads the plan,
