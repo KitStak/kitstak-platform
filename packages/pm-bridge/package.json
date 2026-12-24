@@ -18,6 +18,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@kitstak/capabilities": "workspace:*",
     "@kitstak/contracts": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/events": "workspace:*",

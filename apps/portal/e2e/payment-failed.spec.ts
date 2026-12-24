@@ -12,6 +12,7 @@ import {
   portalAppsOpen,
   skipDays,
   runTestTool,
+  onScreen,
 } from './support';
 
 test.describe('a payment fails at renewal', () => {
@@ -43,8 +44,8 @@ test.describe('a payment fails at renewal', () => {
 
     // Home says it in one quiet line on the tile. The app still opens.
     await page.goto('/');
-    await expect(page.getByTestId('tile-pulse')).toBeVisible({ timeout: 90_000 });
-    await expect(page.getByTestId('tile-plan-pulse')).toHaveText(
+    await expect(onScreen(page, 'tile-pulse')).toBeVisible({ timeout: 90_000 });
+    await expect(onScreen(page, 'tile-plan-pulse')).toHaveText(
       /^Payment past due\. Open until [A-Z][a-z]{2} \d{1,2}\.$/,
     );
     await expect(page.getByTestId('plan-notice-payment_failed')).toBeVisible();
@@ -146,10 +147,10 @@ test.describe('a payment fails at renewal', () => {
     await expect(page.getByTestId('plan-notice-unpaid')).not.toContainText('Pay now');
     // Home: the tile is still there (a view only app opens) and names the same fix.
     await page.goto('/');
-    await expect(page.getByTestId('tile-pulse')).toBeVisible({ timeout: 90_000 });
+    await expect(onScreen(page, 'tile-pulse')).toBeVisible({ timeout: 90_000 });
     if (appsOpen) await expect(page.getByTestId('tile-plan-pulse')).toHaveCount(0);
     else
-      await expect(page.getByTestId('tile-plan-pulse')).toHaveText(
+      await expect(onScreen(page, 'tile-plan-pulse')).toHaveText(
         'View only. Update your card to make changes.',
       );
     await openBilling(page);

@@ -42,7 +42,8 @@ import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { IntegrationLinkDTO, TaskDetail, TaskSummary } from '@/lib/types';
 import type { TaskEvent } from '@/server/automations/engine';
-import { cleanText, toIntegrationLinkDTO, toTimeEntryDTO, type DomainContext } from './_shared';
+import { readableLinkDTOs } from '@/server/integrations/crm-viewer';
+import { cleanText, toTimeEntryDTO, type DomainContext } from './_shared';
 import {
   requireProject,
   requireTask,
@@ -448,7 +449,7 @@ export async function getTaskDetail(ctx: DomainContext, taskId: string): Promise
     hiddenBlockedByCount: depsBlocked.filter((row) => hidden.has(row.blockingTaskId)).length,
     hiddenBlockingCount: depsBlocking.filter((row) => hidden.has(row.blockedTaskId)).length,
     watcherIds,
-    links: links.map(toIntegrationLinkDTO),
+    links: await readableLinkDTOs(ctx, links),
     timeTotalMinutes: Number(timeTotal[0]?.total ?? 0),
     runningTimer: running[0] ? toTimeEntryDTO(running[0]) : null,
     capabilities,

@@ -7,10 +7,12 @@
 import { cutText } from '@kitstak/contracts/cut-text';
 import { publishSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
+import { domainAccess } from '@kitstak/capabilities';
+import { CRM_RECORD_NAME, crmRecordReaders, isCrmLinkType } from '@kitstak/db/crm-viewer';
 import { rankAfter } from '@kitstak/db/rank';
 import { BridgeError, projectViewer, projectAccess } from './access';
 import { isUuid, pmAvailability, query, queryOne, storedLinkPath, type BridgeExecutor } from './executor';
-import { canEditProject } from './permissions';
+import { canEditProject, parseOrgRole } from './permissions';
 import { loadTasks, taskUrl } from './read';
 import {
   BRIDGE_TARGET_TYPES,
@@ -141,6 +143,35 @@ async function logActivity(
   );
 }
 
+/**
+ * May the assignee read the name of the record in their notice? A CRM record goes by the CRM's board
+ * rule (F-199). In a savepoint, so a failed look costs the name and not the task.
+ */
+async function mayReadName(
+  db: BridgeExecutor,
+  orgId: string,
+  userId: string,
+  link: BridgeLinkSnapshot,
+): Promise<boolean> {
+  if (!isCrmLinkType(link.type)) return true;
+  try {
+    const readers = await db.transaction((tx) =>
+      crmRecordReaders(
+        tx,
+        { orgId, itemId: link.id, userIds: [userId] },
+        {
+          parseOrgRole,
+          can: (who, permission) => domainAccess('crm', who, permission, { orgId }).allow,
+        },
+      ),
+    );
+    return readers.has(userId);
+  } catch (error) {
+    console.warn('[pm-bridge] the reader of a notice could not be checked', error);
+    return false;
+  }
+}
+
 /** Creates a task in a Projects project, linked to the sibling-app record it came from. */
 export async function createTaskFromExternal(
   db: BridgeExecutor,
@@ -259,11 +290,14 @@ export async function createTaskFromExternal(
       );
       if (!muted?.muted) {
         const key = `${project.key}-${number}`;
+        const from = (await mayReadName(tx, actor.orgId, assigneeId, input.link))
+          ? input.link.title
+          : CRM_RECORD_NAME;
         await tx.execute(
           sql`insert into pm.notifications (org_id, user_id, actor_id, kind, project_id, task_id, title, body, url)
               values (${actor.orgId}::uuid, ${assigneeId}::uuid, ${actor.userId}::uuid, 'assigned', ${project.id}::uuid, ${task.id}::uuid,
                       ${`${name} assigned you ${key}: ${title}`.slice(0, 300)},
-                      ${`From ${SOURCE_LABEL[input.source]}: ${input.link.title}`.slice(0, 1000)},
+                      ${`From ${SOURCE_LABEL[input.source]}: ${from}`.slice(0, 1000)},
                       ${`/p/${project.key}/${number}`})`,
         );
       }

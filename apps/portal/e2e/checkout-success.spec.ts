@@ -10,6 +10,7 @@ import {
   textOf,
   totalOf,
   trialAccount,
+  onScreen,
 } from './support';
 
 test.describe('checkout: adding a card during the free trial', () => {
@@ -82,8 +83,8 @@ test.describe('checkout: adding a card during the free trial', () => {
     // "Open my apps" goes to the launcher. The tiles are still in the trial.
     await page.getByTestId('checkout-success-open-apps').click();
     await page.waitForURL((url) => url.pathname === '/');
-    await expect(page.getByTestId('tile-crm')).toBeVisible();
-    await expect(page.getByTestId('tile-plan-crm')).toHaveText(
+    await expect(onScreen(page, 'tile-crm')).toBeVisible();
+    await expect(onScreen(page, 'tile-plan-crm')).toHaveText(
       /^Free trial\. First payment on [A-Z][a-z]{2} \d{1,2}\.$/,
     );
 

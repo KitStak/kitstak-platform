@@ -565,6 +565,14 @@ export async function portalAppsOpen(page: Page): Promise<boolean> {
   return appsOpenInPortal;
 }
 
+/**
+ * What a person sees of something on the Portal home. While that page streams in, React can keep the
+ * streamed copy hidden beside the one on screen for a moment. Two copies on screen still fail the check.
+ */
+export function onScreen(page: Page, testId: string): Locator {
+  return page.getByTestId(testId).filter({ visible: true });
+}
+
 /** Whether the portal runs with the allow all switch on. The launcher tile check is skipped when it is. */
 export async function allowAllIsOn(page: Page): Promise<boolean> {
   if (process.env.E2E_ALLOW_ALL === '0') return false;

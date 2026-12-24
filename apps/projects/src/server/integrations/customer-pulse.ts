@@ -6,6 +6,7 @@
  * with the project Overview. Fails soft: no CRM/WMS means an empty list.
  */
 import { crmRead } from '@kitstak/db/crm-read';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import 'server-only';
 import { displayText } from '@kitstak/ui/text';
 import { and, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
@@ -393,7 +394,10 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
     if (!customer) continue;
     const existing =
       byCustomer.get(customer.id) ??
-      [...byCustomer.values()].find((row) => sameName(row.customerName, customer.name));
+      // Clients whose name is hidden all read the same, so only their id tells them apart (F-195).
+      (customer.name === CRM_RECORD_NAME
+        ? undefined
+        : [...byCustomer.values()].find((row) => sameName(row.customerName, customer.name)));
     const entry = toCustomerProgram(program);
     if (existing) {
       if (!existing.programs.some((p) => p.id === entry.id))
