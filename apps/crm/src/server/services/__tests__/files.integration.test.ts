@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fixture';
+import { bytesOf, unzip } from './zip-fixture';
 
 const stored = vi.hoisted(() => new Map<string, Uint8Array>());
 vi.mock('@/server/storage', async (original) => ({
@@ -294,14 +295,12 @@ describe.skipIf(!available)('files (integration)', async () => {
   it('exports a file with no storage key', async () => {
     const ctx = await ctxFor(org, 'owner');
     const file = await uploadFile(ctx, { itemId, file: note('exported', 'exported.txt') });
-    const zip = await exportEverything(ctx);
-    // The ZIP is stored, not compressed, so the row can be read from its bytes.
-    const row = Buffer.from(zip.body)
-      .toString('utf8')
-      .split('\n')
+    const zip = unzip(await bytesOf((await exportEverything(ctx)).body));
+    const row = zip
+      .get('files.csv')
+      ?.split('\r\n')
       .find((line) => line.includes('exported.txt'));
-    expect(row).toContain('text/plain');
-    expect(file.name).toBe('exported.txt');
+    expect(row).toMatch(new RegExp(`^${file.id},exported\\.txt,text/plain,${file.size},.*,${itemId},`));
   });
 
   it('deletes the file with its item, its board and its organization', async () => {
