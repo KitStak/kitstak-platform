@@ -1,5 +1,5 @@
 /** Bulk writers for seed items, links and activity history. */
-import { and, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
 import type { Executor } from '../index';
 import { activityLog, itemLinks, items } from '../schema';
@@ -102,9 +102,11 @@ const WMS_PAIRINGS: ReadonlyArray<readonly [code: string, namePrefix: string]> =
 ];
 
 /**
- * Pre-link 2–3 seeded accounts to WMS clients mirrored into `core.customers` (demo pairing
- * only). Fail-soft: when the core registry tables are absent (CRM-only database) or the WMS
- * seed has not run, nothing is written and the seed carries on.
+ * Pre-link 2 to 3 seeded accounts to WMS clients mirrored into `core.customers` (demo pairing
+ * only). Only customers of the org being seeded are linked: `crm.customer_links` refuses a
+ * customer of another org (fix list F-160). Fail-soft: when the core registry tables are absent
+ * (CRM-only database) or the org has none of the paired customers, nothing is written and the
+ * seed carries on.
  */
 export async function writeWmsLinks(
   db: Executor,
@@ -122,6 +124,7 @@ export async function writeWmsLinks(
     .from(coreCustomers)
     .where(
       and(
+        eq(coreCustomers.orgId, orgId),
         inArray(
           coreCustomers.code,
           WMS_PAIRINGS.map(([code]) => code),
