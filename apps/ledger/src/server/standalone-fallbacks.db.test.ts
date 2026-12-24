@@ -18,7 +18,7 @@ import {
   describeMatrix,
   knownFailuresForSurfaces,
 } from '@kitstak/config-matrix';
-import { FALLBACK_CONFIGURATIONS, fallbackChecks } from '@/test/matrix-fallbacks';
+import { FALLBACK_CONFIGURATIONS, fallbackChecks, setupFallbacks } from '@/test/matrix-fallbacks';
 
 describe('the pull request cut of the standalone fallback', () => {
   it('runs FB-06 against Pulse full, view only, locked and absent', () => {
@@ -44,6 +44,7 @@ if (cutDatabaseConfigured())
     label: 'standalone fallback, pull request cut',
     evidence: false,
     warehouse: true,
+    setup: setupFallbacks,
     checks: fallbackChecks,
     configurations: FALLBACK_CONFIGURATIONS,
     knownFailures: knownFailuresForSurfaces(

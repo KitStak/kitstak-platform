@@ -45,7 +45,7 @@ const { pulseJobsAvailable, pulseMonthState, pulseRepeatMonths } = await import(
 const { projectsAvailable } = await import('@/server/domain/projects-tasks');
 const { programsToBill } = await import('@/server/domain/program-invoices');
 const { crewAvailability } = await import('@/server/domain/crew-hours');
-const { fallbackChecks } = await import('@/test/matrix-fallbacks');
+const { fallbackChecks, setupFallbacks } = await import('@/test/matrix-fallbacks');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
 const ORIGIN = LOCAL_URLS.ledger;
@@ -137,6 +137,7 @@ const checks: MatrixCheck[] = [
 await describeMatrix(vitest, {
   app: 'ledger',
   warehouse: true,
+  setup: setupFallbacks,
   checks,
   beforeEach: (org) => {
     session.current = ownerContext(org);
