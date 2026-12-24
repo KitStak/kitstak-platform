@@ -7,6 +7,7 @@
  *   /projects/new?template=builtin:client-onboarding&crmItem=<id>&customer=<id>&name=…&space=<id>
  */
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useUnsavedChanges } from '@kitstak/ui/primitives/unsaved-changes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -62,6 +63,7 @@ import { clipProgramKey, suggestProjectKey } from '@/lib/task-key';
 import { describeTemplateTaskCounts, startingStatusKey, templateDayText } from '@/lib/template-math';
 import type { TemplatePayload } from '@/lib/template-types';
 import type { TemplateDTO } from '@/lib/types';
+import { newProjectDraft } from '@/lib/new-project-draft';
 import { addLinkAction, crmRecordPrefillAction } from '@/server/actions/links';
 import { createProjectAction } from '@/server/actions/projects';
 import { useShell } from '@/features/shell/shell-context';
@@ -421,6 +423,24 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   };
   const [customerChoice, setCustomer] = useState<ResolvedTargetDTO | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const draft = newProjectDraft({
+    name: nameInput,
+    key: keyInput,
+    description,
+    spaceId: spaceChoice,
+    ownerId,
+    startDate,
+    dueDate: dueChoice,
+    visibility,
+    color: colorChoice,
+    icon: iconChoice,
+    includeTasks,
+    members,
+    crmRecord: crmChoice,
+    customer: customerChoice,
+  });
+  const [opened] = useState(draft);
+  const { guard } = useUnsavedChanges(draft !== opened, router.push);
 
   const crmAvailable = integrations.data?.crm === true && !integrations.isError;
   // A blank search is limited to the first 20 records. Its title is a convenience,
@@ -627,6 +647,7 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
       width="default"
       breadcrumbs={[{ label: 'Projects', href: routes.projects() }, { label: 'New project' }]}
     >
+      {guard}
       <WizardSteps steps={STEPS} current={step} className="mb-6 max-w-[640px] px-0" />
 
       {step === 0 ? (
