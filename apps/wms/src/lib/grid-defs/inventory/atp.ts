@@ -10,15 +10,15 @@ export const ATP_GRID_KEY = 'inventory-atp';
 export const ATP_FIELDS: readonly InventoryGridField[] = [
   { field: 'client', label: 'Client', type: 'enum', dynamicOptions: 'client', filterAlias: 'clientId' },
   { field: 'currentAtp', label: 'Current ATP', type: 'number' },
-  { field: 'damagedQty', label: 'Damaged Quantity', type: 'number' },
-  { field: 'kitType', label: 'Kit Type', type: 'enum', options: KIT_TYPES, allowEmpty: true },
-  { field: 'openPoQty', label: 'Open PO Qty', type: 'number' },
-  { field: 'openSoQty', label: 'Open SO Qty', type: 'number' },
+  { field: 'damagedQty', label: 'Damaged quantity', type: 'number' },
+  { field: 'kitType', label: 'Kit type', type: 'enum', options: KIT_TYPES, allowEmpty: true },
+  { field: 'openPoQty', label: 'Open PO qty', type: 'number' },
+  { field: 'openSoQty', label: 'Open SO qty', type: 'number' },
   { field: 'plannedAtp', label: 'Planned ATP', type: 'number' },
-  { field: 'productName', label: 'Product Name', type: 'text' },
+  { field: 'productName', label: 'Product name', type: 'text' },
   { field: 'sku', label: 'SKU', type: 'text' },
-  { field: 'totalQty', label: 'Total Quantity', type: 'number' },
-  { field: 'undamagedQty', label: 'Undamaged Quantity', type: 'number' },
+  { field: 'totalQty', label: 'Total quantity', type: 'number' },
+  { field: 'undamagedQty', label: 'Undamaged quantity', type: 'number' },
   {
     field: 'warehouse',
     label: 'Warehouse',
@@ -26,8 +26,8 @@ export const ATP_FIELDS: readonly InventoryGridField[] = [
     dynamicOptions: 'warehouse',
     filterAlias: 'warehouseId',
   },
-  { field: 'pickableQty', label: 'Pickable Qty', type: 'number' },
-  { field: 'sellableQty', label: 'Sellable Qty', type: 'number' },
+  { field: 'pickableQty', label: 'Pickable qty', type: 'number' },
+  { field: 'sellableQty', label: 'Sellable qty', type: 'number' },
 ];
 
 export const ATP_DEF: InventoryGridDef = {
@@ -58,18 +58,18 @@ export const ATP_DEF: InventoryGridDef = {
 export const ATP_TIPS: Readonly<Record<string, string>> = {
   totalQty: 'Every on-hand unit in the warehouse, damaged included.',
   damagedQty: 'Units carrying a damage reason.',
-  undamagedQty: 'Total Quantity − Damaged Qty.',
+  undamagedQty: 'Total quantity − Damaged qty.',
   allocatedSoQty: 'Units allocated to open shipment orders (allocated through loaded).',
   openSoQty: 'Units still to ship on open shipment orders.',
   openPoQty: 'Units still to receive on open purchase orders.',
-  currentAtp: 'Undamaged Quantity − Open SO Qty. What you can promise from stock today.',
-  plannedAtp: 'Current ATP + Open PO Qty. What you can promise once open POs arrive.',
+  currentAtp: 'Undamaged quantity − Open SO qty. What you can promise from stock today.',
+  plannedAtp: 'Current ATP + Open PO qty. What you can promise once open POs arrive.',
   onHandQty:
-    'Every unit physically on hand in the warehouse (= Total Quantity, damaged included; Logiwa parity). Damaged is shown separately.',
+    'Every unit physically on hand in the warehouse (= Total quantity, damaged included; Logiwa parity). Damaged is shown separately.',
   sellableQty:
-    'Undamaged units in locations that sync inventory to channels, minus Open SO Qty. The quantity published to sales channels.',
+    'Undamaged units in locations that sync inventory to channels, minus Open SO qty. The quantity published to sales channels.',
   pickableQty: 'Unallocated, undamaged Stock in active, unlocked locations that allow allocation.',
-  unallocatedSoQty: 'Open SO Qty − Allocated SO Item Qty. Demand still waiting for stock.',
+  unallocatedSoQty: 'Open SO qty − Allocated SO item qty. Demand still waiting for stock.',
 };
 
 export const ATP_EXPORT_COLUMNS: readonly InventoryExportColumn[] = [

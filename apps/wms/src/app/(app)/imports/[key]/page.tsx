@@ -5,6 +5,7 @@ import { breadcrumbsFor } from '@/config/route-registry';
 import { getImportDefinition, summarizeImport } from '@/server/imports';
 import { requirePagePermission } from '@/server/auth/permissions';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
+import { importTitle } from '@/components/integrations/imports-hub';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { ImportPage } from '@/components/shared/import-page';
 import { Callout } from '@/components/ui/callout';
@@ -19,12 +20,13 @@ async function ImportRoute({ params }: { readonly params: Params }) {
   if (!def) notFound();
   await requirePagePermission(def.permission, `/imports/${encodeURIComponent(key)}`);
   const summary = summarizeImport(def);
+  const title = importTitle(summary.title);
   const parentCrumbs = breadcrumbsFor(summary.backHref).map((crumb, i, all) =>
     i === all.length - 1 ? { label: crumb.label, href: summary.backHref } : crumb,
   );
   return (
     <>
-      <Breadcrumbs items={[...parentCrumbs, { label: summary.title }]} className="px-6 pt-3" />
+      <Breadcrumbs items={[...parentCrumbs, { label: title }]} className="px-6 pt-3" />
       {summary.configured ? null : (
         <div className="px-6 pt-3">
           <Callout variant="attention" title="Not configured yet">
@@ -35,7 +37,7 @@ async function ImportRoute({ params }: { readonly params: Params }) {
       )}
       <ImportPage
         importKey={summary.key}
-        title={summary.title}
+        title={title}
         description={summary.description}
         backHref={summary.backHref}
         backLabel={summary.backLabel}

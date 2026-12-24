@@ -160,7 +160,7 @@ export function buildPlanColumns(): ColumnDef<CountPlanRow, unknown>[] {
     {
       // Frozen left (critic r5): a scrolled or selected row keeps its identifier in view.
       id: 'code',
-      label: 'Count Code',
+      label: 'Count code',
       width: 190,
       always: true,
       pinLeft: true,
@@ -168,7 +168,7 @@ export function buildPlanColumns(): ColumnDef<CountPlanRow, unknown>[] {
         <span className="flex min-w-0 items-center gap-1.5">
           <LinkCell href={`/counts/${encodeURIComponent(row.original.code)}`}>{row.original.code}</LinkCell>
           {row.original.lockLocations && LOCKING_PLAN_STATUSES.includes(row.original.status) ? (
-            <Tooltip content="Lock Locations is on: moves in and out of these locations are blocked until the count is done">
+            <Tooltip content="Lock locations is on: moves in and out of these locations are blocked until the count is done">
               <Lock className="h-3 w-3 shrink-0 text-warning" aria-label="Locations locked" />
             </Tooltip>
           ) : null}
@@ -186,19 +186,19 @@ export function buildPlanColumns(): ColumnDef<CountPlanRow, unknown>[] {
     { id: 'warehouseCode', label: 'Warehouse', width: 104 },
     {
       id: 'jobCodes',
-      label: 'Job Code',
+      label: 'Job code',
       width: 170,
       cell: ({ row }) => jobLinks(row.original.jobCodes, row.original.jobRefs),
     },
-    { id: 'startedAt', label: 'Count Started Time', kind: 'datetime' },
-    { id: 'completedAt', label: 'Count Completed Time', kind: 'datetime' },
+    { id: 'startedAt', label: 'Count started time', kind: 'datetime' },
+    { id: 'completedAt', label: 'Count completed time', kind: 'datetime' },
     { id: 'skuCount', label: 'Number of SKU', kind: 'int', width: 148 },
     { id: 'countedSkuCount', label: 'Counted SKU', kind: 'int', width: 136 },
     {
       // Cancelled lines are never counted, so the totals (and Create Job's preview) exclude them;
       // the cell says how many were cancelled so it reconciles with Location Details, which lists every line.
       id: 'locationCount',
-      label: 'Number of Location',
+      label: 'Number of location',
       kind: 'int',
       width: 184,
       cell: ({ row }) => {
@@ -207,7 +207,7 @@ export function buildPlanColumns(): ColumnDef<CountPlanRow, unknown>[] {
           <span className="flex w-full items-center justify-end gap-1.5 tabular-nums">
             {cancelled > 0 ? (
               <Tooltip
-                content={`${cancelled} cancelled ${cancelled === 1 ? 'line is' : 'lines are'} not counted and not included. Location Details lists them with status Cancelled.`}
+                content={`${cancelled} cancelled ${cancelled === 1 ? 'line is' : 'lines are'} not counted and not included. Location details lists them with status Cancelled.`}
               >
                 <span
                   tabIndex={0}
@@ -225,21 +225,21 @@ export function buildPlanColumns(): ColumnDef<CountPlanRow, unknown>[] {
     },
     {
       id: 'cancelledLineCount',
-      label: 'Cancelled Lines',
+      label: 'Cancelled lines',
       kind: 'int',
       width: 148,
       hidden: true,
       sortable: false,
     },
-    { id: 'countedLocationCount', label: 'Counted Locations', kind: 'int', width: 176 },
-    { id: 'createdAt', label: 'Created Time', kind: 'datetime' },
-    { id: 'countType', label: 'Count Type', width: 104 },
-    { id: 'isAi', label: 'AI Count Plan', kind: 'bool', width: 112 },
-    { id: 'operationType', label: 'Count Operation Type', width: 156 },
-    { id: 'createdByName', label: 'Created By', width: 150 },
+    { id: 'countedLocationCount', label: 'Counted locations', kind: 'int', width: 176 },
+    { id: 'createdAt', label: 'Created time', kind: 'datetime' },
+    { id: 'countType', label: 'Count type', width: 104 },
+    { id: 'isAi', label: 'AI count plan', kind: 'bool', width: 112 },
+    { id: 'operationType', label: 'Count operation type', width: 156 },
+    { id: 'createdByName', label: 'Created by', width: 150 },
     {
       id: 'countObject',
-      label: 'Count Object',
+      label: 'Count object',
       width: 200,
       sortable: false,
       cell: ({ row }) => {
@@ -254,9 +254,9 @@ export function buildPlanColumns(): ColumnDef<CountPlanRow, unknown>[] {
         );
       },
     },
-    { id: 'scheduledAt', label: 'Scheduled Count Date', kind: 'datetime', hidden: true },
-    { id: 'inventoryUpdatedAt', label: 'Inventory Updated Date Time', kind: 'datetime', width: 196 },
-    { id: 'inventoryUpdatedByName', label: 'Inventory Update User', width: 160 },
+    { id: 'scheduledAt', label: 'Scheduled count date', kind: 'datetime', hidden: true },
+    { id: 'inventoryUpdatedAt', label: 'Inventory updated date time', kind: 'datetime', width: 196 },
+    { id: 'inventoryUpdatedByName', label: 'Inventory update user', width: 160 },
   ]);
 }
 
@@ -292,7 +292,7 @@ const lineCommon = (kind: 'locations' | 'skus' | 'plan'): ColSpec<CountLineRow>[
   { id: 'warehouseCode', label: 'Warehouse', width: 104, hidden: kind === 'plan' },
   {
     id: 'jobCode',
-    label: 'Job Code',
+    label: 'Job code',
     width: 184,
     cell: ({ row }) =>
       !row.original.jobId || !row.original.jobCode ? (
@@ -312,7 +312,7 @@ const lineCommon = (kind: 'locations' | 'skus' | 'plan'): ColSpec<CountLineRow>[
   },
   {
     id: 'planCode',
-    label: 'Count Code',
+    label: 'Count code',
     width: 170,
     hidden: kind === 'plan',
     cell: ({ row }) => (
@@ -321,10 +321,10 @@ const lineCommon = (kind: 'locations' | 'skus' | 'plan'): ColSpec<CountLineRow>[
       </LinkCell>
     ),
   },
-  { id: 'operationType', label: 'Count Operation Type', width: 156, hidden: kind === 'plan' },
-  { id: 'createdByName', label: 'Created By', width: 150, hidden: kind === 'plan' },
-  { id: 'startedAt', label: 'Count Started Time', kind: 'datetime' },
-  { id: 'completedAt', label: 'Count Completed Time', kind: 'datetime' },
+  { id: 'operationType', label: 'Count operation type', width: 156, hidden: kind === 'plan' },
+  { id: 'createdByName', label: 'Created by', width: 150, hidden: kind === 'plan' },
+  { id: 'startedAt', label: 'Count started time', kind: 'datetime' },
+  { id: 'completedAt', label: 'Count completed time', kind: 'datetime' },
 ];
 
 /**
@@ -409,14 +409,14 @@ function ApprovedQtyCell({
 const qtyCols: ColSpec<CountLineRow>[] = [
   {
     id: 'initialStockQty',
-    label: 'Initial Stock Qty',
+    label: 'Initial stock qty',
     kind: 'int',
     width: 208,
     tip: 'On hand when the job was created',
   },
   {
     id: 'approvedStockQty',
-    label: 'Approved Stock Qty',
+    label: 'Approved stock qty',
     kind: 'int',
     width: 220,
     tip: 'System quantity at the moment of the count',
@@ -424,7 +424,7 @@ const qtyCols: ColSpec<CountLineRow>[] = [
   },
   {
     id: 'approvedCountQty',
-    label: 'Approved Count Qty',
+    label: 'Approved count qty',
     kind: 'int',
     width: 220,
     tip: 'Counted quantity accepted for the inventory update',
@@ -432,18 +432,18 @@ const qtyCols: ColSpec<CountLineRow>[] = [
   },
   {
     id: 'difference',
-    label: '% Difference',
+    label: '% difference',
     width: 150,
     tip: DIFFERENCE_THRESHOLD_HINT,
     cell: ({ row }) => <DifferenceBadge value={row.original.difference} />,
   },
-  { id: 'countedQty', label: 'Counted Qty', kind: 'int', width: 124 },
+  { id: 'countedQty', label: 'Counted qty', kind: 'int', width: 124 },
 ];
 
 const tailCols = (kind: 'locations' | 'skus' | 'plan'): ColSpec<CountLineRow>[] => [
   {
     id: 'isRecountLine',
-    label: 'Recount Line',
+    label: 'Recount line',
     width: 150,
     cell: ({ row }) =>
       row.original.isRecountLine ? (
@@ -469,7 +469,7 @@ const tailCols = (kind: 'locations' | 'skus' | 'plan'): ColSpec<CountLineRow>[] 
     // Wide enough for "Yes · Job005257 [Inventory Updated]" at 1440 px: neither the job code nor the
     // recount status is ever truncated (critic r5); the tooltip repeats both for narrow layouts.
     id: 'recounted',
-    label: kind === 'skus' ? 'Recounted SKU' : 'Recounted Location',
+    label: kind === 'skus' ? 'Recounted SKU' : 'Recounted location',
     width: 300,
     clip: false,
     cell: ({ row }) =>
@@ -503,10 +503,10 @@ const tailCols = (kind: 'locations' | 'skus' | 'plan'): ColSpec<CountLineRow>[] 
         </Tooltip>
       ),
   },
-  { id: 'countUserName', label: 'Count User', width: 150 },
+  { id: 'countUserName', label: 'Count user', width: 150 },
   { id: 'note', label: 'Note', width: 180, sortable: false },
-  { id: 'inventoryUpdatedAt', label: 'Inventory Updated Date Time', kind: 'datetime', width: 220 },
-  { id: 'inventoryUpdatedByName', label: 'Inventory Update User', width: 184 },
+  { id: 'inventoryUpdatedAt', label: 'Inventory updated date time', kind: 'datetime', width: 220 },
+  { id: 'inventoryUpdatedByName', label: 'Inventory update user', width: 184 },
 ];
 
 /**
@@ -523,7 +523,7 @@ export function buildLineColumns(
     return build<CountLineRow>([
       {
         id: 'sku',
-        label: 'SKU Code',
+        label: 'SKU code',
         width: 170,
         always: true,
         cell: ({ row }) => (
@@ -537,7 +537,7 @@ export function buildLineColumns(
       },
       {
         id: 'planCode',
-        label: 'Count Plan Code',
+        label: 'Count plan code',
         width: 170,
         cell: ({ row }) => (
           <LinkCell href={`/counts/${encodeURIComponent(row.original.planCode)}`}>
@@ -545,13 +545,13 @@ export function buildLineColumns(
           </LinkCell>
         ),
       },
-      { id: 'operationType', label: 'Count Operation Type', width: 156 },
-      { id: 'createdByName', label: 'Created By', width: 150 },
+      { id: 'operationType', label: 'Count operation type', width: 156 },
+      { id: 'createdByName', label: 'Created by', width: 150 },
       { id: 'warehouseCode', label: 'Warehouse', width: 104 },
       common[2] as ColSpec<CountLineRow>,
       loc,
       ...common.slice(6),
-      { id: 'initialStockQty', label: 'Initial Stock Qty', kind: 'int', width: 124 },
+      { id: 'initialStockQty', label: 'Initial stock qty', kind: 'int', width: 124 },
       qtyCols[1] as ColSpec<CountLineRow>,
       qtyCols[2] as ColSpec<CountLineRow>,
       qtyCols[3] as ColSpec<CountLineRow>,

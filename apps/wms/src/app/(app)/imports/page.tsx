@@ -68,7 +68,7 @@ async function Hub() {
             {groups.map((g) => (
               <div key={g.area} className="rounded-lg border border-border bg-surface p-4">
                 <div className="mb-2 flex items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold capitalize text-foreground">{g.area}</h3>
+                  <h3 className="text-sm font-semibold text-foreground first-letter:uppercase">{g.area}</h3>
                   <Link href={g.href} className="text-xs text-primary hover:underline">
                     Open {g.area}
                   </Link>

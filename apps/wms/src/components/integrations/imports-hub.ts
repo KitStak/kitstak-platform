@@ -54,7 +54,13 @@ const ACRONYMS: Readonly<Record<string, string>> = {
   upc: 'UPC',
 };
 
-/** Display title with acronyms upper-cased; everything else as registered. */
+/**
+ * The registered title in sentence case, for the screen. The registry keeps its own spelling, because
+ * it also names the template and error files.
+ */
 export function importTitle(title: string): string {
-  return title.replace(/\b[A-Za-z]+\b/g, (w) => ACRONYMS[w.toLowerCase()] ?? w);
+  return title.replace(
+    /[A-Za-z]+/g,
+    (word, at: number) => ACRONYMS[word.toLowerCase()] ?? (at === 0 ? word : word.toLowerCase()),
+  );
 }

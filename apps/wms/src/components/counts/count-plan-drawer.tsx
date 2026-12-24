@@ -870,7 +870,7 @@ function GeneralStep({
       </div>
       <div data-field="scheduledAt" className="flex flex-col gap-1">
         <FieldLabel htmlFor={ids.date} required>
-          Scheduled Count Date
+          Scheduled count date
         </FieldLabel>
         <DateTimePicker
           id={ids.date}
@@ -887,14 +887,14 @@ function GeneralStep({
           htmlFor={ids.lock}
           info="While the count is open, stock can't be moved in or out of its locations. The lock lifts when the count is cancelled or inventory is updated."
         >
-          Lock Locations
+          Lock locations
         </FieldLabel>
         <YesNoToggle
           id={ids.lock}
           value={general.lockLocations}
           onChange={(v) => onChange({ lockLocations: v })}
           disabled={readOnly}
-          ariaLabel="Lock Locations"
+          ariaLabel="Lock locations"
         />
       </div>
     </section>
@@ -1023,7 +1023,7 @@ function TasksStep({
                   variant="secondary"
                   disabled={!warehouseSelected}
                   onClick={onSuggest}
-                  title="AI Count Plan: add the riskiest stocked locations or SKUs"
+                  title="AI count plan: add the riskiest stocked locations or SKUs"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden />
                   Suggest
@@ -1049,13 +1049,13 @@ function TasksStep({
                 </th>
               )}
               <th scope="col" className="px-3 py-2">
-                {loc ? 'Location' : lp ? 'LP Number' : 'Product Code'}
+                {loc ? 'Location' : lp ? 'LP number' : 'Product code'}
               </th>
               <th scope="col" className="px-3 py-2">
-                {loc ? 'Loc Type' : lp ? 'LP Type' : 'Item Type'}
+                {loc ? 'Loc type' : lp ? 'LP type' : 'Item type'}
               </th>
               <th scope="col" className="px-3 py-2">
-                {loc ? 'Loc Group' : lp ? 'Location' : 'Item Group'}
+                {loc ? 'Loc group' : lp ? 'Location' : 'Item group'}
               </th>
               <th scope="col" className="px-3 py-2 text-right">
                 On hand
@@ -1152,7 +1152,7 @@ function AllocatedChip({ allocated, onHand }: { readonly allocated: number; read
   );
 }
 
-const locationColumns: ColumnDef<PickLocation, unknown>[] = [
+export const locationColumns: ColumnDef<PickLocation, unknown>[] = [
   {
     id: 'code',
     accessorKey: 'code',
@@ -1164,19 +1164,19 @@ const locationColumns: ColumnDef<PickLocation, unknown>[] = [
   {
     id: 'locationType',
     accessorKey: 'locationType',
-    header: 'Loc Type',
+    header: 'Loc type',
     size: 130,
     enableSorting: false,
-    meta: { label: 'Loc Type' },
+    meta: { label: 'Loc type' },
     cell: ({ row }) => pickText(row.original.locationType),
   },
   {
     id: 'locationGroup',
     accessorKey: 'locationGroup',
-    header: 'Loc Group',
+    header: 'Loc group',
     size: 140,
     enableSorting: false,
-    meta: { label: 'Loc Group' },
+    meta: { label: 'Loc group' },
     cell: ({ row }) => pickText(row.original.locationGroup),
   },
   {
@@ -1193,7 +1193,7 @@ const locationColumns: ColumnDef<PickLocation, unknown>[] = [
     header: 'ABC',
     size: 70,
     enableSorting: false,
-    meta: { label: 'ABC Code' },
+    meta: { label: 'ABC code' },
     cell: ({ row }) => pickText(row.original.abcCode ?? null),
   },
   {
@@ -1233,19 +1233,19 @@ const locationColumns: ColumnDef<PickLocation, unknown>[] = [
   {
     id: 'preventAllocation',
     accessorKey: 'preventAllocation',
-    header: 'Prevent Alloc.',
+    header: 'Prevent alloc.',
     size: 120,
     enableSorting: false,
-    meta: { label: 'Prevent Allocation', defaultVisible: false },
+    meta: { label: 'Prevent allocation', defaultVisible: false },
     cell: ({ row }) => pickText(row.original.preventAllocation ? 'Yes' : 'No'),
   },
   {
     id: 'lastCountedAt',
     accessorKey: 'lastCountedAt',
-    header: 'Last Counted',
+    header: 'Last counted',
     size: 170,
     enableSorting: false,
-    meta: { label: 'Last Counted' },
+    meta: { label: 'Last counted' },
     cell: ({ row }) => pickDate(row.original.lastCountedAt ?? null),
   },
   {
@@ -1274,13 +1274,13 @@ const locationColumns: ColumnDef<PickLocation, unknown>[] = [
   },
 ];
 
-const productColumns: ColumnDef<PickProduct, unknown>[] = [
+export const productColumns: ColumnDef<PickProduct, unknown>[] = [
   {
     id: 'sku',
     accessorKey: 'sku',
-    header: 'Product Code',
+    header: 'Product code',
     size: 230,
-    meta: { label: 'Product Code', alwaysVisible: true },
+    meta: { label: 'Product code', alwaysVisible: true },
     cell: ({ row }) => <PickCodeCell value={row.original.sku} openCount={row.original.openCountCode} />,
   },
   {
@@ -1294,19 +1294,19 @@ const productColumns: ColumnDef<PickProduct, unknown>[] = [
   {
     id: 'productType',
     accessorKey: 'productType',
-    header: 'Item Type',
+    header: 'Item type',
     size: 120,
     enableSorting: false,
-    meta: { label: 'Item Type' },
+    meta: { label: 'Item type' },
     cell: ({ row }) => pickText(row.original.productType),
   },
   {
     id: 'productGroup',
     accessorKey: 'productGroup',
-    header: 'Item Group',
+    header: 'Item group',
     size: 120,
     enableSorting: false,
-    meta: { label: 'Item Group' },
+    meta: { label: 'Item group' },
     cell: ({ row }) => pickText(row.original.productGroup),
   },
   {
@@ -1323,7 +1323,7 @@ const productColumns: ColumnDef<PickProduct, unknown>[] = [
     header: 'Tracking',
     size: 130,
     enableSorting: false,
-    meta: { label: 'Lot / Serial / Expiry tracking' },
+    meta: { label: 'Lot / serial / expiry tracking' },
     cell: ({ row }) =>
       pickText(
         [
@@ -1347,10 +1347,10 @@ const productColumns: ColumnDef<PickProduct, unknown>[] = [
   {
     id: 'lastCountedAt',
     accessorKey: 'lastCountedAt',
-    header: 'Last Counted',
+    header: 'Last counted',
     size: 170,
     enableSorting: false,
-    meta: { label: 'Last Counted' },
+    meta: { label: 'Last counted' },
     cell: ({ row }) => pickDate(row.original.lastCountedAt ?? null),
   },
   {
@@ -1461,21 +1461,21 @@ function ProductPicker({
   );
 }
 
-const lpColumns: ColumnDef<PickLp, unknown>[] = [
+export const lpColumns: ColumnDef<PickLp, unknown>[] = [
   {
     id: 'number',
     accessorKey: 'number',
-    header: 'LP Number',
+    header: 'LP number',
     size: 230,
-    meta: { label: 'LP Number', alwaysVisible: true },
+    meta: { label: 'LP number', alwaysVisible: true },
     cell: ({ row }) => <PickCodeCell value={row.original.number} openCount={row.original.openCountCode} />,
   },
   {
     id: 'lpType',
     accessorKey: 'lpType',
-    header: 'LP Type',
+    header: 'LP type',
     size: 110,
-    meta: { label: 'LP Type' },
+    meta: { label: 'LP type' },
     cell: ({ row }) => pickText(row.original.lpType),
   },
   {
