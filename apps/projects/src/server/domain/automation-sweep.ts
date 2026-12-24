@@ -10,6 +10,7 @@
  * Events go through the normal executor (runAutomationsForEvents), which records each run and
  * skips repeats using the event's dedupe key.
  */
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { failureReason } from '@/server/integrations/failure-reason';
@@ -187,7 +188,8 @@ export async function runLinkStatusAutomations(
         task: engineTaskFromSummary(summary),
         stage: change.after,
         previousStage: change.before,
-        targetTitle: change.title,
+        // One text for every reader of what a rule writes (F-199): not all of them may open the record.
+        targetTitle: CRM_RECORD_NAME,
         dedupeKey: `crm:${change.targetId}:${norm(change.before)}>${norm(change.after)}:${today}`,
       });
     }

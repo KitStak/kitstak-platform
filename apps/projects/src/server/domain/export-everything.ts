@@ -16,18 +16,20 @@ import 'server-only';
 import { and, asc, eq, getTableColumns, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { implicitProjectReach, projectFieldVisible } from '@kitstak/pm-bridge/permissions';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import { member, organization, user } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 import * as pm from '@/server/db/schema';
 import { forbidden } from '@/server/errors';
 import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
+import { hiddenCrmTargets } from '@/server/integrations/crm-viewer';
 import { csvFile, csvLine } from '@/lib/csv';
 import { parseOrgRole } from '@/lib/permissions';
 import { taskKey } from '@/lib/task-key';
 import type { DomainContext } from './_shared';
 import { visibleProjectIds, visibleProjectsWhere, visibleTaskIds } from './access';
-import { logActivity, readableActivityMeta, visibleActivity } from './activity';
+import { logActivity, readableActivityMeta, readableCrmNames, visibleActivity } from './activity';
 import { orgAllows } from './authz';
 import { visibleGoalsWhere } from './goals';
 import { seesMoneyFor } from './programs/access';
@@ -166,8 +168,8 @@ interface FileSpec {
   /** Database column names to leave out, on top of `org_id` and `deleted_at`. */
   readonly omit?: readonly string[];
   readonly extras?: readonly Extra[];
-  /** Changes a row before it is written (the same trimming the app does on read). */
-  readonly rewrite?: (row: Row) => Row;
+  /** Changes a page of rows before it is written (the same trimming the app does on read). */
+  readonly rewrite?: (rows: readonly Row[]) => Promise<Row[]> | Row[];
 }
 
 const ALWAYS_OMIT: readonly string[] = ['org_id', 'deleted_at'];
@@ -207,7 +209,7 @@ function planFile(spec: FileSpec): PlannedFile {
         spec.where,
         cursor,
         async (page) => {
-          const rows = spec.rewrite ? page.map(spec.rewrite) : page;
+          const rows = spec.rewrite ? await spec.rewrite(page) : page;
           const more = await Promise.all(extras.map((extra) => extra.cells(rows)));
           await emit(
             rows.map((row, index) =>
@@ -517,7 +519,8 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
       table: pm.tasks,
       where: and(org(pm.tasks.orgId), isNull(pm.tasks.deletedAt), inProjects(pm.tasks.projectId)),
       omit: ['search'],
-      rewrite: (row) => ({ ...row, customFields: liveFieldValues(row.customFields, look) }),
+      rewrite: (rows) =>
+        rows.map((row) => ({ ...row, customFields: liveFieldValues(row.customFields, look) })),
       extras: [
         {
           headers: ['task_key', 'project_key', 'status_name', 'status_category'],
@@ -740,6 +743,16 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
         inProjectsOrNone(pm.integrationLinks.projectId),
         or(isNull(pm.integrationLinks.taskId), inTasks(pm.integrationLinks.taskId)),
       ),
+      // Every link stays in the file. The details of a CRM record follow the CRM's own rule (F-200).
+      rewrite: async (rows) => {
+        const targetOf = (row: Row) => ({ type: row.targetType as string, id: row.targetId as string });
+        const hidden = await hiddenCrmTargets(ctx, rows.map(targetOf));
+        return rows.map((row) =>
+          hidden(targetOf(row))
+            ? { ...row, cachedTitle: CRM_RECORD_NAME, cachedStatus: null, cachedUrl: null, meta: {} }
+            : row,
+        );
+      },
       extras: [projectKey('projectId'), taskRef('taskId')],
     },
     {
@@ -747,10 +760,17 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
       about: 'The history of changes: who did what and when.',
       table: pm.activity,
       where: and(org(pm.activity.orgId), activityWhere),
-      rewrite: (row) => ({
-        ...row,
-        meta: readableActivityMeta(row.verb as string, (row.meta ?? {}) as Record<string, unknown>),
-      }),
+      rewrite: (rows) =>
+        readableCrmNames(
+          ctx,
+          rows.map((row) => ({
+            ...row,
+            verb: row.verb as string,
+            before: row.before,
+            after: row.after,
+            meta: readableActivityMeta(row.verb as string, (row.meta ?? {}) as Record<string, unknown>),
+          })),
+        ),
       extras: [projectKey('projectId'), person('actorId', 'actor')],
     },
     {

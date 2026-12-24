@@ -8,6 +8,7 @@
 import 'server-only';
 import { pulseReportLevel } from './pulse-report';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import {
   listLinkedIds,
@@ -24,6 +25,7 @@ import { db, type Executor } from '@/server/db';
 import { builds, integrationLinks, programVariants, projects, tasks } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
 import { conflict, invalid, notFound } from '@/server/errors';
+import { hiddenCrmTargets } from '@/server/integrations/crm-viewer';
 import { linkHref } from '@/server/integrations/link-url';
 import type {
   IsoMonth,
@@ -371,7 +373,11 @@ export async function listRecordLinksFor(
       createdAt: mirror.created_at,
     });
   }
-  return out;
+  // The kept details of a CRM record go only to people the CRM would show it to (F-195).
+  const crmHidden = await hiddenCrmTargets(ctx, out);
+  return out.map((link) =>
+    crmHidden(link) ? { ...link, title: CRM_RECORD_NAME, status: null, url: null } : link,
+  );
 }
 
 /** `action` on the Projects record behind a ref. A task or build answers to `taskAction`. */

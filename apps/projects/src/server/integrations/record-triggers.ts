@@ -13,6 +13,7 @@
  */
 import { cutText } from '@kitstak/contracts/cut-text';
 import { crmRead } from '@kitstak/db/crm-read';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -40,6 +41,7 @@ import {
   type RecordTriggerRunDTO,
   type WmsTaskConfig,
 } from '@/lib/record-trigger-types';
+import { hiddenCrmTargets } from './crm-viewer';
 import { integrationAvailability, tableExists, wmsSchemaFor } from './detect';
 
 /**
@@ -66,6 +68,7 @@ const MAX_LOOKBACK_DAYS = 30;
 const lastCheck = new Map<string, number>();
 
 type TriggerRow = typeof recordTriggers.$inferSelect;
+type RunRow = typeof recordTriggerRuns.$inferSelect;
 
 interface Candidate {
   readonly type: 'crm_item' | 'wms_receipt' | 'wms_count';
@@ -130,13 +133,15 @@ function cleanConfig(kind: RecordTriggerKind, raw: Record<string, unknown>): Rec
   return config;
 }
 
-function runDTO(row: typeof recordTriggerRuns.$inferSelect): RecordTriggerRunDTO {
+const runRecord = (row: RunRow) => ({ type: row.recordType, id: row.recordId });
+
+function runDTO(row: RunRow, hidden: boolean): RecordTriggerRunDTO {
   return {
     id: row.id,
     triggerId: row.triggerId,
     recordType: row.recordType,
     recordId: row.recordId,
-    recordTitle: row.recordTitle,
+    recordTitle: hidden ? CRM_RECORD_NAME : row.recordTitle,
     status: row.status,
     // Older failures stored exception text. Preserve the original claim without exposing it.
     message:
@@ -209,6 +214,7 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
       )
       .groupBy(recordTriggerRuns.triggerId),
   ]);
+  const hidden = await hiddenCrmTargets(ctx, runs.map(runRecord));
   const { getPeople, getTemplate } = await domain();
   const projectIds = rows
     .map((row) => (row.config as { projectId?: string }).projectId)
@@ -275,7 +281,7 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
       recentRuns: runs
         .filter((run) => run.triggerId === row.id)
         .slice(0, 5)
-        .map(runDTO),
+        .map((run) => runDTO(run, hidden(runRecord(run)))),
     };
   });
 }

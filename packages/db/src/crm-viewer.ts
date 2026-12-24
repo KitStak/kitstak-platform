@@ -20,6 +20,7 @@ import {
   type CrmBoardViewer,
 } from './crm-read';
 import {
+  assignmentsByMember,
   resolveAppAssignments,
   templateAssignment,
   unscopedAssignments,
@@ -64,13 +65,25 @@ export async function loadCrmViewer(
     db,
     sql`select role from core.member where organization_id = ${orgId} and user_id = ${userId} limit 1`,
   );
-  const membership = parts.parseOrgRole(row?.role);
-  if (!membership) return { orgId, userId, role: 'guest', readAll: false, boards: false, items: false };
-  const legacy = (row?.role ?? '')
+  const loaded = await resolveAppAssignments(db, { app: 'crm', orgId, userId }, orgRoleGrants(row?.role));
+  return viewerOf({ orgId, userId }, row?.role, loaded, parts);
+}
+
+/** The CRM templates of an organization role, for an organization that does not use Core roles. */
+const orgRoleGrants = (role: string | undefined): RoleAssignment[] =>
+  (role ?? '')
     .split(',')
     .map((part) => templateAssignment('crm', 'crm.' + part.trim()))
     .filter((grant) => grant != null);
-  const loaded = await resolveAppAssignments(db, { app: 'crm', orgId, userId }, legacy);
+
+function viewerOf(
+  { orgId, userId }: { readonly orgId: string; readonly userId: string },
+  orgRole: string | undefined,
+  loaded: readonly RoleAssignment[],
+  parts: CrmViewerParts,
+): CrmBoardViewer {
+  const membership = parts.parseOrgRole(orgRole);
+  if (!membership) return { orgId, userId, role: 'guest', readAll: false, boards: false, items: false };
   const who = {
     kind: 'session',
     orgId,
@@ -110,6 +123,56 @@ export async function visibleCrmItems(
            and ${crmVisibleItems(viewer)}`,
   );
   return new Set(found.map((row) => row.id));
+}
+
+/**
+ * What a sibling app shows in place of the kept name of a CRM record: to a person the CRM would not
+ * show the record to, and in a text many people read, such as a notification (OR-126).
+ */
+export const CRM_RECORD_NAME = 'CRM record';
+
+const CRM_LINK_TYPES: ReadonlySet<string> = new Set(['crm_item', 'crm_deal', 'crm_account']);
+
+/** Is a link of this type a link to a CRM item (a deal or an account)? */
+export const isCrmLinkType = (type: string): boolean => CRM_LINK_TYPES.has(type);
+
+/**
+ * Who among these people may be shown one CRM record, for a text made for each of them (F-199). Three
+ * reads at most, however many people there are. Throws when a read fails: never a grant.
+ */
+export async function crmRecordReaders(
+  db: Pick<Executor, 'execute'>,
+  input: { readonly orgId: string; readonly itemId: string; readonly userIds: readonly string[] },
+  parts: CrmViewerParts,
+): Promise<Set<string>> {
+  const { orgId, itemId } = input;
+  const userIds = [...new Set(input.userIds.filter(isUuid))];
+  if (userIds.length === 0 || !isUuid(itemId)) return new Set();
+  const members = await queryRows<{ user_id: string; role: string }>(
+    db,
+    sql`select user_id::text as user_id, role from core.member
+         where organization_id = ${orgId}::uuid and user_id in ${sqlUuidList(userIds)}`,
+  );
+  const granted = usesCoreRoles('crm') ? await assignmentsByMember(db, orgId, 'crm') : null;
+  const viewers = members
+    .map(({ user_id: userId, role }) =>
+      viewerOf({ orgId, userId }, role, granted ? (granted.get(userId) ?? []) : orgRoleGrants(role), parts),
+    )
+    .filter((viewer) => viewer.items);
+  if (viewers.length === 0) return new Set();
+  const readers = await queryRows<{ user_id: string }>(
+    db,
+    sql.join(
+      viewers.map(
+        (viewer) => sql`select ${viewer.userId}::text as user_id
+          from ${crmRead.items(orgId)} i join ${crmRead.boards(orgId)} b on b.id = i.board_id
+         where i.org_id = ${orgId}::uuid and i.id = ${itemId}::uuid and i.deleted_at is null
+           and ${crmVisibleItems(viewer)}`,
+      ),
+      sql` union all `,
+    ),
+  );
+  return new Set(readers.map((row) => row.user_id));
 }
 
 /** The one refusal for a record that is not there and one on a board the person may not see. */
