@@ -214,7 +214,13 @@ export function MappingWizard({ data }: { readonly data: WizardData }) {
       router.refresh();
     });
 
-  if (pending) return <BrandLoader label="Saving your matches with QuickBooks" />;
+  if (pending)
+    return (
+      <>
+        <BrandLoader label="Saving your matches with QuickBooks" />
+        {guard}
+      </>
+    );
 
   return (
     <div className="flex flex-col gap-5" data-testid="mapping-wizard">

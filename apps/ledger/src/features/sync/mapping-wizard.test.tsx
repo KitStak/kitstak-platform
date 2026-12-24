@@ -12,7 +12,8 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-vi.mock('@/server/actions/sync', () => ({ saveMappingAction: vi.fn() }));
+const save = vi.hoisted(() => vi.fn());
+vi.mock('@/server/actions/sync', () => ({ saveMappingAction: save }));
 
 import { MappingWizard } from './mapping-wizard';
 
@@ -136,6 +137,26 @@ describe('Match accounts', () => {
     await press('Cancel');
     await press('Discard changes');
     expect(push.mock.calls).toEqual([['/settings/accounting']]);
+  });
+
+  it('a link clicked while the matches are being saved asks too', async () => {
+    save.mockReturnValue(new Promise(() => {}));
+    await show(
+      <>
+        <a href="/elsewhere">Elsewhere</a>
+        <MappingWizard data={data as never} />
+      </>,
+    );
+    await step('Already in QuickBooks');
+    await act(async () =>
+      document.querySelector<HTMLElement>('[data-testid=map-openings] [role=checkbox]')!.click(),
+    );
+    await step('Start date and tax');
+    await press('Save and start sending');
+    expect(save).toHaveBeenCalledOnce();
+    await act(async () => document.querySelector<HTMLElement>('a[href="/elsewhere"]')!.click());
+    expect(asks()).toBe(true);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('starts every step with its whole list: a search does not follow Back or a step', async () => {

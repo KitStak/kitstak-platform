@@ -166,9 +166,10 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
   useEffect(() => {
     latest.current = state;
   }, [state]);
-  // Picking a way to start is not work yet; anything after that is, with or without a name.
+  // Picking a way to start is not work yet; anything after that is, with or without a name, until
+  // the program is made: a create that fails leaves the work on the page.
   const { leave, asking, stay, discard } = useUnsavedChanges(
-    dirty && !creating && (state.step !== 'start' || state.basics.name.trim() !== ''),
+    dirty && (state.step !== 'start' || state.basics.name.trim() !== ''),
     router.push,
   );
 

@@ -12,9 +12,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-const actions = vi.hoisted(() => ({ save: vi.fn() }));
+const actions = vi.hoisted(() => ({ save: vi.fn(), create: vi.fn() }));
 vi.mock('@/server/actions/programs', () => ({
-  createProgramAction: vi.fn(),
+  createProgramAction: actions.create,
   deleteProgramDraftAction: vi.fn(),
   saveProgramDraftAction: actions.save,
 }));
@@ -56,6 +56,36 @@ vi.mock('./wizard/step-basics', () => ({
       ))}
     </>
   ),
+}));
+vi.mock('./wizard/quick-setup', () => ({
+  QuickSetup: ({
+    state,
+    set,
+    onCreate,
+  }: {
+    state: unknown;
+    set: (update: unknown) => void;
+    onCreate: (state: unknown) => void;
+  }) => (
+    <>
+      <button
+        onClick={() =>
+          set((old: { basics: object }) => ({
+            ...old,
+            basics: { ...old.basics, name: 'Gloves', key: 'GLOVE' },
+          }))
+        }
+      >
+        Type a name
+      </button>
+      <button onClick={() => onCreate(state)}>Create</button>
+    </>
+  ),
+}));
+vi.mock('./wizard/wizard-model', async (original) => ({
+  ...(await original<object>()),
+  stepProblems: () => ({}),
+  toPayload: () => ({}),
 }));
 vi.mock('./wizard/preview-rail', () => ({ PreviewRail: () => null, ProjectedMonth: () => null }));
 
@@ -201,6 +231,18 @@ describe('New program', () => {
     await click();
     await press('Discard');
     expect(push.mock.calls).toEqual([['/projects']]);
+  });
+
+  it('still asks while the program is being made: a create that fails must not cost the work', async () => {
+    actions.create.mockReturnValue(new Promise(() => {}));
+    await show(<NewProgramWizard data={{ ...data, url: { mode: 'quick' } } as never} />);
+    await press('Type a name');
+    await press('Create');
+    expect(actions.create).toHaveBeenCalledOnce();
+    expect(reloadAsks()).toBe(true);
+    await press('Close');
+    expect(asks()).toBe(true);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('Save draft leaves once it is saved', async () => {
