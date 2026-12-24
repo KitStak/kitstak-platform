@@ -4,6 +4,176 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-054 Round two, rows that stay open
+
+December 24, 2026. What moved and what is still missing. No row is verified complete on this entry.
+
+- **UX-03.** #496, #619 and #690. `sentence-case.test.ts`, `sentence-case-settings.test.ts` and
+  `sentence-case-grids.test.ts` hold the WMS navigation, search groups, settings and the count, inventory, kit, work
+  order, return and import screens. The row asks for one set of layouts, terms and interactions in the whole suite. The
+  WMS report, rule, billing and permission grids are still in title case.
+- **ACC-08, ACC-09.** #599 and #680. An agent that built none of it read the rows of round two, and Claude reviews every
+  pull request. Rows from before round two were read only where their entry names a reviewer. `deploy/records.test.mjs`
+  checks that a verified row is named by an entry it cites, not that the entry supports it. Of 67 rows from before round
+  two that no entry named, a reviewer took ten and found several under the wrong entry. The rows of T-08 and T-10
+  now point to V-020 and V-019, and to V-004 and V-010 where those hold the proof. The other 57 were not read again.
+- **ME-10, ME-11, ME-12.** #539. `catalog.db.test.ts`, `native-catalog.db.test.ts`, `native-service.db.test.ts` (Pulse),
+  `native-department.db.test.ts` (Crew) and `native-document.db.test.ts` (Projects) prove the catalog and one consumer of
+  each kind. The rows name more consumers (`TARGET.md`), which hold no code yet (`ENTITY_REGISTRY.md`). OR-134 is open.
+- **FB-01, FB-02.** #572. `standalone-fallbacks.db.test.ts` (Projects) runs the fallbacks in pull request CI. The other
+  half of FB-01 (WMS reservations) and of FB-02 (approved Crew time) is not built. OR-116 stays open for them.
+- **AZ-03.** #522, #656 and #694. Creating a program and adding a link check the CRM record first. Links, program
+  clients, history, notices, recipe history and the export of Projects show "CRM record" to a person who cannot open the
+  record (OR-126, F-195, F-199, F-200), held by `crm-link-visibility.db.test.ts`. The larger gap: Ledger still lists every
+  CRM account without the board rule (OR-125). OR-124 and the live retest are open too.
+- **AZ-22.** #490 and #654. `sensitive-paths.test.ts` and `sensitive-rule.db.test.ts`. A few role and kiosk PIN
+  functions of Pulse and Ledger do not ask for a person themselves; only signed in screens call them today. The
+  role editors of the earlier role model and the billing manager path skip the newer rules (OR-122, OR-123).
+- **DATA-07.** #515 and #543 with F-152, F-153 and F-154. `lost-worker.test.ts`, `feed-delivery.db.test.ts` and the
+  lease tests of Crew and Pulse. The hosted lost worker check is an owner step (`INTEGRATION_MATRIX.md` 5.2, D9).
+- **DB-05.** #618 and #655. `sync-pair.db.test.ts` (Ledger) and `label-writes.test.ts` (WMS). `requireSeat` counts and
+  then writes with no lock, so two invites at once can pass the limit. `rejectSecondSubscription` and `checkout.ts` each
+  call the gateway inside a transaction. Two labels bought for one order at the same moment are both kept. Projects `closeMonth` and Ledger `draftPeriod`
+  write in a loop (`READINESS.md`).
+- **DB-09.** #583, #617, #620, #624, #631, #642 and #670. `bill-vendor.db.test.ts`, `bill-client-name.test.ts`,
+  `wage-lock.db.test.ts`, `approval-race.db.test.ts` and `sales-workflows.integration.test.ts`. A record approved before
+  its migration holds the name as of the day the migration ran. Open: OR-07, and the lines of a CRM quote.
+- **DYN-25.** #477 and #590. `scanner-gates.test.ts` and `kiosk-gates.db.test.ts`. Handheld picking is OR-109.
+- **AZ-10.** #475 and #579. `unenforced.test.ts`, `unchecked-permissions.test.ts` and `role-editor-unchecked.test.tsx`.
+  Whether to build or remove the 76 WMS keys and three others is OR-109.
+- **LIFE-05.** #451. `retention.db.test.ts`, `retention.test.ts` and `retention-words.test.ts`. An owner step: OR-117
+  and Core 0065.
+- **LIFE-06.** #451 and #462. `org-delete-paths.test.ts`, `org-delete-guard.test.ts` and `org-delete-closed.test.ts`.
+  An owner step: the tenant guard script on production.
+- **PROC-01, PROC-05.** Each waits for a person: the owner on ADR-008, and someone who opens the 15 vendor links of
+  `REFERENCE_INTELLIGENCE.md`.
+- **CORE-14, MAINT-03, MAINT-06, MAINT-07.** #544, #553, #557, #577, #580, #649, #650 and #673. `app-readers.test.ts`,
+  `route-responses.test.ts`, `api-client.test.ts` (`packages/contracts`), `api-error.test.ts` and the pinned tests of
+  each app. The rest is code that still answers or decides by hand, named in the matrix rows. Nothing blocks it.
+- **UX-01, UX-02, UX-05, UX-06.** #633, #634, #641, #644, #651, #657, #662 to #664, #671, #678 and #681.
+  `unsaved-changes.test.tsx` (`packages/ui`), `typed-work.test.tsx` (CRM, Projects), `mapping-wizard.test.tsx` (Ledger),
+  `drawer-cancel.test.tsx` (WMS) and `view-only-controls.test.tsx` per app. These rows also ask how a screen looks, which
+  pull request CI does not see. The browser suites run nightly.
+- **CORE-16, CORE-17.** #559, #573, #591, #665, #666 and #691. `documents.test.ts` and `notifications.test.ts` in the
+  packages, `files.db.test.ts` and `files.integration.test.ts`, `notices.db.test.ts`, `notifications.db.test.ts` and
+  `notifications.integration.test.ts` in the apps. Each app test also shows that the restricted login reads only its own
+  rows. The WMS uses neither service. The copies of existing rows have not run on production.
+- **MAINT-10.** #452, #505, #511, #519 and #520. `architecture.test.mjs` and the lint boundaries hold the package rules. No
+  test compares the folders with `TARGET.md`.
+
+## V-053 Round two, rows proven in pull request CI
+
+December 24, 2026. The rows below move to VERIFIED COMPLETE. Every test named here is on `main` and runs in the pull
+request CI job of its app or in `packages`, unless the entry says otherwise. The coordinator read each diff and ran
+the suites of all apps and the shared packages on the merged tree before the merges. No database was migrated and
+nothing ran against production.
+
+**Independent review.** An agent started fresh, that wrote none of this, read each row against its wording, the tests
+and real pull request CI logs on `aed80aeb` (ADR-019). It ran no tests and checked nothing on production. It refused
+UX-03, ME-10, ME-11 and ME-12, and asked for a stated limit on most of the others. Those four, FB-01 and FB-02 are in
+[V-054](#v-054-round-two-rows-that-stay-open), and the limits it named are written below. A second agent read DYN-14,
+DYN-19, ACC-09, PROC-04 and a sample of the rest on `a9966607`. It confirmed DYN-14 with limits and refused DYN-19. The same agent read #697
+on `1700ef29` with its CI logs, and UX-09 and LIFE-04 again after #672 and #682. It accepted all three with the limits below.
+
+- **MOD-06.** #537. `packages/billing/src/server/subscription-history.db.test.ts` walks a workspace through adding,
+  trial end, removal and return, and compares every seeded record and the ids of `core.entitlements` with the first
+  copy after each step. With `customer-delete-guard.db.test.ts` and `master-delete-guard.db.test.ts` (Core 0064 and
+  0071, #447, #560). Limits: the WMS record in the
+  first test is a table made by the test, and its plan gate is built there with `createPlanGate`. The gates of the apps
+  have their own tests.
+- **AZ-21.** #456 and #677. `registry.test.ts`, `wrappers.test.ts`, `golden.test.ts` and `inline-role-checks.test.ts`
+  in `packages/permissions/test`, with one list per app in `role-names/`. Limits: pages, screens and shared packages are not read (`packages/*-bridge/src/access.ts`
+  compares roles), 138 role name comparisons remain on the lists, 51 of them access rules with no permission id, and a
+  role name in a `switch` or compared through a constant is not found.
+- **AZ-23.** #470, #561, #563 and #564. The revocation tests of all seven apps, with `sse.test.ts`,
+  `revocation.integration.test.ts` and `admin-token-auth.test.ts` in the CRM. Limit: the MCP server uses one shared
+  read role.
+- **CFG-10.** #508 and #667. `role-contract.test.ts` in all seven apps, the `scoped-users` tests, `revocation.db.test.ts`
+  (Pulse, Crew, Ledger, Projects), `other-workspace.db.test.ts` (Pulse, Ledger), `cron-secret.test.ts` and
+  `search-hints-scope.db.test.ts` (Portal). Limits: only the role contract runs in all seven apps, N-3 and N-4 rest on the matrix
+  suite and the N-2 screens on the nightly, field access is proven through the money sight roles, N-15 covers the earlier
+  role path, the Pulse N-8 test replaces the
+  plan answer, and the search scope test uses organization roles only.
+- **DATA-01, DB-07.** #447 and #560. `master-writers.test.ts` pins one Core writer set per master table, and the two
+  delete guard tests above refuse each kind of reference. Limit: `wms.products`, `pm.program_variants`, `pulse.items`,
+  `crew.skills` and `pulse.invoice_collections` hold a Core id with no foreign key, and a WMS client id equals its Core
+  customer id with none, so no guard sees them.
+- **DB-08.** #461, #547, #551, #571 and #618. `item-concurrency.integration.test.ts` (CRM),
+  `task-concurrency.db.test.ts` (Projects), `two-writers.db.test.ts` (Ledger) and `role-editor.db.test.ts` (Portal),
+  with the stale version cases of `products-commands.test.ts` and `po-lifecycle.test.ts` (WMS),
+  `production-day.db.test.ts` (Pulse), `schedule.db.test.ts` and `people.db.test.ts` (Crew). Accepted: of two CRM edits
+  of the same field at once, the last one wins with no warning (`READINESS.md` 9.2).
+- **DYN-13.** #586, #601 and #608. `shell-menus.test.tsx` (Projects), `top-bar.test.tsx` (Crew, Pulse, Ledger) and
+  `menus-by-role.test.tsx` (CRM, WMS) render the menus once per role. Limits: the
+  Projects navigation is one list for everyone, and only its create entries read the plan.
+- **DYN-16.** #525, #538, #541, #555 and #586. `create-menu.test.ts`, `quick-add-doors.test.ts`,
+  `move-targets.test.ts`, `palette-rules.test.ts` and `shell-menus.test.tsx`, all in Projects, the app the row was open for. On
+  a view only plan New task, New build and Invite stay offered and are refused by the server, which is pinned.
+- **DYN-18, DYN-21, DYN-23.** #475 for the WMS and #575 for the other six apps. `gates.db.test.ts` in Portal,
+  Projects, Pulse, Crew and Ledger and `gates.integration.test.ts` in the CRM call the real route handlers and server
+  actions on a migrated database. The test
+  names start with their row id. Limits: a few lists, workflows and reports per app stand for the rest, and the Portal
+  has no plan gate, so its cases cover the role only.
+- **DYN-14.** #481, #570, #584, #592 and #687. `role-pages.db.test.ts` opens Home on a database per role in Pulse and
+  Projects. In Crew and Ledger `home.db.test.ts` tests the read behind Home, not the page. `personal-access.integration.test.ts`
+  (CRM) and `dashboard-permissions.test.ts` (WMS) test the reads behind theirs. Limits: Ledger tests one figure, "You
+  owe", in an empty workspace with a stubbed custom role. The CRM dashboards are covered under DYN-23. A test sees what
+  the page or the read returns, not what a nested server component reads by itself.
+- **DYN-19.** #646, #687, #688 and #697. `record-pages.db.test.ts` (Crew, Ledger, Pulse, Projects),
+  `record-pages.integration.test.ts` (CRM) and `record-pages.test.ts` (WMS) open every page with a value in its address:
+  6, 18, 13, 30, 11 and 24 pages. A person without the right gets nothing of the record, a control with it does, and a
+  missing record is answered as missing. A list per app fails on a page that is not in it. Limits: 15 Projects pages
+  and some CRM and WMS reads prove the refusal, not what the control sees. Not tested: the Portal invoice page without
+  the billing right, a WMS record of another warehouse or client for every record type, the secondary routes of a
+  screen, and page titles. Records opened by a query or in a drawer are not on the lists.
+- **DYN-27.** #458 and #540. `print-export-rules.test.ts` covers the WMS print, label and document routes, with
+  `export-rules.integration.test.ts` (CRM), `approvals.db.test.ts` (Crew) and `print-template-scope.test.ts` for the
+  customer rule (F-162, F-169, F-171, F-172). Limits: the cross customer case is tested on some WMS routes, not on the
+  shipping, packing and return labels, and the Ledger and Portal PDFs are not part of this entry.
+- **EVT-04.** #515, #549, #569, #581 and #648. `inbox-recovery.db.test.ts` (Portal), `delivery-operations.db.test.ts`
+  (`packages/db`), `parked.db.test.ts` in Crew, Pulse, Ledger and Projects and `parked.integration.test.ts` in the CRM.
+  Retry and Dismiss stay in Portal, and the lists inside the apps only read. The WMS has no list, because Portal takes
+  its feeds in. The 30 day limit is off until `KITSTAK_PARKED_LIMIT=1`, which waits for the tenant guard script.
+- **EVT-06.** #607. `invoice-events.db.test.ts` (Ledger) and `invoice-paid-events.db.test.ts` (Pulse) are the seventh
+  event. The other six are in [V-042](#v-042-interface-and-event-rows) and
+  [V-050](#v-050-work-order-receiving-and-production-events). No Pulse screen shows the collected amount yet.
+- **FB-06.** #572 and #682. `standalone-fallbacks.db.test.ts` in Projects and Ledger runs with Pulse in full, view only,
+  locked and absent. The Ledger one reads the amounts of a posted entry. This answers OR-116 for this row.
+- **LIFE-01.** #546. Limit: the optional processing of history is built for some flows only
+  (`SUBSCRIPTION_LIFECYCLE.md`). `first-activation.db.test.ts` (Pulse, Projects), `first-activation.test.ts` (WMS) and
+  `setup-model.test.ts` (Portal), with the Crew `setup.db.test.ts`, the Ledger `first-activation.db.test.ts` and the
+  CRM `default-workspace.integration.test.ts` that were there.
+- **LIFE-04.** #494, #507, #531, #568, #670, #674, #676 and #682 (`export-offer.pages.test.tsx`, Portal). `export-everything.integration.test.ts` (CRM),
+  `export-everything.test.ts` and `everything-tables.test.ts` (WMS), `export-everything.db.test.ts` (Projects, Pulse,
+  Crew, Ledger), `export-readme.test.ts` (Pulse) and `data-export.test.ts` (Portal). The CRM, Projects, Crew and Ledger
+  downloads were also tried on a protected Preview with more than 4.5 MB, the Pulse one was not. Not tested: a file near
+  the 3.5 GB limit. The links in Portal Billing show no message when a download is refused. The link on Billing
+  home in the recovery period is tested as a rule, not on the page. The plan and cancel pages are tested with the CRM
+  and WMS only, and with sign in, the plan read and the forms stubbed.
+- **UX-04.** #486, #502, #554, #555, #566 and #621. `palette-actions.test.ts` and `mobile-nav.test.tsx` (Crew, Pulse,
+  Ledger), `shortcuts.test.ts` (Ledger), `palette-rules.test.ts` (Projects), `shell-access.test.tsx` (CRM) and
+  `goto-shortcuts-access.test.tsx` (WMS), each with a case per role. Limits: only Projects also reads the plan,
+  Ledger decides not to, and the controls inside pages are other rows.
+- **UX-08.** #497, #585, #588, #593 and #622. `offers.test.ts` (Projects), `reports-for.test.ts` (Ledger),
+  `rule-kinds.test.ts` (Pulse) and `coming-soon.test.ts` (CRM and WMS), which searches for that phrase. The Crew change of
+  #497 has no test.
+- **UX-09.** #446, #449, #492, #499, #517, #562, #574, #589, #605, #623 and #672. `entity-panel.test.ts` and
+  `entity-panel.test.tsx` cover the contract and the component. Each host covers a person with and without access:
+  `customer-panel.db.test.ts` and `project-panel.db.test.ts` (Projects), `panels.test.ts` and
+  `client-reads.db.test.ts` (WMS), `account-panel.integration.test.ts` (CRM), `panels.db.test.ts` (Ledger, Crew) and
+  `client.db.test.ts` (Pulse). A section with no read in its host is left out, not shown empty: Pulse labor and
+  Projects work of a person, the Crew site of a facility and Ledger billing of a project in every app, CRM and
+  Warehouse of a customer in Ledger and Pulse, Financials and Profit of a customer in Projects, Purchasing of a
+  vendor in Ledger and Crew, and Payables of a vendor in the WMS and Crew. The WMS product, vendor and facility panels are
+  tested on stubbed reads.
+- **PROC-04.** A reviewer compared the merge dates with figure 9 of the brief. The audit, the roadmap (#214) and the design
+  documents (#226 to #229, #231 to #233) merged on December 11, before the code of T-06 to T-14. Shared permissions,
+  entities, capabilities and events merged before most of the app consolidation of December 23. Not in the order of the
+  figure: capabilities (#308) before the entity code, events (#387) and the configuration checks (#410 to #421) before
+  the shared services were done, and some Projects features (#385, #440 to #442) in between. The owner accepted the order as it was on December 24, 2026 (ADR-030).
+- **PROC-03, PROC-06.** #599. `deploy/records.test.mjs` reads `packages/README.md` against the code and the sixteen
+  deliverables against the brief. PROC-03 is held for whole packages, not for each export inside one.
+
 ## V-052 Final reports of four streams
 
 December 23, 2026. The final reports of the T-13, T-25, Core shared services and T-17 with T-04 streams, read
@@ -789,8 +959,8 @@ suites and did not run per PR. The last nightly run was on `4d9fb3f7`, before th
   S-6 and several negative cases, as [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md) section 4.4 lists. The
   four large WMS roles are sampled, with the total pinned.
 - **T-20 · AZ-21.** #456 `462b98e8`. `registry.test.ts`, `wrappers.test.ts`, `golden.test.ts` and
-  `inline-role-checks.test.ts` in `packages/permissions/test`. The 260 role name comparisons are frozen, not
-  moved. The scan test timed out on `main` under load and #523 `67eb58ab` (F-139) fixed it.
+  `inline-role-checks.test.ts` in `packages/permissions/test`. The 260 role name comparisons were frozen, not
+  moved. The lists are now per app, in `packages/permissions/test/role-names/`. The scan test timed out on `main` under load and #523 `67eb58ab` (F-139) fixed it.
 - **T-21 · DB-05, DB-08.** #457 `fcca7c3e`, #461 `a35e1080`, #465 `24d6ecbc`, #466 `791d4129`, #467 `d0ac1a2f`,
   #474 `a9ba9ff3` and the audit #476 `487d066a`. `packages/billing/src/server/atomic-writes.db.test.ts`, the
   "DB-05:" tests in Ledger `sync.db.test.ts` and `projects-tasks.db.test.ts`, Pulse and Projects
@@ -1034,6 +1204,8 @@ service grants before any future rollout. Production remains on hold.
 
 ## V-030 Subscription configurations
 
+Matrix rows with their proof here: MOD-01, MOD-02, MOD-04, MAINT-05, MAINT-08, CFG-01, CFG-02, CFG-03, CFG-04, CFG-05, CFG-06, CFG-07, CFG-08, ACC-01. The note of each row holds the detail that this entry does not spell out.
+
 December 18, 2026. T-07. [CI on `4c2fd9dc`](https://github.com/KitStak/kitstak-platform/actions/runs/50238751981). See the [evidence index](evidence/subscription-configurations/T-07.md).
 [PR 410](https://github.com/KitStak/kitstak-platform/pull/410) at `f18c909c` merged as `0cbae451`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50200749507).
 [PR 411](https://github.com/KitStak/kitstak-platform/pull/411) at `c9c8b381` merged as `b57f18d2`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50211448897).
@@ -1060,6 +1232,8 @@ December 18, 2026. T-07. [CI on `4c2fd9dc`](https://github.com/KitStak/kitstak-p
   Production enforcement stays with T-27.
 
 ## V-029 Package boundaries
+
+Matrix rows with their proof here: MAINT-05, with V-030.
 
 December 18, 2026. T-22, MAINT-09. [PR 409](https://github.com/KitStak/kitstak-platform/pull/409) at `34a1d0af` merged as `c92994bf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50200610524).
 See the [boundary checks](evidence/platform-core/T-22.md). The uncached package lint job enforces the rules.
@@ -1143,6 +1317,8 @@ See the [activation plan](ENTITLEMENT_ACTIVATION.md). Enforcement in production 
 
 ## V-025 Verification harness
 
+Matrix rows with their proof here: ACC-03. The note of each row holds the detail that this entry does not spell out.
+
 December 17, 2026. T-00. [PR 397](https://github.com/KitStak/kitstak-platform/pull/397) at `a53c49fe` merged as `beef9852`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50123250922).
 [PR 399](https://github.com/KitStak/kitstak-platform/pull/399) at `6396cb95` merged as `e49c87d3`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50126055629). See the [evidence index](evidence/platform-core/T-00.md).
 
@@ -1204,6 +1380,8 @@ bundle includes the browser captures, filtered test results and CI receipts.
   The screenshots cover synthetic data. No payroll export, shipment dispatch or production release.
 
 ## V-023 Application capabilities
+
+Matrix rows with their proof here: CAP-02, CAP-03. The note of each row holds the detail that this entry does not spell out.
 
 December 17, 2026. T-09 under DIRECTIVE §6.6. [PR 394](https://github.com/KitStak/kitstak-platform/pull/394) at `2e1b502d` merged as `df3dadaf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50093066372).
 
@@ -1296,6 +1474,8 @@ The workflow change leaves the application source, database settings and tests u
 
 ## V-019 Canonical entities
 
+Matrix rows with their proof here: DATA-02, DATA-03, DATA-04, DATA-08, CORE-11, CORE-13, MAINT-01, ME-02, ME-03, ME-04, ME-05, ME-06, ME-07, ME-08, ME-09, DOM-04, DOM-05, DOM-07, DOM-08, DB-02, DB-03, DB-04. The note of each row holds the detail that this entry does not spell out.
+
 December 16, 2026. T-10. [Integrated run and PRs](#v-018-integrated-preview).
 The [task evidence](evidence/cross-application/T-10.md) covers registry writers, link integrity and recovery.
 Independent reviewers checked the adapter boundary and the signed-in Pulse screens. Crew owns worked hours
@@ -1313,6 +1493,8 @@ Evidence files include `ci-http/entity-restore.png`, `ci-http/devices.png`, `ci-
 and `ci-http/crm-reader-proof.png`. The first and last capture technical results.
 
 ## V-020 Central authorization
+
+Matrix rows with their proof here: CORE-02, CORE-03, CORE-04, CORE-07, CORE-10, CORE-18, DYN-03, DYN-04, DYN-05, DYN-06, DYN-15, DYN-17, DYN-20, DYN-26, AZ-01, AZ-02, AZ-05, AZ-06, AZ-07, AZ-08, AZ-09, AZ-11, AZ-12, AZ-13, AZ-14, AZ-15, AZ-17, AZ-20. The note of each row holds the detail that this entry does not spell out.
 
 December 16, 2026. T-08. [Integrated run and PRs](#v-018-integrated-preview).
 At `371e22d0`, both assignment readers agreed across 98 configurations, with 5,111 passing and 1,651 inapplicable
@@ -1744,6 +1926,8 @@ remaining money boundaries before closure.
 
 ## V-010 Pulse-first enrollment and Preview retest
 
+Matrix rows with their proof here: ME-07. The note of each row holds the detail that this entry does not spell out.
+
 December 14, 2026. Protected Driftwood Preview only. [Core 0035 checks](https://github.com/KitStak/kitstak-platform/pull/357/checks)
 and [quote receiver checks](https://github.com/KitStak/kitstak-platform/pull/356/checks).
 
@@ -1986,6 +2170,8 @@ The Preview migrations below were checked against their journals. Production che
 - [T-23 Warehouse bill delivery](evidence/cross-application/T-23.md). Local bridge, rollback, concurrent claim and restricted role tests passed. Preview Core 0030 and Ledger 0021 matched journal hashes. In a rolled back probe ledger_app locked and updated its own delivery only and could neither see nor update the other tenant. Off by default. Verify deployed WMS insert privileges, enable Ledger before WMS, then prove a real Preview delivery and replay. Other event families, retention and recovery UI remain open.
 
 ## V-004 T-10 reconciliation and directory
+
+Matrix rows with their proof here: ME-04, ME-05, ME-06, ME-07, ME-08, DOM-08. The note of each row holds the detail that this entry does not spell out.
 
 December 13, 2026 (Chicago). This entry supersedes the open snapshot counts in V-003.
 

@@ -47,8 +47,9 @@ Core 0071 does the same for the two other masters whose delete still cascaded. A
 `core.catalog_entries` while a service, department or document uses the code
 (`catalog_entry_still_referenced`). `packages/db/src/master-delete-guard.db.test.ts` reads every foreign
 key into a Core master and fails when a new one would remove or blank the pointing row without a guard.
-Four columns hold a Core item id with no foreign key, so no guard sees them: `wms.products`,
-`pm.program_variants`, `pulse.items` and `crew.skills` (`core_item_id`). No application deletes an item.
+Some columns hold a Core id with no foreign key, so no guard sees them: `core_item_id` in `wms.products`,
+`pm.program_variants`, `pulse.items` and `crew.skills`, `pulse.invoice_collections`, and the client ids in the
+warehouse schemas. No application deletes an item.
 
 WMS creates a supplier and its source link in the warehouse transaction. A duplicate company name
 requires review. A linked vendor displays the current Core company name. The warehouse keeps its
@@ -262,7 +263,7 @@ compliance matrix keeps DB-02 INCONSISTENT. The target is the core id per master
 - **Id and cross-app key:** `core.catalog_entries.id` (uuid) and the code. `core.catalog_bindings` points a Crew person at a code. Labor classes still link by `crew.labor_classes.pulse_labor_class_id`, else the same code
 - **Validation:** Central, in `writeCatalog`: the code is trimmed and upper cased and must match `^[A-Z0-9][A-Z0-9_.-]{0,63}$`, the name is 1 to 160 characters, and the pair (organization, kind, code) is unique. A binding must name a code of the same organization and kind, and a trigger refuses a new binding to an archived code (Core 0033)
 - **Lifecycle:** Archive and restore only; `writeCatalog` never deletes. An archived code stays reserved, restores under the same id, and keeps the bindings it had. Every save carries the version it read, and a stale version is refused (`Catalog version conflict`)
-- **History and audit:** `core.catalog_history` gets one row per save with the version, the actor, the name and the archived flag. The binding row holds who set it and when. Crew writes no activity line that names the old and new department code
+- **History and audit:** `core.catalog_history` gets one row per save with the version, the actor, the name and the archived flag. The binding row holds who set it and when. Crew logs each department change of a person with the old and new code (F-150)
 - **Gaps:** Projects, Pulse and Ledger do not bind. Crew people with no department code need a person's choice (OR-106). P-7
 
 #### Documents (ME-12)

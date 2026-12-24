@@ -1,5 +1,12 @@
 # Roadmap
 
+## December 24 checkpoint
+
+Round two is merged. The December 23 list below is kept as it was written, and parts of it are done since: payment
+events to Pulse, the export streams, shared files in four apps, shared notifications in five and the record page
+tests. What remains per row is in [V-054](VERIFICATION.md#v-054-round-two-rows-that-stay-open) and in section 22 of
+[`FINAL_VERIFICATION_REPORT.md`](FINAL_VERIFICATION_REPORT.md).
+
 ## December 23 implementation checkpoint
 
 The fan-out merges of December 22 to 23 landed slices of the tasks below. No task closes on them. Each still owns
@@ -79,8 +86,8 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
       on production.
 
 Rows with no task also moved. The nine structural rows and DYN-12 are verified complete, and DYN-18, DYN-21 and
-DYN-23 are implemented (#445, #475). DYN-25, DYN-27 and AZ-10 are partial with the owner decisions named in the
-matrix (#458, #475, #477). AZ-03 stays partial after F-137 (#522): Ledger and the WMS still read CRM accounts
+DYN-23 are implemented (#445, #475). DYN-25, DYN-27 and AZ-10 were partial then, with the owner decisions named
+in the matrix (#458, #475, #477). The matrix has their status today. AZ-03 stays partial after F-137 (#522): Ledger and the WMS still read CRM accounts
 without the board rule.
 
 See [V-035](VERIFICATION.md#v-035-structural-architecture-tests),

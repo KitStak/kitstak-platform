@@ -62,6 +62,34 @@ test('ACC-09: every verified row names its evidence, and every V and T id in the
   }
 });
 
+const OPEN_ROWS = /No row is verified complete on this entry/;
+
+test('ACC-09: a verified row is named by the evidence entry it cites', () => {
+  const entries = new Map(
+    doc('VERIFICATION.md')
+      .split(/^(?=## V-\d+)/m)
+      .filter((part) => part.startsWith('## V-'))
+      .map((part) => [/^## (V-\d+)/.exec(part)[1], part]),
+  );
+  const names = (entry, id) => {
+    if (new RegExp(`\\b${id}\\b`).test(entry)) return true;
+    const [, family, number] = /^(.+)-(\d+)$/.exec(id);
+    return [...entry.matchAll(new RegExp(`${family}-(\\d+) to ${family}-(\\d+)`, 'g'))].some(
+      ([, from, to]) => Number(from) <= Number(number) && Number(number) <= Number(to),
+    );
+  };
+  const unnamed = matrixRows
+    .filter(({ status }) => status === 'VERIFIED COMPLETE')
+    .filter(({ id, rest }) => {
+      const cited = [...rest.matchAll(/\[(V-\d+)\]/g)].map(([, v]) => v);
+      // An entry about open rows names them, but it verifies none.
+      const proof = cited.map((v) => entries.get(v) ?? '').filter((entry) => !OPEN_ROWS.test(entry));
+      return !proof.some((entry) => names(entry, id));
+    })
+    .map(({ id }) => id);
+  assert.deepEqual(unnamed, []);
+});
+
 test('ACC-09: every file linked from the architecture records exists', () => {
   const broken = [];
   for (const name of readdirSync(join(root, DOCS)).filter((file) => file.endsWith('.md')))

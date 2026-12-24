@@ -5,6 +5,20 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 23 to 24, 2026. Round two and the final report
+
+One hundred and sixty-four pull requests were merged to `main` after #536, from `5b3f68c5` to `88c703b8` (#697). They finished the
+open slices of the rows, fixed what the work found, and added the tests a second review asked for. `git log` has the
+list. The rows they proved are in [V-053](VERIFICATION.md#v-053-round-two-rows-proven-in-pull-request-ci), the rows that stay open in
+[V-054](VERIFICATION.md#v-054-round-two-rows-that-stay-open), and the bugs in [`MASTER_FIX_LIST.md`](../MASTER_FIX_LIST.md). The matrix counts
+148 of 182 rows verified complete, 14 implemented and 20 partial. None is missing.
+
+The nightly run 51502619965 passed on `e5b1fcfc`. After it only tests and records changed. The final report is
+[`FINAL_VERIFICATION_REPORT.md`](FINAL_VERIFICATION_REPORT.md). It is written and not accepted. Nothing of round one or two is deployed.
+
+**Where to resume.** With the release steps in [`OWNER_REVIEW.md`](OWNER_REVIEW.md), the owner decisions in section 22 of the
+report, and then the rows it lists as unresolved.
+
 ### December 22 to 23, 2026. Fan-out merges
 
 Eighty-one fan-out PRs and five test fixes were squash merged to `main` after #444, from `ce228c1d` (#459) to

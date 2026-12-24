@@ -479,3 +479,18 @@ budgets for refusals and dry runs. See [V-031](VERIFICATION.md#v-031-organizatio
 Do not infer an absence of attempts from gaps. Pre-authentication and unverified targets remain unattributed.
 An unavailable audit service must preserve the original refusal. Process-local limits alone would reset on
 restart and vary across replicas, so PostgreSQL coordinates the budgets across services.
+
+## ADR-030: The build order of the program is accepted as it was
+
+**Status** Decided December 24, 2026 by the owner (OR-146). PROC-04.
+
+**Context** The brief asks for the shared foundation before the individual apps, in the order of its figure 9. An
+independent reviewer compared that order with the merge dates. The audit, the design documents and most of the shared
+foundation came first, but not step by step: capabilities merged before the entity code, events and the configuration
+checks before the shared services were done, and some Projects features in between
+([V-053](VERIFICATION.md#v-053-round-two-rows-proven-in-pull-request-ci)).
+
+**Decision** The order in which the work was done is accepted. Nothing is rebuilt to follow the figure.
+
+**Consequences** PROC-04 is complete with this accepted difference. The shared services that are still partial stay
+open under their own rows (CORE-14 to CORE-17).
