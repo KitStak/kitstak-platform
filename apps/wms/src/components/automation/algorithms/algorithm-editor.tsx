@@ -39,7 +39,7 @@ import {
 } from '@/lib/grid-defs/integrations/algorithms';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -749,9 +749,10 @@ function EditorBody({
               </Button>
             </DisabledReason>
             <div className="flex gap-2">
-              <Button variant="secondary" className="flex-1" onClick={() => router.push(backHref)}>
+              {/* A link, so the page's unsaved changes guard asks before it leaves. */}
+              <Link href={backHref} className={cn(buttonVariants({ variant: 'secondary' }), 'flex-1')}>
                 Cancel
-              </Button>
+              </Link>
               {!isEdit && step === 'info' ? (
                 <Button variant="primary" className="flex-1" onClick={next} disabled={readOnly}>
                   Next

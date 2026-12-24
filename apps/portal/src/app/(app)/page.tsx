@@ -29,6 +29,7 @@ import { CreateOrgForm } from '@/features/launcher/create-org-form';
 import { LogoMark } from '@/features/shell/logo';
 import { firstNameOf, pickGreeting } from '@/lib/greetings';
 import { buildSearchHints } from '@/lib/search-hints';
+import { searchHintAccess } from '@/server/search-hint-access';
 import { getSearchHintNames } from '@/server/search-hints';
 import { crewTileTagline } from '@/lib/crew-tile';
 import { crewShowsWeeksToApprove, launcherTiles } from '@/lib/launcher-access';
@@ -281,12 +282,13 @@ export default async function LauncherPage() {
       ? getProjectsCardCounts(activeOrg.id, { role: projectsRole, userId: session.user.id })
       : null,
     controls.search
-      ? getSearchHintNames(activeOrg.id, {
-          directory: await portalAllows(activeOrg, session.user.id, 'core.org.update'),
-          pulse:
-            live('pulse') &&
-            (grants.get('pulse')?.some((a) => a.permissions.includes('pulse.workspace.read')) ?? true),
-        })
+      ? getSearchHintNames(
+          activeOrg.id,
+          await searchHintAccess(activeOrg, session.user.id, {
+            live: live('pulse'),
+            grants: grants.get('pulse'),
+          }),
+        )
       : null,
     live('crew') ? crewTagline(activeOrg.id, crewShowsWeeksToApprove(roles)) : null,
     live('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,

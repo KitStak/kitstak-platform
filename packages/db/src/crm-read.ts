@@ -9,8 +9,6 @@ import { isUuid, queryRows, sqlUuidList, type Executor } from './programs/execut
 export const crmRead = {
   accountRows: (orgId: string) =>
     sql`(select id,org_id,board_id,parent_item_id,name,updated_at,archived_at,deleted_at from crm.items where org_id=${orgId}::uuid)`,
-  accountBoards: (orgId: string) =>
-    sql`(select id,org_id,kind,deleted_at from crm.boards where org_id=${orgId}::uuid)`,
   items: (orgId: string) =>
     sql`(select id,org_id,board_id,group_id,parent_item_id,name,values,created_at,updated_at,archived_at,deleted_at from crm.items where org_id = ${orgId}::uuid)`,
   boards: (orgId: string) =>
@@ -113,6 +111,16 @@ export function crmVisibleBoards(viewer: Pick<CrmBoardViewer, 'orgId' | 'userId'
      where w.id = b.workspace_id and w.org_id = b.org_id
        and (w.kind = 'open' or exists (select 1 from ${crmRead.workspace_members(orgId)} wm where wm.workspace_id = w.id and wm.org_id = w.org_id and wm.user_id = ${userId}::uuid)))`;
   return sql`${base} and (${boardMember} or (b.privacy = 'main' and ${workspaceVisible}))`;
+}
+
+/**
+ * May this person change items on a board they can see? The CRM's own rule, called by the CRM
+ * (`canWrite` in apps/crm/src/server/services/access.ts) and by sibling servers that write to an account.
+ * `boardRole` is the person's row in `crm.board_members`, null without one. It comes on top of
+ * the `crm.items.write` permission.
+ */
+export function crmBoardAllowsWrite(who: { readonly admin: boolean; readonly boardRole: string | null }) {
+  return who.admin || who.boardRole !== 'viewer';
 }
 
 /** No positional guesses when a deal has multiple or malformed account references. */

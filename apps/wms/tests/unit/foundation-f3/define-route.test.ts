@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { dbAll } from '@/server/db/sql';
@@ -196,6 +198,30 @@ describe('defineRoute', () => {
     const body = await json(res);
     expect(body).toMatchObject({ success: true, meta: { total: 2, page: 1, pageSize: 300 } });
     expect(res.headers.get('x-request-id')).toBeTruthy();
+  });
+
+  // CFG-10, N-6 (CONFIGURATION_MATRIX.md 4.3): the WMS has its own API users and no platform tokens.
+  it('N-6: a bearer token is not a way in, and no WMS code reads platform API tokens', async () => {
+    const headers = {
+      host: 'localhost:3000',
+      origin: BASE,
+      authorization: `Bearer ks_pat_${'a'.repeat(43)}`,
+    };
+    const call = async (extra: Record<string, string> = {}) =>
+      (await listRoute(new NextRequest(`${BASE}/api/x`, { headers: { ...headers, ...extra } }))).status;
+    expect(await call()).toBe(401);
+    expect(await call({ cookie: await cookieFor(current.ids.admin) })).toBe(200);
+    // This database has no token table, so a live token is ruled out in the code: nothing looks one up.
+    const src = join(process.cwd(), 'src');
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+    expect(files.length).toBeGreaterThan(100);
+    expect(
+      files.filter((f) =>
+        /api-tokens?\b|api_tokens|agent-endpoint|isPlatformBearer|ks_pat_/.test(
+          readFileSync(join(src, f), 'utf8'),
+        ),
+      ),
+    ).toEqual([]);
   });
 
   it('attributes missing profile and warehouse refusals only to the verified active membership', async () => {

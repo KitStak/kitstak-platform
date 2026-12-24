@@ -243,11 +243,12 @@ test.describe('stations & returns', () => {
     await expect(picker).toBeHidden();
     await expect(page.getByText(target!.code).first()).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.getByText(/units? selected/)).toBeVisible();
-    if (await page.getByText(/^0 units selected/).isVisible()) {
+    // "0 selected.", then "2 Each selected."
+    await expect(page.getByText(/^\d.* selected\./)).toBeVisible();
+    if (await page.getByText(/^0 selected\./).isVisible()) {
       // Next validates on click: with nothing selected the wizard stays on the Items step.
       await page.getByRole('button', { name: 'Next', exact: true }).click();
-      await expect(page.getByText(/^0 units selected/)).toBeVisible();
+      await expect(page.getByText(/^0 selected\./)).toBeVisible();
       await page
         .getByRole('checkbox', { name: /^Return / })
         .first()
@@ -255,7 +256,7 @@ test.describe('stations & returns', () => {
     }
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.getByText(/^[1-9]\d* units? selected/)).toBeVisible();
+    await expect(page.getByText(/^[1-9].* selected\./)).toBeVisible();
     // A customer return reason is required on every selected line.
     for (const reason of await page.getByRole('combobox', { name: /^Return reason for / }).all()) {
       if (!(await reason.isEnabled())) continue;
@@ -352,7 +353,7 @@ test.describe('stations & returns', () => {
     await page.getByRole('button', { name: 'Change status' }).first().click();
     const modal = page.getByRole('dialog');
     await expect(modal.getByRole('radio', { name: /Completed/ })).toBeDisabled({ timeout: 30_000 });
-    await expect(modal.getByRole('radio', { name: /In Transit/ })).toBeEnabled();
+    await expect(modal.getByRole('radio', { name: /In transit/ })).toBeEnabled();
     await expect(modal.getByRole('radio', { name: /Cancelled/ })).toBeEnabled();
     await modal.getByRole('button', { name: 'Cancel' }).click();
 

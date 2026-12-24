@@ -25,6 +25,7 @@ import { getImportBatch, listImportBatches } from '@/server/domain/setup-import'
 import { isDomainError } from '@/server/errors';
 import { ledgerPage } from '@/server/page';
 import { routes } from '@/lib/routes';
+import { ExportEverythingLink } from './export-everything-link';
 import { ImportCommit } from './import-commit';
 import { ImportUpload } from './import-upload';
 
@@ -304,13 +305,12 @@ export async function ExportPage() {
       subtitle="Download your Ledger data as CSV files. Lists and documents read back in through Import with every row unchanged."
       width="narrow"
       actions={
-        <DownloadLink
+        <ExportEverythingLink
           href="/api/v1/export/everything.zip"
           icon={<FileArchive aria-hidden className="size-4" />}
-          testId="export-everything"
         >
           Download everything
-        </DownloadLink>
+        </ExportEverythingLink>
       }
     >
       <div className="flex flex-col gap-4">

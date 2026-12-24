@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { BlockedPage } from '@/features/people/blocked';
+import { ExportEverythingLink } from './export-everything-link';
 import { mayExportEverything } from '@/server/domain/export-everything';
 import { personFormOptions } from '@/server/domain/people';
 import { pageFor } from '@/server/page';
@@ -63,14 +64,13 @@ export async function ExportPage() {
               them. It also works while your plan is view only. Pay and private files are in it only when your
               role shows them.
             </p>
-            <a
+            <ExportEverythingLink
               href="/api/v1/export/everything.zip"
+              icon={<Download aria-hidden className="size-4" />}
               className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-fg hover:bg-primary-hover"
-              data-testid="export-everything"
             >
-              <Download aria-hidden className="size-4" />
               Export everything
-            </a>
+            </ExportEverythingLink>
           </Panel>
         ) : null}
       </div>

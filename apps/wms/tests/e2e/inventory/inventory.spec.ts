@@ -506,7 +506,7 @@ test.describe('inventory transfers', () => {
       const drawer = page.getByRole('dialog').filter({ hasText: 'New Quantity' });
       await drawer.getByRole('button', { name: 'More information' }).first().hover();
       await expect(
-        page.getByText('Setting the quantity to 0 will delete this inventory record.').first(),
+        page.getByText('Setting the quantity to 0 will delete this inventory line.').first(),
       ).toBeVisible();
       await page.mouse.move(0, 0);
       await expect(page.getByRole('tooltip')).toHaveCount(0);
