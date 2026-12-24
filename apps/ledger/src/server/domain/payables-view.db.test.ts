@@ -176,7 +176,7 @@ describe.skipIf(!ready)('the books without the payables right (F-212)', () => {
     });
     for (const table of ['bills', 'bill_payments', 'expenses'])
       for (const row of await org.query<{ number: string | null }>(
-        `select number from ledger.${table} where org_id = $1`,
+        `select number from ledger.${table} where org_id = $1 order by number`,
         [org.orgId],
       ))
         if (row.number) numbers.push(row.number);
