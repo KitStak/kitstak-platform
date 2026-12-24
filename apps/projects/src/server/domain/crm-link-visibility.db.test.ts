@@ -11,7 +11,10 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { unzip } from '@/test/unzip';
 import { db } from '@/server/db';
 import type { DomainContext } from './_shared';
+import { crmNameReaders } from '@/server/integrations/crm-viewer';
+import { customerPulse } from '@/server/integrations/customer-pulse';
 import { drainIntegrationEvents } from '@/server/integrations/events';
+import { listRecordTriggers } from '@/server/integrations/record-triggers';
 import { listProjectActivity, listTaskActivity } from './activity';
 import { createAutomation } from './automations';
 import { exportEverything } from './export-everything';
@@ -284,6 +287,9 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
       ]);
       const added = await reads({ ...reader });
       for (const list of linksOf(added)) expect(names(list)).toEqual(some());
+      const told = [reader.userId, boardsOnly.userId];
+      expect([...(await crmNameReaders(owner, crm.open, told))]).toEqual([reader.userId]);
+      expect((await crmNameReaders(owner, crm.hidden, told)).size).toBe(0);
       expect(JSON.stringify(added)).not.toContain(SECRET);
       const noItems = await reads(boardsOnly);
       for (const list of linksOf(noItems)) expect(names(list)).toEqual(none());
@@ -337,27 +343,31 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
     expect(names(await listLinks(job, { taskId }))).toEqual(all());
   });
 
-  it('writes notices and rule texts that do not name the CRM record (F-199)', async () => {
-    const told = async () =>
+  it('names the record in a notice only to a person who may open it, and in no rule text (F-199)', async () => {
+    const told = async (person: DomainContext) =>
       (
         await org.query<{ title: string; body: string | null }>(
           'select title, body from pm.notifications where org_id = $1 and user_id = $2 order by created_at',
-          [org.orgId, member.userId],
+          [org.orgId, person.userId],
         )
       ).map((note) => `${note.title} / ${note.body}`);
-    const made = await createTaskFromExternal(
-      db,
-      { orgId: org.orgId, userId: owner.userId },
-      {
-        source: 'crm',
-        projectId,
-        title: 'Send the offer',
-        assigneeId: member.userId,
-        link: { type: 'crm_item', id: crm.hidden, title: `${SECRET} deal`, status: 'Proposal' },
-      },
-      { projectsUrl: 'http://localhost' },
-    );
-    expect(await told()).toEqual([expect.stringContaining('From CRM: CRM record')]);
+    const assign = (person: DomainContext, title: string) =>
+      createTaskFromExternal(
+        db,
+        { orgId: org.orgId, userId: owner.userId },
+        {
+          source: 'crm',
+          projectId,
+          title,
+          assigneeId: person.userId,
+          link: { type: 'crm_item', id: crm.hidden, title: `${SECRET} deal`, status: 'Proposal' },
+        },
+        { projectsUrl: 'http://localhost' },
+      );
+    const made = await assign(member, 'Send the offer');
+    await assign(onBoard, 'Sign the offer');
+    expect(await told(member)).toEqual([expect.stringContaining('From CRM: CRM record')]);
+    expect(await told(onBoard)).toEqual([expect.stringContaining(`From CRM: ${SECRET} deal`)]);
 
     await createAutomation(owner, {
       projectId,
@@ -375,14 +385,105 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
       [org.orgId, crm.hidden, `${SECRET} deal`],
     );
     await drainIntegrationEvents(owner, { force: true });
-    const notes = await told();
+    const notes = await told(member);
     expect(notes.some((note) => note.startsWith('CRM record moved to Won'))).toBe(true);
     expect(notes.some((note) => note.startsWith('CRM record is at Won'))).toBe(true);
+    const named = await told(onBoard);
+    expect(named.some((note) => note.startsWith(`${SECRET} deal moved to Won`))).toBe(true);
+    expect(named.some((note) => note.startsWith('CRM record is at Won'))).toBe(true);
     const comments = await org.query<{ body: string }>('select body from pm.comments where task_id = $1', [
       made.task.id,
     ]);
     expect(JSON.stringify(comments)).toContain('Check CRM record');
     expect(JSON.stringify([notes, comments])).not.toContain(SECRET);
+  });
+
+  it('checks the readers of a notice by the rule of each person, and names nothing when it fails', async () => {
+    const people = [owner, member, onBoard];
+    const who = async (itemId: string) => {
+      const readers = await crmNameReaders(
+        owner,
+        itemId,
+        people.map((person) => person.userId),
+      );
+      return people.map((person) => readers.has(person.userId));
+    };
+    expect(await who(crm.hidden)).toEqual([true, false, true]);
+    expect(await who(crm.open)).toEqual([true, true, true]);
+    expect(await who(randomUUID())).toEqual([false, false, false]);
+    const other = await createTestOrg('crm-notice-other');
+    try {
+      const stranger = await other.member('owner');
+      expect((await crmNameReaders(owner, crm.open, [stranger.userId])).size).toBe(0);
+      expect((await crmNameReaders(stranger, crm.open, [stranger.userId])).size).toBe(0);
+    } finally {
+      await other.destroy();
+    }
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'no-such-app');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await who(crm.open)).toEqual([false, false, false]);
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', '');
+    }
+  });
+
+  it('keeps clients with hidden names apart on the home page', async () => {
+    const second = randomUUID();
+    await item(randomUUID(), 'accounts', 'private', second, `${SECRET} partner`);
+    await createFixtureProgram(owner, { key: 'SCND', startDate: '2026-01-05', withSchedule: false });
+    const [program] = await org.query<{ id: string }>(
+      "select id from pm.projects where org_id = $1 and key = 'SCND'",
+      [org.orgId],
+    );
+    await linkRecords(shared(db), {
+      orgId: org.orgId,
+      createdBy: owner.userId,
+      from: { type: 'pm_program', id: program!.id },
+      to: { type: 'crm_account', id: second },
+      relation: 'belongs_to',
+      cache: { title: `${SECRET} partner` },
+    });
+    const { rows } = await customerPulse({ ...member });
+    const clients = rows.filter((row) => row.customerName === 'CRM record');
+    expect(clients.map((row) => [row.key, row.programs.map((entry) => entry.key)]).sort()).toEqual(
+      [
+        [crm.hiddenAccount, ['CLNT']],
+        [second, ['SCND']],
+      ].sort(),
+    );
+    expect(JSON.stringify(rows)).not.toContain(SECRET);
+  });
+
+  it('names the deal in the history of a recipe only to a person who may open it', async () => {
+    const recipe = randomUUID();
+    await org.query(
+      `insert into pm.record_triggers (id, org_id, kind, name, config) values ($1, $2, 'crm_deal_won', 'Won deals', '{}'::jsonb)`,
+      [recipe, org.orgId],
+    );
+    const runs = [
+      ['crm_item', crm.hidden, `${SECRET} deal`],
+      ['crm_item', crm.open, 'Spring order'],
+      ['wms_receipt', 'R-1', 'Receipt R-1'],
+    ];
+    for (const [type, id, title] of runs)
+      await org.query(
+        `insert into pm.record_trigger_runs (org_id, trigger_id, record_type, record_id, record_title, status, message)
+         values ($1, $2, $3, $4, $5, 'skipped', 'Nothing to do')`,
+        [org.orgId, recipe, type, id, title],
+      );
+    const history = async (person: DomainContext) =>
+      Object.fromEntries(
+        (await listRecordTriggers({ ...person }))
+          .flatMap((row) => row.recentRuns)
+          .map((run) => [run.recordId, run.recordTitle]),
+      );
+    const named = { [crm.hidden]: `${SECRET} deal`, [crm.open]: 'Spring order', 'R-1': 'Receipt R-1' };
+    expect(await history(owner)).toEqual(named);
+    expect(await history(onBoard)).toEqual(named);
+    expect(await history(member)).toEqual({ ...named, [crm.hidden]: 'CRM record' });
   });
 
   it('hides the name once the record is gone, except from people who read every board', async () => {

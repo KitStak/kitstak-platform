@@ -9,10 +9,12 @@ import { domainAccess } from '@kitstak/capabilities';
 import type { CrmBoardViewer } from '@kitstak/db/crm-read';
 import {
   CRM_RECORD_NAME,
+  crmRecordReaders,
   crmVisibleItems,
   isCrmLinkType,
   loadCrmViewer,
   visibleCrmItems,
+  type CrmViewerParts,
 } from '@kitstak/db/crm-viewer';
 import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
 import type { IntegrationLinkDTO } from '@/lib/types';
@@ -22,14 +24,16 @@ import { toIntegrationLinkDTO, type DomainContext } from '@/server/domain/_share
 
 const viewers = new WeakMap<DomainContext, Promise<CrmBoardViewer>>();
 
+const parts: CrmViewerParts = {
+  parseOrgRole,
+  can: (who, permission) => domainAccess('crm', who, permission, { orgId: who.orgId }).allow,
+};
+
 /** The CRM viewer for this request. Read once per context; a failed read is never a grant. */
 export function crmViewer(ctx: DomainContext): Promise<CrmBoardViewer> {
   let viewer = viewers.get(ctx);
   if (!viewer) {
-    viewer = loadCrmViewer(db, ctx, {
-      parseOrgRole,
-      can: (who, permission) => domainAccess('crm', who, permission, { orgId: ctx.orgId }).allow,
-    });
+    viewer = loadCrmViewer(db, ctx, parts);
     viewers.set(ctx, viewer);
   }
   return viewer;
@@ -71,6 +75,23 @@ export async function hiddenCrmTargets(
     console.error('[crm] stored links could not be checked', error);
   }
   return (target) => target !== null && isCrmLinkType(target.type) && !shown.has(target.id.toLowerCase());
+}
+
+/**
+ * Who among the people a notice goes to may read the name of this CRM record (F-199). In a transaction
+ * of its own, so a failed look costs the names and not the notices.
+ */
+export async function crmNameReaders(
+  ctx: DomainContext,
+  itemId: string,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  try {
+    return await db.transaction((tx) => crmRecordReaders(tx, { orgId: ctx.orgId, itemId, userIds }, parts));
+  } catch (error) {
+    console.error('[crm] the readers of a notice could not be checked', error);
+    return new Set();
+  }
 }
 
 /** The rows of `pm.integration_links` as this reader may see them: a hidden CRM record has no details. */
