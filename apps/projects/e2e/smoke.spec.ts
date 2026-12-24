@@ -143,6 +143,8 @@ test.describe('smoke', () => {
     test('speed: switching Board, List and Table re-renders from the shared cache', async ({ page }) => {
       await page.goto('/p/OPS/board');
       await expect(page.getByTestId('board-card').first()).toBeVisible();
+      // The menu fades out after a pick. Opened again in that moment, it closes with the old one.
+      const menuGone = () => expect(page.getByRole('menu')).toHaveCount(0);
       // Warm each tab once (dev servers compile on first visit).
       for (const tab of ['list', 'table', 'board'] as const) {
         // Views share one switcher: open it, then pick the view.
@@ -153,6 +155,7 @@ test.describe('smoke', () => {
             .getByTestId(tab === 'board' ? 'board-card' : tab === 'list' ? 'list-row' : 'table-row')
             .first(),
         ).toBeVisible();
+        await menuGone();
       }
       const budget = Number(process.env.E2E_TAB_BUDGET_MS ?? 1500);
       for (const tab of ['list', 'table', 'board'] as const) {
@@ -166,6 +169,7 @@ test.describe('smoke', () => {
             .first(),
         ).toBeVisible();
         expect(Date.now() - started, `${tab} tab switch`).toBeLessThan(budget);
+        await menuGone();
       }
     });
   });
