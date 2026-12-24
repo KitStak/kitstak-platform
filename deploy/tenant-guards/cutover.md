@@ -53,6 +53,12 @@ Repeat on the rehearsal database and compare effective grants and policies. The 
 policies and preserve existing credentials. Reapply wms.sql after each new warehouse schema and before
 activating the corresponding tenant. Service logins must never run provisioning or migrations.
 
+A lock timeout or a deadlock (SQLSTATE 55P03 or 40P01) means another session, such as an autovacuum, held
+a table. The run is one transaction, so nothing of it is kept, and the same command can be run again.
+`runtime.sql` locks each table before it changes the table's grants, so an autovacuum gives way to it
+(F-227). `wms.sql` relies on those locks. When it is run again on its own, use `--single-transaction` there
+too, and run it again if it ends in a deadlock.
+
 Create separate high-entropy credentials in the target secret manager for kitstak_portal, kitstak_crm,
 kitstak_projects, kitstak_wms, kitstak_crew, kitstak_pulse and kitstak_ledger. Set expiry, renew ahead
 of expiry and use an encrypted channel. Each login starts without a password. Assign each project's

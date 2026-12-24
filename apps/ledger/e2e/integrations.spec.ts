@@ -264,7 +264,9 @@ test('flow 4: Ready to bill from Pulse; the job is billed by exactly the invoice
 
   // Pulse refreshes its billed from that feed on its next request: the change note is waiting for it.
   const note = await one<{ n: number }>(
-    `select count(*)::int as n from pulse.bridge_events e where e.org_id = ${ORG} and e.kind = 'ledger_doc_changed' and e.target_id = $1`,
+    `select count(*)::int as n from core.event_outbox e join core.event_deliveries d on d.org_id = e.org_id and d.event_id = e.id
+      where e.org_id = ${ORG} and e.source = 'ledger' and e.kind = 'ledger_document.changed.v1' and e.entity_id = $1
+        and d.consumer = 'pulse' and d.processed_at is null and d.parked_at is null`,
     [sent.id],
   );
   expect(note.n, 'Pulse is told the invoice changed').toBeGreaterThanOrEqual(1);

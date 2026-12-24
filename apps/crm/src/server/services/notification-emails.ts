@@ -28,6 +28,7 @@ import {
   type SendResult,
 } from '@kitstak/mail';
 import { renderContent, type RenderedEmail } from '@kitstak/mail/layout';
+import { hasReadNotifications, settledNotifications } from '@kitstak/notifications';
 import { describeNotification, notificationHref } from '@/features/notifications/describe';
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
@@ -70,7 +71,8 @@ export type PendingRow = {
   readonly actor_id: string | null;
   readonly actor_name: string | null;
   readonly payload: Record<string, unknown> | null;
-  readonly read_at: Date | null;
+  /** Read in the inbox, so no longer news. */
+  readonly read: boolean;
   readonly created_at: Date;
 };
 
@@ -123,7 +125,7 @@ export function sortRows(
   const settle: PendingRow[] = [];
   for (const row of rows) {
     if (automationEmailOf(row)) direct.push(row);
-    else if (row.read_at || !emailsKind(prefs, row.kind)) settle.push(row);
+    else if (row.read || !emailsKind(prefs, row.kind)) settle.push(row);
     else send.push(row);
   }
   return { send, direct, settle };
@@ -242,10 +244,10 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
     const prefs = profileFor(prefsByOrg.get(orgId)!, userId);
     const outcome = await db.transaction(async (tx) => {
       // Automation emails first, so a backlog waiting for a weekly digest never holds them up.
-      const locked = await tx.execute<PendingRow>(sql`
+      const locked = await tx.execute<Omit<PendingRow, 'read'>>(sql`
         select n.id::text as id, n.kind::text as kind, n.board_id::text as board_id, b.name as board_name,
           n.item_id::text as item_id, i.name as item_name, n.update_id::text as update_id,
-          n.actor_id::text as actor_id, a.name as actor_name, n.payload, n.read_at, n.created_at
+          n.actor_id::text as actor_id, a.name as actor_name, n.payload, n.created_at
         from crm.notifications n
         left join crm.boards b on b.id = n.board_id
         left join crm.items i on i.id = n.item_id
@@ -273,7 +275,22 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
         );
         return { handled: locked.rows.length, sent: 0 } as const;
       }
-      const { send: toSend, direct, settle } = sortRows(locked.rows, person, prefs);
+      const inbox = { orgId, app: 'crm', userId } as const;
+      const active = person.active || (await hasReadNotifications(tx, inbox));
+      const read = await settledNotifications(
+        tx,
+        inbox,
+        locked.rows.map((row) => row.id),
+      );
+      const {
+        send: toSend,
+        direct,
+        settle,
+      } = sortRows(
+        locked.rows.map((row) => ({ ...row, read: read.has(row.id) })),
+        { ...person, active },
+        prefs,
+      );
       await markHandled(
         tx,
         settle.map((row) => row.id),

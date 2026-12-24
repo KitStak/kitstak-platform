@@ -352,6 +352,32 @@ export async function hasReadNotifications(
   return rows(found).length > 0;
 }
 
+/**
+ * Marks the reader's own notifications read or unread, the ids given or all of them, and returns the
+ * ids that changed: exactly what an Undo has to bring back.
+ */
+export async function changeNotificationsRead(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+  read: boolean,
+  options: {
+    readonly ids?: readonly string[];
+    readonly within?: NotificationsWithin;
+    readonly listedOnly?: boolean;
+  } = {},
+): Promise<string[]> {
+  const { orgId, app, userId } = reader(scope);
+  const list = options.ids ? idList(options.ids) : null;
+  if (list && list.length === 0) return [];
+  const changed = await db.execute(sql`
+    update core.notification_items set read_at = ${read ? sql`now()` : sql`null`}, updated_at = now()
+     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
+       and ${read ? sql`read_at is null` : sql`read_at is not null`} ${list ? sql`and ${inIds(list)}` : sql``}
+       ${options.listedOnly ? sql`and archived_at is null` : sql``} ${only(options.within)}
+    returning id`);
+  return rows(changed).map((row) => String(row.id));
+}
+
 /** Marks the reader's own notifications read: the ids given, or all of them. Returns how many changed. */
 export async function markNotificationsRead(
   db: NotificationExecutor,
@@ -359,16 +385,7 @@ export async function markNotificationsRead(
   ids?: readonly string[],
   options: { readonly within?: NotificationsWithin; readonly listedOnly?: boolean } = {},
 ): Promise<number> {
-  const { orgId, app, userId } = reader(scope);
-  const list = ids ? idList(ids) : null;
-  if (list && list.length === 0) return 0;
-  const changed = await db.execute(sql`
-    update core.notification_items set read_at = now(), updated_at = now()
-     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
-       and read_at is null ${list ? sql`and ${inIds(list)}` : sql``}
-       ${options.listedOnly ? sql`and archived_at is null` : sql``} ${only(options.within)}
-    returning id`);
-  return rows(changed).length;
+  return (await changeNotificationsRead(db, scope, true, { ...options, ids })).length;
 }
 
 /** Marks the reader's own notifications unread again. Returns how many changed. */
@@ -378,15 +395,7 @@ export async function markNotificationsUnread(
   ids: readonly string[],
   options: { readonly within?: NotificationsWithin } = {},
 ): Promise<number> {
-  const { orgId, app, userId } = reader(scope);
-  const list = idList(ids);
-  if (list.length === 0) return 0;
-  const changed = await db.execute(sql`
-    update core.notification_items set read_at = null, updated_at = now()
-     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
-       and read_at is not null and ${inIds(list)} ${only(options.within)}
-    returning id`);
-  return rows(changed).length;
+  return (await changeNotificationsRead(db, scope, false, { ...options, ids })).length;
 }
 
 /**
