@@ -8,9 +8,20 @@ CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
 December 24, 2026. What moved and what is still missing. No row is verified complete on this entry.
 
-- **UX-03.** #496 and #619. `sentence-case.test.ts` and `sentence-case-settings.test.ts` hold the WMS navigation, search
-  groups and settings. The row asks for one set of layouts, terms and interactions in the whole suite, and many WMS table
-  columns are still in title case.
+- **UX-03.** #496, #619 and #690. `sentence-case.test.ts`, `sentence-case-settings.test.ts` and
+  `sentence-case-grids.test.ts` hold the WMS navigation, search groups, settings and the count, inventory, kit, work
+  order, return and import screens. The row asks for one set of layouts, terms and interactions in the whole suite. The
+  WMS report, rule, billing and permission grids are still in title case.
+- **DYN-19.** #646, #687 and #688. `role-pages.db.test.ts` (Crew, Ledger, Pulse, Projects),
+  `record-page-access.integration.test.ts` (CRM, through its API route, because that page loads in the browser) and
+  `order-page-access.test.ts` (WMS) open one record page per app without the right and find nothing of the record.
+  `page-checks.test.ts` finds WMS pages with no check at all, not a wrong one. Refused by the independent review: one
+  page stands for many, and only the CRM test opens a record that does not exist.
+- **ACC-08, ACC-09.** #599 and #680. An agent that built none of it read the rows of round two, and Claude reviews every
+  pull request. Rows from before round two were read only where their entry names a reviewer. `deploy/records.test.mjs`
+  checks that a verified row is named by an entry it cites, not that the entry supports it. Of 67 rows from before round
+  two that no entry named, a reviewer took ten and found several under the wrong entry. The rows of T-08 and T-10
+  now point to V-020 and V-019, and to V-004 and V-010 where those hold the proof. The other 57 were not read again.
 - **ME-10, ME-11, ME-12.** #539. `catalog.db.test.ts`, `native-catalog.db.test.ts`, `native-service.db.test.ts` (Pulse),
   `native-department.db.test.ts` (Crew) and `native-document.db.test.ts` (Projects) prove the catalog and one consumer of
   each kind. The rows name more consumers (`TARGET.md`), which hold no code yet (`ENTITY_REGISTRY.md`). OR-134 is open.
@@ -37,8 +48,14 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   and Core 0065.
 - **LIFE-06.** #451 and #462. `org-delete-paths.test.ts`, `org-delete-guard.test.ts` and `org-delete-closed.test.ts`.
   An owner step: the tenant guard script on production.
-- **PROC-01, PROC-04, PROC-05.** Each waits for a person: the owner on ADR-008, a reviewer on the order of work, and
-  someone who opens the 15 vendor links of `REFERENCE_INTELLIGENCE.md`.
+- **PROC-01, PROC-05.** Each waits for a person: the owner on ADR-008, and someone who opens the 15 vendor links of
+  `REFERENCE_INTELLIGENCE.md`.
+- **PROC-04.** A reviewer compared the merge dates with figure 9 of the brief. The audit, the roadmap (#214) and the design
+  documents (#226 to #229, #231 to #233) merged on December 11, before the code of T-06 to T-14. Shared permissions,
+  entities, capabilities and events merged before most of the app consolidation of December 23. Not in the order of the
+  figure: capabilities (#308) before the entity code, events (#387) and the configuration checks (#410 to #421) before
+  the shared services were done, and some Projects features (#385, #440 to #442) in between. OR-146 asks the owner to
+  accept that.
 - **CORE-14, MAINT-03, MAINT-06, MAINT-07.** #544, #553, #557, #577, #580, #649, #650 and #673. `app-readers.test.ts`,
   `route-responses.test.ts`, `api-client.test.ts` (`packages/contracts`), `api-error.test.ts` and the pinned tests of
   each app. The rest is code that still answers or decides by hand, named in the matrix rows. Nothing blocks it.
@@ -63,7 +80,8 @@ nothing ran against production.
 **Independent review.** An agent started fresh, that wrote none of this, read each row against its wording, the tests
 and real pull request CI logs on `aed80aeb` (ADR-019). It ran no tests and checked nothing on production. It refused
 UX-03, ME-10, ME-11 and ME-12, and asked for a stated limit on most of the others. Those four, FB-01 and FB-02 are in
-[V-054](#v-054-round-two-rows-that-stay-open), and the limits it named are written below.
+[V-054](#v-054-round-two-rows-that-stay-open), and the limits it named are written below. A second agent read DYN-14,
+DYN-19, ACC-09, PROC-04 and a sample of the rest on `a9966607`. It confirmed DYN-14 with limits and refused DYN-19.
 
 - **MOD-06.** #537. `packages/billing/src/server/subscription-history.db.test.ts` walks a workspace through adding,
   trial end, removal and return, and compares every seeded record and the ids of `core.entitlements` with the first
@@ -104,14 +122,11 @@ UX-03, ME-10, ME-11 and ME-12, and asked for a stated limit on most of the other
   actions on a migrated database. The test
   names start with their row id. Limits: a few lists, workflows and reports per app stand for the rest, and the Portal
   has no plan gate, so its cases cover the role only.
-- **DYN-14.** #481, #570, #584, #592 and #687. `role-pages.db.test.ts` (Crew, Ledger, Pulse, Projects) opens Home on a
-  database as a person with and without each right, and `personal-access.integration.test.ts` (CRM) and `dashboard-permissions.test.ts` (WMS) do the same for theirs. Limit: a test sees what the
-  page sends to the browser, not what a nested server component would read by itself.
-- **DYN-19.** #646, #687 and #688. `role-pages.db.test.ts` (Crew, Ledger, Pulse, Projects),
-  `record-page-access.integration.test.ts` (CRM, through its API route, because that page loads in the browser) and
-  `order-page-access.test.ts` with `page-checks.test.ts` (WMS) open a record without the right and find nothing of it.
-  Limits: the Projects overview page under the tested layout has no page test of its own, and outside the WMS the answer
-  has status 200 (OR-114).
+- **DYN-14.** #481, #570, #584, #592 and #687. `role-pages.db.test.ts` opens Home on a database per role in Pulse and
+  Projects. In Crew and Ledger `home.db.test.ts` tests the read behind Home, not the page. `personal-access.integration.test.ts`
+  (CRM) and `dashboard-permissions.test.ts` (WMS) test the reads behind theirs. Limits: Ledger tests one figure, "You
+  owe", in an empty workspace with a stubbed custom role. The CRM dashboards are covered under DYN-23. A test sees what
+  the page or the read returns, not what a nested server component reads by itself.
 - **DYN-27.** #458 and #540. `print-export-rules.test.ts` covers the WMS print, label and document routes, with
   `export-rules.integration.test.ts` (CRM), `approvals.db.test.ts` (Crew) and `print-template-scope.test.ts` for the
   customer rule (F-162, F-169, F-171, F-172). Limits: the cross customer case is tested on some WMS routes, not on the
@@ -150,8 +165,6 @@ UX-03, ME-10, ME-11 and ME-12, and asked for a stated limit on most of the other
   Warehouse of a customer in Ledger and Pulse, Financials and Profit of a customer in Projects, Purchasing of a
   vendor in Ledger and Crew, and Payables of a vendor in the WMS and Crew. The WMS product, vendor and facility panels are
   tested on stubbed reads.
-- **ACC-08, ACC-09.** IMPLEMENTED, not verified. The review above covers round two. `deploy/records.test.mjs` checks that
-  a verified row is named by an entry it cites. Fifteen verified rows have no task and name a pull request.
 - **PROC-03, PROC-06.** #599. `deploy/records.test.mjs` reads `packages/README.md` against the code and the sixteen
   deliverables against the brief. PROC-03 is held for whole packages, not for each export inside one.
 
@@ -1185,7 +1198,7 @@ service grants before any future rollout. Production remains on hold.
 
 ## V-030 Subscription configurations
 
-Matrix rows that rest on this entry: MOD-01, MOD-02, MOD-04, MAINT-05, MAINT-08, CFG-01, CFG-02, CFG-03, CFG-04, CFG-05, CFG-06, CFG-07, CFG-08, ACC-01. The note of each row says what was checked.
+Matrix rows with their proof here: MOD-01, MOD-02, MOD-04, MAINT-05, MAINT-08, CFG-01, CFG-02, CFG-03, CFG-04, CFG-05, CFG-06, CFG-07, CFG-08, ACC-01. The note of each row holds the detail that this entry does not spell out.
 
 December 18, 2026. T-07. [CI on `4c2fd9dc`](https://github.com/KitStak/kitstak-platform/actions/runs/50238751981). See the [evidence index](evidence/subscription-configurations/T-07.md).
 [PR 410](https://github.com/KitStak/kitstak-platform/pull/410) at `f18c909c` merged as `0cbae451`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50200749507).
@@ -1213,6 +1226,8 @@ December 18, 2026. T-07. [CI on `4c2fd9dc`](https://github.com/KitStak/kitstak-p
   Production enforcement stays with T-27.
 
 ## V-029 Package boundaries
+
+Matrix rows with their proof here: MAINT-05, with V-030.
 
 December 18, 2026. T-22, MAINT-09. [PR 409](https://github.com/KitStak/kitstak-platform/pull/409) at `34a1d0af` merged as `c92994bf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50200610524).
 See the [boundary checks](evidence/platform-core/T-22.md). The uncached package lint job enforces the rules.
@@ -1296,7 +1311,7 @@ See the [activation plan](ENTITLEMENT_ACTIVATION.md). Enforcement in production 
 
 ## V-025 Verification harness
 
-Matrix rows that rest on this entry: ACC-03. The note of each row says what was checked.
+Matrix rows with their proof here: ACC-03. The note of each row holds the detail that this entry does not spell out.
 
 December 17, 2026. T-00. [PR 397](https://github.com/KitStak/kitstak-platform/pull/397) at `a53c49fe` merged as `beef9852`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50123250922).
 [PR 399](https://github.com/KitStak/kitstak-platform/pull/399) at `6396cb95` merged as `e49c87d3`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50126055629). See the [evidence index](evidence/platform-core/T-00.md).
@@ -1360,7 +1375,7 @@ bundle includes the browser captures, filtered test results and CI receipts.
 
 ## V-023 Application capabilities
 
-Matrix rows that rest on this entry: CAP-02, CAP-03. The note of each row says what was checked.
+Matrix rows with their proof here: CAP-02, CAP-03. The note of each row holds the detail that this entry does not spell out.
 
 December 17, 2026. T-09 under DIRECTIVE §6.6. [PR 394](https://github.com/KitStak/kitstak-platform/pull/394) at `2e1b502d` merged as `df3dadaf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50093066372).
 
@@ -1431,8 +1446,6 @@ authorization and response. The receipt records a change and never repeats the c
 
 ## V-018 Integrated Preview
 
-Matrix rows that rest on this entry: DATA-02, DATA-03, DATA-04, DATA-08, CORE-02, CORE-03, CORE-04, CORE-07, CORE-10, CORE-11, CORE-13, CORE-18, DYN-03, DYN-04, DYN-05, DYN-06, DYN-15, DYN-17, DYN-20, DYN-26, AZ-01, AZ-02, AZ-05, AZ-06, AZ-07, AZ-08, AZ-09, AZ-11, AZ-12, AZ-13, AZ-14, AZ-15, AZ-17, AZ-20, MAINT-01, ME-02, ME-03, ME-04, ME-05, ME-06, ME-07, ME-08, ME-09, DOM-04, DOM-05, DOM-07, DOM-08, DB-02, DB-03, DB-04. The note of each row says what was checked.
-
 December 16, 2026. Protected Preview of main `76860b38`. The daily run used ten synthetic identities across Portal,
 CRM, Projects, Pulse, Crew, Ledger and WMS. All 70 sessions verified identity, active organization and sign-out.
 These checks distinguish successful sign-in from permission to read a resource. They sample application behavior.
@@ -1455,6 +1468,8 @@ The workflow change leaves the application source, database settings and tests u
 
 ## V-019 Canonical entities
 
+Matrix rows with their proof here: DATA-02, DATA-03, DATA-04, DATA-08, CORE-11, CORE-13, MAINT-01, ME-02, ME-03, ME-04, ME-05, ME-06, ME-07, ME-08, ME-09, DOM-04, DOM-05, DOM-07, DOM-08, DB-02, DB-03, DB-04. The note of each row holds the detail that this entry does not spell out.
+
 December 16, 2026. T-10. [Integrated run and PRs](#v-018-integrated-preview).
 The [task evidence](evidence/cross-application/T-10.md) covers registry writers, link integrity and recovery.
 Independent reviewers checked the adapter boundary and the signed-in Pulse screens. Crew owns worked hours
@@ -1472,6 +1487,8 @@ Evidence files include `ci-http/entity-restore.png`, `ci-http/devices.png`, `ci-
 and `ci-http/crm-reader-proof.png`. The first and last capture technical results.
 
 ## V-020 Central authorization
+
+Matrix rows with their proof here: CORE-02, CORE-03, CORE-04, CORE-07, CORE-10, CORE-18, DYN-03, DYN-04, DYN-05, DYN-06, DYN-15, DYN-17, DYN-20, DYN-26, AZ-01, AZ-02, AZ-05, AZ-06, AZ-07, AZ-08, AZ-09, AZ-11, AZ-12, AZ-13, AZ-14, AZ-15, AZ-17, AZ-20. The note of each row holds the detail that this entry does not spell out.
 
 December 16, 2026. T-08. [Integrated run and PRs](#v-018-integrated-preview).
 At `371e22d0`, both assignment readers agreed across 98 configurations, with 5,111 passing and 1,651 inapplicable
@@ -1903,6 +1920,8 @@ remaining money boundaries before closure.
 
 ## V-010 Pulse-first enrollment and Preview retest
 
+Matrix rows with their proof here: ME-07. The note of each row holds the detail that this entry does not spell out.
+
 December 14, 2026. Protected Driftwood Preview only. [Core 0035 checks](https://github.com/KitStak/kitstak-platform/pull/357/checks)
 and [quote receiver checks](https://github.com/KitStak/kitstak-platform/pull/356/checks).
 
@@ -2145,6 +2164,8 @@ The Preview migrations below were checked against their journals. Production che
 - [T-23 Warehouse bill delivery](evidence/cross-application/T-23.md). Local bridge, rollback, concurrent claim and restricted role tests passed. Preview Core 0030 and Ledger 0021 matched journal hashes. In a rolled back probe ledger_app locked and updated its own delivery only and could neither see nor update the other tenant. Off by default. Verify deployed WMS insert privileges, enable Ledger before WMS, then prove a real Preview delivery and replay. Other event families, retention and recovery UI remain open.
 
 ## V-004 T-10 reconciliation and directory
+
+Matrix rows with their proof here: ME-04, ME-05, ME-06, ME-07, ME-08, DOM-08. The note of each row holds the detail that this entry does not spell out.
 
 December 13, 2026 (Chicago). This entry supersedes the open snapshot counts in V-003.
 
