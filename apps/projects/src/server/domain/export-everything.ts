@@ -483,6 +483,17 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
       extras: [projectKey('projectId')],
     },
     {
+      name: 'material_requirements.csv',
+      about: 'The material list of each project: what it needs, how much, by when and its status.',
+      table: pm.materialRequirements,
+      where: and(
+        org(pm.materialRequirements.orgId),
+        isNull(pm.materialRequirements.deletedAt),
+        inProjects(pm.materialRequirements.projectId),
+      ),
+      extras: [projectKey('projectId'), person('createdBy', 'created_by')],
+    },
+    {
       name: 'labels.csv',
       about: 'Labels. An empty project means the label is for the whole workspace.',
       table: pm.labels,
