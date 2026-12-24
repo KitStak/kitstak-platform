@@ -17,7 +17,7 @@ import { Button } from '../button';
 import { Callout } from '../callout';
 import { Spinner } from '../spinner';
 import { DisabledReason } from '../tooltip';
-import { UnsavedChangesGuard } from '../unsaved-changes';
+import { UnsavedChangesDialog, UnsavedChangesGuard } from '../unsaved-changes';
 import { useWizard, type WizardController } from './use-wizard';
 import { WizardPills } from './wizard-pills';
 import { WizardRail } from './wizard-rail';
@@ -31,6 +31,7 @@ export interface WizardProps<T extends FieldValues> {
   readonly variant?: 'page' | 'drawer';
   readonly defaultValues: DefaultValues<T>;
   readonly onComplete: (values: T) => unknown | Promise<unknown>;
+  /** Called by Cancel. With unsaved changes the wizard asks first, like every other way out (UX-01). */
   readonly onCancel?: () => void;
   readonly submitLabel?: string;
   readonly draftScope?: string | false;
@@ -220,6 +221,8 @@ export function Wizard<T extends FieldValues>({
   });
   const { isDirty } = useFormState({ control: wizard.form.control });
   const formDirty = isDirty && !wizard.completed;
+  const [confirmCancel, setConfirmCancel] = React.useState(false);
+  const cancel = onCancel ? () => (formDirty ? setConfirmCancel(true) : onCancel()) : undefined;
   const railSaveReason = saveDisabledReason === undefined ? wizard.saveDisabledReason : saveDisabledReason;
   const stepperKind = stepper ?? (variant === 'page' ? 'steps' : 'pills');
   const values = wizard.form.watch();
@@ -288,7 +291,7 @@ export function Wizard<T extends FieldValues>({
         wizard={wizard}
         mode={mode}
         submitLabel={submitLabel}
-        onCancel={onCancel}
+        onCancel={cancel}
         sticky={variant === 'drawer'}
         railOwnsSave={railOwnsSave}
         nextBlocked={nextBlocked}
@@ -342,6 +345,14 @@ export function Wizard<T extends FieldValues>({
           body
         )}
       </div>
+      <UnsavedChangesDialog
+        open={confirmCancel}
+        onStay={() => setConfirmCancel(false)}
+        onLeave={() => {
+          setConfirmCancel(false);
+          onCancel?.();
+        }}
+      />
       <DirtyGuard wizard={wizard} guard={guardUnsaved} onDirtyChange={onDirtyChange} />
     </FormProvider>
   );

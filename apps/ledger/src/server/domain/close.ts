@@ -57,6 +57,7 @@ import { logActivity } from './activity';
 import { agingReport, type AgingReport } from './aging-reads';
 import { apAgingReport, type ApAgingReport } from './payables-reads';
 import { pulseEarnedBilled, pulseMonthState } from './pulse-jobs';
+import { seesPayables } from './payables-view';
 import { closeSteps, siblingFacts, type AccrualReviewState, type CloseStepView } from './close-checks';
 import { accrualPosted, accrualReversed } from './posting-rules';
 import { asDomainError, postEntry, reverseEntry } from './posting';
@@ -304,6 +305,12 @@ async function ensureMonthTasks(tx: Transaction, orgId: string, month: string): 
   );
 }
 
+/** The bill and expense steps keep their count and state, without the documents behind them. */
+const withoutPayables = (step: CloseStepView): CloseStepView =>
+  step.key === 'bills_entered' || step.key === 'expenses_done'
+    ? { ...step, items: [], fixHref: null, fixLabel: null }
+    : step;
+
 export const closeMonthView = scoped(async function closeMonthView(
   ctx: DomainContext,
   month: string,
@@ -332,6 +339,7 @@ export const closeMonthView = scoped(async function closeMonthView(
   ]);
   const checklist = checklistOf(row);
   const closed = row?.status === 'closed';
+  const payables = await seesPayables(ctx);
   let steps: readonly CloseStepView[];
   if (closed && checklist.steps) steps = checklist.steps;
   else if (state === 'future') steps = [];
@@ -361,7 +369,7 @@ export const closeMonthView = scoped(async function closeMonthView(
     reopenedAt: row?.reopened_at ?? null,
     reopenedBy: row?.reopened_by ?? null,
     reopenReason: row?.reopen_reason ?? null,
-    steps,
+    steps: payables ? steps : steps.map(withoutPayables),
     tasks: shownTasks.map((task) => {
       const pmTask = task.pmTaskId ? links.get(task.pmTaskId) : undefined;
       return { ...task, pmTask, pmTaskId: pmTask ? task.pmTaskId : null, canLinkProjectTask: !task.pmTaskId };
@@ -374,7 +382,12 @@ export const closeMonthView = scoped(async function closeMonthView(
     postedAccrual: p
       ? { totalCents: p.total, entryNumber: p.entry, reversalNumber: p.reversal, note: p.note }
       : null,
-    snapshot: closed ? row.snapshot : null,
+    snapshot:
+      closed && row.snapshot && !payables
+        ? { ...row.snapshot, apAging: { ...row.snapshot.apAging, vendors: [] } }
+        : closed
+          ? row.snapshot
+          : null,
     customers: customers.rows,
     suggestedAccrual:
       checklist.accrual || closed

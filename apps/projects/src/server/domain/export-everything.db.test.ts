@@ -112,6 +112,7 @@ describe.skipIf(!ready)('export everything', () => {
     const { addManualTime } = await import('./time');
     const { uploadAttachment } = await import('./attachments');
     const { createGoal } = await import('./goals');
+    const { createMaterial, deleteMaterial } = await import('./materials');
     const { createForm } = await import('./forms');
 
     org = await createTestOrg('export-all');
@@ -160,6 +161,17 @@ describe.skipIf(!ready)('export everything', () => {
       contentType: 'text/plain',
       bytes: new TextEncoder().encode('ATTACHMENT-BYTES-NEVER-EXPORTED'),
     });
+    await createMaterial(owner, secret.id, {
+      name: 'Shelf bracket',
+      sku: 'BR-100',
+      quantity: '12.5',
+      unit: 'box',
+      neededBy: '2026-11-30',
+      status: 'ordered',
+      note: '=SUM(1)',
+    });
+    const removed = await createMaterial(owner, open.id, { name: 'DELETED-MATERIAL', quantity: 1 });
+    await deleteMaterial(owner, removed.id);
     const goal = await createGoal(owner, { name: 'Ship the export' });
     await createForm(owner, {
       projectId: open.id,
@@ -199,6 +211,7 @@ describe.skipIf(!ready)('export everything', () => {
     await addComment(stranger, { taskId: theirTask.id, body: 'OTHERORG-COMMENT' });
     await createLabel(stranger, { projectId: null, name: 'OTHERORG-LABEL' });
     await createGoal(stranger, { name: 'OTHERORG-GOAL' });
+    await createMaterial(stranger, theirs.id, { name: 'OTHERORG-MATERIAL', quantity: 1 });
   }, 120_000);
 
   afterAll(async () => {
@@ -221,6 +234,7 @@ describe.skipIf(!ready)('export everything', () => {
       'projects.csv',
       'project_members.csv',
       'statuses.csv',
+      'material_requirements.csv',
       'labels.csv',
       'custom_fields.csv',
       'tasks.csv',
@@ -286,6 +300,16 @@ describe.skipIf(!ready)('export everything', () => {
     expect(attachments[1]).toContain('contract.txt,text/plain,31');
     expect(lines(files.get('forms.csv'))[0]).not.toContain('public_token');
     expect(lines(files.get('goals.csv')).some((line) => line.includes('Ship the export'))).toBe(true);
+
+    // The material list (F-149): live rows only, the project in words, a formula kept as text.
+    const materials = lines(files.get('material_requirements.csv'));
+    expect(materials[0]).toBe(
+      'id,project_id,name,sku,quantity,unit,needed_by,status,note,created_by,created_at,updated_at,project_key,created_by_name,created_by_email',
+    );
+    expect(materials).toHaveLength(2);
+    expect(materials[1]).toContain(",Shelf bracket,BR-100,12.500,box,2026-11-30,ordered,'=SUM(1),");
+    expect(materials[1]).toMatch(/,HIDE,Olive Owner,[^,]+$/);
+    expect(materials.join('\n')).not.toContain('DELETED-MATERIAL');
 
     // Both paged keys: one uuid (labels) and two uuids (goal links), each past one page.
     const labels = lines(files.get('labels.csv'));

@@ -971,6 +971,14 @@ comment files, the export and the catalog link read the record and did not chang
   well as the migration (OR-139).
 - A row deleted for good takes its file with it by trigger, because a `core` table cannot cascade from `pm`.
 
+The CRM is on the service for new files (CRM migration `0013_core_documents`), in the same shape: `crm.files` is the
+record of what a file is attached to, and the file is in the service as app `crm` under the same id, owned by its item.
+
+- A file uploaded before the move keeps its `storage_key` and is read from the CRM's object store. Copying those
+  objects into the service needs production and stays an owner step.
+- A trigger (`files_one_home`) holds that a file has a `storage_key` or a row in the service, never both or neither.
+- `crm.assets` (organization logos and profile photos) stays outside: those are not attachments of a record.
+
 ### 8.3 Workflow engine (CORE-15)
 
 **The problem.** Four engines run rules today and no two agree on what a rule is, when it runs or what a failure

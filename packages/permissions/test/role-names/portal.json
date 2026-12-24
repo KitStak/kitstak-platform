@@ -1,5 +1,12 @@
 [
   {
+    "file": "apps/portal/src/server/app-access.ts",
+    "compares": ".role === 'projects.guest'",
+    "count": 2,
+    "kind": "rows",
+    "why": "Which tiles a guest of Projects gets: a guest has no permission of their own, only what a project they are on gives, so the project is looked up."
+  },
+  {
     "file": "apps/portal/src/server/ask/pulse-profit.ts",
     "compares": ".role === 'none'",
     "count": 1,
@@ -26,6 +33,34 @@
     "count": 1,
     "kind": "rule",
     "why": "The same rule for a workspace admin, on top of the central checks."
+  },
+  {
+    "file": "apps/portal/src/server/audit-history.ts",
+    "compares": ".role === 'core.owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same rule asked of the grants the person holds: the owner role, while it still gives a permission."
+  },
+  {
+    "file": "apps/portal/src/server/audit-history.ts",
+    "compares": ".role === 'core.admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same rule asked of the grants the person holds: the admin role, while it still gives a permission."
+  },
+  {
+    "file": "apps/portal/src/server/role-editor.ts",
+    "compares": ".role === 'core.owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The role editor is for the workspace owner and admins. The central checks and the plan are asked as well."
+  },
+  {
+    "file": "apps/portal/src/server/role-editor.ts",
+    "compares": ".role === 'core.admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same rule of the role editor, for a workspace admin."
   },
   {
     "file": "apps/portal/src/server/search/sources/crew.ts",
