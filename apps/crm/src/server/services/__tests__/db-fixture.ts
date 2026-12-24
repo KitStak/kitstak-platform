@@ -1,7 +1,7 @@
 /**
  * Integration-test fixture: isolated organizations + users created directly in the dev
- * database (embedded Postgres on 5544) and removed afterwards. Tests are skipped when the
- * database is not reachable so the unit suite stays runnable anywhere.
+ * database (embedded Postgres on 5544) and removed afterwards. Without a database
+ * the tests are skipped locally, so the unit suite stays runnable anywhere, and fail in CI.
  */
 import path from 'node:path';
 import { config as loadDotenv } from 'dotenv';
@@ -11,19 +11,43 @@ import pg from 'pg';
 // Next's env loader skips `.env.local` when NODE_ENV=test, so load it explicitly (never overrides).
 loadDotenv({ path: path.resolve(process.cwd(), '.env.local'), quiet: true });
 
+/**
+ * What to do when the database is not ready for a suite: in CI (`CI=true`) or with `REQUIRE_DB=1`
+ * the suite fails, so its tests are never skipped silently (F-224); anywhere else a warning says
+ * why they are skipped.
+ */
+function reportNotReady(reason: string): void {
+  const message = `DATABASE TESTS SKIPPED: ${reason}. Set DATABASE_URL to a migrated database to run them.`;
+  if (process.env.CI === 'true' || process.env.REQUIRE_DB === '1') throw new Error(message);
+  process.stderr.write(`\n\u001b[33m!!! ${message} !!!\u001b[0m\n\n`);
+}
+
+/**
+ * True when the database answers and the `crm` schema is migrated. Throws in CI (or with
+ * `REQUIRE_DB=1`) instead of returning false.
+ */
 export async function databaseAvailable(): Promise<boolean> {
   const url = process.env.DATABASE_URL;
-  if (!url) return false;
-  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 1_500 });
-  try {
-    await client.connect();
-    const result = await client.query<{ ok: boolean }>("select to_regclass('crm.items') is not null as ok");
-    return result.rows[0]?.ok === true;
-  } catch {
-    return false;
-  } finally {
-    await client.end().catch(() => undefined);
+  let missing: string | null = null;
+  if (!url) missing = 'DATABASE_URL is not set';
+  else {
+    const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 1_500 });
+    try {
+      await client.connect();
+      for (const table of ['crm.items']) {
+        const result = await client.query('select to_regclass($1) is not null as ok', [table]);
+        if (result.rows[0]?.ok === true) continue;
+        missing = `table ${table} is missing (run the migrations)`;
+        break;
+      }
+    } catch (error) {
+      missing = `the database does not answer (${error instanceof Error ? error.message : String(error)})`;
+    } finally {
+      await client.end().catch(() => undefined);
+    }
   }
+  if (missing) reportNotReady(missing);
+  return missing === null;
 }
 
 type Role = 'owner' | 'admin' | 'member' | 'viewer' | 'guest';
