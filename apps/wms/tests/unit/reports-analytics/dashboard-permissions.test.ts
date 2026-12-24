@@ -7,6 +7,7 @@ import * as schema from '@/server/db/schema';
 import type { AuthContext } from '@/server/auth/context';
 import { createOrder } from '@/server/domain/orders';
 import { getLiveDashboard, type LiveDashboard } from '@/server/repositories/dashboard-live';
+import { DEEP_RESTRICTED_FIELDS, deepRedactFor } from '@/server/repositories/roles-redaction';
 import { createWorld, orderInput, type World } from '../foundation/domain/fixtures';
 
 const ORDERS = 'fulfillment.shipment_orders.view';
@@ -98,6 +99,13 @@ describe('live dashboard permissions', () => {
     const d = await load(viewer(TASKS));
     expect(d.access).toEqual({ orders: false, tasks: true, jobs: false });
     expect(orderFigures(d)).toEqual(NO_ORDER_FIGURES);
+  });
+
+  it('holds no field a role restriction covers, so the page needs no redaction of its own', async () => {
+    const d = await load(viewer(ORDERS, TASKS, JOBS));
+    expect(d.unfulfilled.open.count).toBe(2);
+    const restrictions = Object.keys(DEEP_RESTRICTED_FIELDS) as AuthContext['restrictions'];
+    expect(deepRedactFor({ restrictions }, d)).toBe(d);
   });
 
   it('does not serve one viewer’s cached figures to the same person after their role changes', async () => {

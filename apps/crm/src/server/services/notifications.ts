@@ -1,5 +1,17 @@
-/** In-app notifications (bell / inbox). */
-import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+/**
+ * In-app notifications (bell / inbox). The notification a person sees, with its words and its read
+ * state, is in the shared service, `@kitstak/notifications`, as app `crm` (CORE-17).
+ * `crm.notifications` holds a row with the same id: what it is about (board, item, update), which
+ * removes it with that record, and how far its email got.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  addNotifications,
+  changeNotificationsRead,
+  countUnreadNotifications,
+  listNotifications as listItems,
+} from '@kitstak/notifications';
+import { and, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { boards, items, member, notifications, updates, user } from '@/server/db/schema';
 import { NotFoundError } from '@/server/http/errors';
@@ -51,21 +63,29 @@ export async function notify(ctx: ServiceContext, input: NotifyInput): Promise<s
     .where(and(eq(member.organizationId, ctx.orgId), inArray(member.userId, recipients)));
   const valid = members.map((row) => row.userId);
   if (valid.length === 0) return [];
-  await ctx.db.insert(notifications).values(
-    valid.map((userId) => ({
-      orgId: ctx.orgId,
-      userId,
-      kind: input.kind,
-      actorId: ctx.userId,
-      boardId: input.boardId ?? null,
-      itemId: input.itemId ?? null,
-      updateId: input.updateId ?? null,
-      payload: {
-        ...(input.payload ?? {}),
-        ...(ctx.automation ? { automationId: ctx.automation.automationId } : {}),
-      },
-    })),
-  );
+  const payload = {
+    ...(input.payload ?? {}),
+    ...(ctx.automation ? { automationId: ctx.automation.automationId } : {}),
+  };
+  const rows = valid.map((userId) => ({ id: randomUUID(), userId, kind: input.kind, actorId: ctx.userId }));
+  await ctx.db.transaction(async (tx) => {
+    // The service first: the trigger of drizzle/0014 copies only a row the service does not have.
+    await addNotifications(
+      tx,
+      { orgId: ctx.orgId, app: 'crm' },
+      rows.map((row) => ({ ...row, params: payload })),
+    );
+    await tx.insert(notifications).values(
+      rows.map((row) => ({
+        ...row,
+        orgId: ctx.orgId,
+        boardId: input.boardId ?? null,
+        itemId: input.itemId ?? null,
+        updateId: input.updateId ?? null,
+        payload,
+      })),
+    );
+  });
   await publish(ctx.db, {
     type: 'notifications.changed',
     orgId: ctx.orgId,
@@ -101,6 +121,36 @@ function textMatch(q: string): SQL {
 /** Hide notifications whose update was deleted (soft delete keeps the row around). */
 const notDangling: SQL = sql`not exists (select 1 from ${updates} where ${updates.id} = ${notifications.updateId} and ${updates.deletedAt} is not null)`;
 
+/** The person's own list in the service. */
+const inbox = (ctx: ServiceContext) => ({ orgId: ctx.orgId, app: 'crm', userId: requireUser(ctx) }) as const;
+
+/** The ids of the person's notifications whose record matches. Narrows a read of the service. */
+const about = (ctx: ServiceContext, ...conditions: SQL[]) =>
+  ctx.db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .leftJoin(boards, eq(boards.id, notifications.boardId))
+    .leftJoin(items, eq(items.id, notifications.itemId))
+    .leftJoin(user, eq(user.id, notifications.actorId))
+    .where(
+      and(eq(notifications.orgId, ctx.orgId), eq(notifications.userId, requireUser(ctx)), ...conditions),
+    );
+
+/**
+ * Older than the last row of the page before. The cursor names that row, and its own time is used, so
+ * notices made at the same moment are never skipped. Its time in the cursor is for a row that is gone.
+ */
+const olderThan = ([at, id]: readonly [string, string]): SQL =>
+  sql`(${notifications.createdAt}, ${notifications.id}) < (
+    coalesce((select last.created_at from crm.notifications last where last.id = ${id}::uuid and last.org_id = ${notifications.orgId}), ${at}::timestamptz), ${id}::uuid)`;
+
+const FILTERS = {
+  all: {},
+  unread: { unreadOnly: true },
+  mentions: { kinds: ['mention'] },
+  assigned: { kinds: ['assigned'] },
+} as const;
+
 function requireUser(ctx: ServiceContext): string {
   if (!ctx.userId) throw new Error('Notifications require a user context');
   return ctx.userId;
@@ -110,93 +160,91 @@ export async function listNotifications(
   ctx: ServiceContext,
   query: ListNotificationsQuery,
 ): Promise<Page<NotificationDto> & { unreadCount: number }> {
-  const userId = requireUser(ctx);
   const cursor = decodeCursor(query.cursor, timeIdCursorSchema);
-  const conditions: SQL[] = [
-    eq(notifications.orgId, ctx.orgId),
-    eq(notifications.userId, userId),
-    notDangling,
-  ];
-  if (query.filter === 'unread') conditions.push(isNull(notifications.readAt));
-  if (query.filter === 'mentions') conditions.push(eq(notifications.kind, 'mention'));
-  if (query.filter === 'assigned') conditions.push(eq(notifications.kind, 'assigned'));
+  const conditions: SQL[] = [notDangling];
   if (query.boardId) conditions.push(eq(notifications.boardId, query.boardId));
   if (query.q) conditions.push(textMatch(query.q));
-  if (cursor) {
-    const at = new Date(cursor[0]);
-    conditions.push(
-      or(
-        lt(notifications.createdAt, at),
-        and(eq(notifications.createdAt, at), lt(notifications.id, cursor[1])),
-      ) as SQL,
-    );
-  }
-  const [rows, unreadCount] = await concurrently(ctx, [
+  if (cursor) conditions.push(olderThan(cursor));
+  const [found, unreadCount] = await concurrently(ctx, [
     () =>
-      ctx.db
-        .select({
-          notification: notifications,
-          actorName: user.name,
-          actorEmail: user.email,
-          actorImage: user.image,
-          actorTitle: user.title,
-          boardName: boards.name,
-          itemName: items.name,
-        })
-        .from(notifications)
-        .leftJoin(user, eq(user.id, notifications.actorId))
-        .leftJoin(boards, eq(boards.id, notifications.boardId))
-        .leftJoin(items, eq(items.id, notifications.itemId))
-        .where(and(...conditions))
-        .orderBy(desc(notifications.createdAt), desc(notifications.id))
-        .limit(query.limit + 1),
+      listItems(ctx.db, inbox(ctx), {
+        ...FILTERS[query.filter],
+        limit: query.limit + 1,
+        within: about(ctx, ...conditions),
+      }),
     () => countUnread(ctx),
   ]);
-  const page = toPage(rows, query.limit, (row) =>
-    encodeCursor([row.notification.createdAt.toISOString(), row.notification.id]),
+  const page = toPage(found, query.limit, (entry) => encodeCursor([entry.createdAt.toISOString(), entry.id]));
+  const records = new Map(
+    page.items.length === 0
+      ? []
+      : (
+          await ctx.db
+            .select({
+              id: notifications.id,
+              boardId: notifications.boardId,
+              itemId: notifications.itemId,
+              updateId: notifications.updateId,
+              actorId: user.id,
+              actorName: user.name,
+              actorEmail: user.email,
+              actorImage: user.image,
+              actorTitle: user.title,
+              boardName: boards.name,
+              itemName: items.name,
+            })
+            .from(notifications)
+            .leftJoin(user, eq(user.id, notifications.actorId))
+            .leftJoin(boards, eq(boards.id, notifications.boardId))
+            .leftJoin(items, eq(items.id, notifications.itemId))
+            .where(
+              and(
+                eq(notifications.orgId, ctx.orgId),
+                inArray(
+                  notifications.id,
+                  page.items.map((entry) => entry.id),
+                ),
+              ),
+            )
+        ).map((row) => [row.id, row] as const),
   );
   return {
     unreadCount,
     nextCursor: page.nextCursor,
-    items: page.items.map((row) => ({
-      id: row.notification.id,
-      kind: row.notification.kind,
-      actor:
-        row.notification.actorId && row.actorName
-          ? {
-              id: row.notification.actorId,
-              name: row.actorName,
-              email: row.actorEmail ?? '',
-              image: row.actorImage,
-              title: row.actorTitle,
-            }
-          : null,
-      boardId: row.notification.boardId,
-      boardName: row.boardName,
-      itemId: row.notification.itemId,
-      itemName: row.itemName,
-      updateId: row.notification.updateId,
-      payload: row.notification.payload,
-      readAt: row.notification.readAt?.toISOString() ?? null,
-      createdAt: row.notification.createdAt.toISOString(),
-    })),
+    items: page.items.flatMap((entry) => {
+      const record = records.get(entry.id);
+      // Deleted between the two reads.
+      if (!record) return [];
+      return [
+        {
+          id: entry.id,
+          kind: entry.kind as NotificationKind,
+          actor:
+            record.actorId && record.actorName
+              ? {
+                  id: record.actorId,
+                  name: record.actorName,
+                  email: record.actorEmail ?? '',
+                  image: record.actorImage,
+                  title: record.actorTitle,
+                }
+              : null,
+          boardId: record.boardId,
+          boardName: record.boardName,
+          itemId: record.itemId,
+          itemName: record.itemName,
+          updateId: record.updateId,
+          payload: entry.params,
+          readAt: entry.readAt?.toISOString() ?? null,
+          createdAt: entry.createdAt.toISOString(),
+        },
+      ];
+    }),
   };
 }
 
 export async function countUnread(ctx: ServiceContext): Promise<number> {
-  const userId = requireUser(ctx);
-  const [row] = await ctx.db
-    .select({ total: count() })
-    .from(notifications)
-    .where(
-      and(
-        eq(notifications.orgId, ctx.orgId),
-        eq(notifications.userId, userId),
-        isNull(notifications.readAt),
-        notDangling,
-      ),
-    );
-  return row?.total ?? 0;
+  return countUnreadNotifications(ctx.db, inbox(ctx), { within: about(ctx, notDangling) });
 }
 
 export const markNotificationsSchema = z
@@ -218,29 +266,14 @@ export async function markNotifications(
   input: MarkNotificationsInput,
 ): Promise<{ updated: number; unreadCount: number; ids: string[] }> {
   const userId = requireUser(ctx);
-  const conditions: SQL[] = [
-    eq(notifications.orgId, ctx.orgId),
-    eq(notifications.userId, userId),
-    // Only rows whose state actually changes, so `ids` is exactly what an Undo must revert.
-    input.read ? isNull(notifications.readAt) : isNotNull(notifications.readAt),
-  ];
-  if (!input.all && input.ids) conditions.push(inArray(notifications.id, input.ids));
+  const conditions: SQL[] = [];
   if (input.all && input.boardId) conditions.push(eq(notifications.boardId, input.boardId));
-  if (input.all && input.q) {
-    const matching = ctx.db
-      .select({ id: notifications.id })
-      .from(notifications)
-      .leftJoin(boards, eq(boards.id, notifications.boardId))
-      .leftJoin(items, eq(items.id, notifications.itemId))
-      .leftJoin(user, eq(user.id, notifications.actorId))
-      .where(and(eq(notifications.orgId, ctx.orgId), eq(notifications.userId, userId), textMatch(input.q)));
-    conditions.push(inArray(notifications.id, matching));
-  }
-  const updated = await ctx.db
-    .update(notifications)
-    .set({ readAt: input.read ? new Date() : null })
-    .where(and(...conditions))
-    .returning({ id: notifications.id });
+  if (input.all && input.q) conditions.push(textMatch(input.q));
+  // Only rows whose state actually changes, so `ids` is exactly what an Undo must revert.
+  const ids = await changeNotificationsRead(ctx.db, inbox(ctx), input.read, {
+    ...(!input.all && input.ids ? { ids: input.ids } : {}),
+    within: about(ctx, ...conditions),
+  });
   await publish(ctx.db, {
     type: 'notifications.changed',
     orgId: ctx.orgId,
@@ -248,13 +281,16 @@ export async function markNotifications(
     actorId: userId,
   });
   return {
-    updated: updated.length,
+    updated: ids.length,
     unreadCount: await countUnread(ctx),
-    ids: updated.map((row) => row.id),
+    ids,
   };
 }
 
-/** Permanently remove one of the caller's notifications (row "…" → Delete). */
+/**
+ * Permanently remove one of the caller's notifications (row "…" → Delete). Its row in the service goes
+ * with it, by the trigger of drizzle/0014; the same for `retractUpdateNotifications`.
+ */
 export async function deleteNotification(
   ctx: ServiceContext,
   notificationId: string,

@@ -1,9 +1,10 @@
 import { runForOrg } from '@kitstak/db/request-pool';
 import { runAsActor } from '@kitstak/db/request-actor';
 /** Organization-level reads: audit log, current user profile + memberships. */
-import { and, count, desc, eq, isNull, lt, or, type SQL } from 'drizzle-orm';
+import { countUnreadNotifications } from '@kitstak/notifications';
+import { and, desc, eq, lt, or, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { auditLog, member, notifications, organization, user } from '@/server/db/schema';
+import { auditLog, member, organization, user } from '@/server/db/schema';
 import { NotFoundError } from '@/server/http/errors';
 import { parseRoles, primaryRole } from '@/server/rbac';
 import type { Executor } from '@/server/db';
@@ -90,21 +91,7 @@ export async function getMe(executor: Executor, userId: string): Promise<MeDto> 
   const orgIds = memberships.map((entry) => entry.id);
   let unread = 0;
   for (const orgId of orgIds) {
-    const [row] = await runForOrg(
-      orgId,
-      async () =>
-        await executor
-          .select({ total: count() })
-          .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, userId),
-              eq(notifications.orgId, orgId),
-              isNull(notifications.readAt),
-            ),
-          ),
-    );
-    unread += row?.total ?? 0;
+    unread += await runForOrg(orgId, () => countUnreadNotifications(executor, { orgId, app: 'crm', userId }));
   }
   return {
     user: profile,

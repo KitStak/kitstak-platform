@@ -42,6 +42,7 @@
     "@kitstak/events": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/mail": "workspace:*",
+    "@kitstak/notifications": "workspace:*",
     "@kitstak/permissions": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",
