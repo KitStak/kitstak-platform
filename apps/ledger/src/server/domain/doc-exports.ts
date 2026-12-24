@@ -23,6 +23,7 @@ import type { LedgerRight } from '@/lib/permissions';
 import { DOC_STREAM_DEFS, type DocStream } from '@/server/csv/doc-streams';
 import { SETUP_STREAMS, STREAMS } from '@/server/csv/streams';
 import { mayLedger, ledgerAccessFor, requireRight } from './access';
+import { isPayable, seesPayables } from './payables-view';
 import { logActivity } from './activity';
 import { auditLogCsv } from './report-reads';
 import { exportSetupStream, STREAM_READ_RIGHT } from './setup-csv';
@@ -327,6 +328,7 @@ async function expensesRows(ctx: DomainContext): Promise<Rows> {
 }
 
 async function journalRows(ctx: DomainContext): Promise<Rows> {
+  const payables = await seesPayables(ctx);
   const result = await db.execute<{
     number: string;
     entry_date: string;
@@ -339,9 +341,10 @@ async function journalRows(ctx: DomainContext): Promise<Rows> {
     line_memo: string | null;
     customer: string | null;
     vendor: string | null;
+    for_vendor: boolean;
   }>(
     sql`select e.number, e.entry_date::text as entry_date, e.source_type, e.memo, a.number as account, a.name, l.debit_cents::text as debit, l.credit_cents::text as credit, l.memo as line_memo,
-               c.code as customer, v.name as vendor
+               c.code as customer, v.name as vendor, l.vendor_id is not null as for_vendor
           from ledger.journal_entries e
           join ledger.journal_lines l on l.org_id = e.org_id and l.entry_id = e.id
           join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
@@ -364,19 +367,22 @@ async function journalRows(ctx: DomainContext): Promise<Rows> {
       'customer_code',
       'vendor',
     ],
-    rows: result.rows.map((row) => [
-      row.number,
-      row.entry_date,
-      row.source_type,
-      row.memo ?? '',
-      row.account,
-      row.name,
-      centsCsv(row.debit, true),
-      centsCsv(row.credit, true),
-      row.line_memo ?? '',
-      row.customer ?? '',
-      row.vendor ?? '',
-    ]),
+    rows: result.rows.map((row) => {
+      const hidden = !payables && isPayable(row.source_type);
+      return [
+        row.number,
+        row.entry_date,
+        row.source_type,
+        hidden ? '' : (row.memo ?? ''),
+        row.account,
+        row.name,
+        centsCsv(row.debit, true),
+        centsCsv(row.credit, true),
+        hidden || (!payables && row.for_vendor) ? '' : (row.line_memo ?? ''),
+        row.customer ?? '',
+        payables ? (row.vendor ?? '') : '',
+      ];
+    }),
   };
 }
 

@@ -153,9 +153,9 @@ const ACCOUNT_SELECT = (orgId: string) => sql`
            where l.item_id = i.id and l.org_id = i.org_id limit 1) as linked_client_id
   from ${crmRead.accountRows(orgId)} i join ${crmRead.boards(orgId)} b on b.id = i.board_id`;
 
-/** A top level record on an accounts board that is not deleted or archived. The client panel uses it too. */
+/** A live top level record on an accounts board, neither of them deleted or archived. The client panel uses it too. */
 export const LIVE_ACCOUNT = sql`b.kind::text = 'accounts' and i.deleted_at is null and i.archived_at is null
-  and b.deleted_at is null and i.parent_item_id is null`;
+  and b.deleted_at is null and b.archived_at is null and i.parent_item_id is null`;
 
 /** The CRM accounts linked to this WMS client. A view only CRM still shows them, read only. */
 export async function getClientCrm(db: AppDb, auth: AuthContext, clientId: string): Promise<ClientCrmDto> {

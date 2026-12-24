@@ -1,15 +1,13 @@
 // AZ-21. Every central check resolves through a registry id (wrappers.test.ts). What is left is code that
-// compares a role name, or calls an app's old role function, next to the central check: owner-only rules,
-// rules on one record, and flags a screen reads. This test freezes that set per file, so a new permission
-// check cannot be written against a role name: it has to go through the app's `*Allows` function and a
-// registry id. A file's count only goes down. An app that is done has its own
-// list in `role-names/` instead, with a reason for each comparison. Run `UPDATE_INLINE_ROLE_CHECKS=1 pnpm test` after removing one.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+// compares a role name next to the central check: owner-only rules, rules on one record, and flags a screen
+// reads. Every app lists its own in `role-names/<app>.json`, each with a count and a reason, so a new permission
+// check cannot be written against a role name: it has to go through the app's `*Allows` function and a registry
+// id. Only server code is read here. A page or a screen may still pick what it shows by role.
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
 import { PERMISSIONS } from '../src';
-import frozen from './inline-role-checks.json';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const APPS = ['portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const;
@@ -43,25 +41,26 @@ const serverFiles = (app: string): string[] => {
   return files;
 };
 
-/** A role name compared in code, or an app's old role function called directly. */
-const ROLE_CHECK = new RegExp(
+/** The old role functions of the apps. They have to be gone from server code, not listed. */
+const ROLE_FUNCTION = String.raw`\brights\.includes\(|\b(?:isOrgAdmin|hasPermission|canCrew|canPulse|canOrg|canProject|rightsFor)\(`;
+
+/**
+ * A role name compared in code: a role (`actor.role`, `actorRole`) or the answer of a role function against a
+ * name, a template id included (`core.owner`), a list of roles or role keys that is searched, and `hasTemplate`.
+ * The rights of Ledger and `canImportStream` of Pulse are read from registry permissions, so they are not here.
+ */
+const ROLE_NAME = new RegExp(
   [
-    String.raw`(?:\.role|[oO]rgRole|\brole|legacyRole|userType)\s*[!=]==?\s*'[a-z_]+'`,
-    String.raw`\broles\.(?:includes|some|every)\(`,
-    String.raw`\brights\.includes\(`,
-    String.raw`\b(?:isOrgAdmin|hasPermission|canCrew|canPulse|canOrg|canProject|rightsFor)\(`,
+    String.raw`(?:\.role|[oO]rgRole|\brole|legacyRole|userType|\b\w+Role)\s*[!=]==?\s*'[\w.]+'`,
+    String.raw`'[\w.]+'\s*[!=]==?\s*[\w.!?]*(?:\brole|\w+Role)\b`,
+    String.raw`\b\w+Role\([^()]*\)\s*[!=]==?\s*'[\w.]+'`,
+    String.raw`\b(?:roles|roleKeys)\.(?:includes|some|every|has)\(`,
+    String.raw`\.(?:includes|has)\([\w.!?]*[rR]ole\)`,
+    String.raw`\bhasTemplate\([^()]*\)`,
+    ROLE_FUNCTION,
   ].join('|'),
   'g',
 );
-
-/** The same, and any other name for a role (`actorRole`) or a list of roles, for an app that has a list below. */
-const ROLE_NAME = new RegExp(
-  ROLE_CHECK.source + String.raw`|\b\w+Role\s*[!=]==?\s*'[a-z_]+'|\.includes\([\w.!?]*[rR]ole\)`,
-  'g',
-);
-/** The calls that ask a role function. They have to be gone, not listed. */
-const ROLE_FUNCTION =
-  /^(?:rights\.includes|isOrgAdmin|hasPermission|canCrew|canPulse|canOrg|canProject|rightsFor)\($/;
 
 const source = new Map<string, string>();
 const read = (file: string): string => {
@@ -69,11 +68,7 @@ const read = (file: string): string => {
   return source.get(file)!;
 };
 
-/**
- * An app that has moved its permission checks (AZ-21) writes down what is left in `role-names/<app>.json`: each
- * comparison with its count and why it stays. Its old role functions are gone from server
- * code, so they cannot be on the list.
- */
+/** One comparison that stays in a file, how often it is there, and why. */
 interface RoleName {
   readonly file: string;
   readonly compares: string;
@@ -87,54 +82,53 @@ interface RoleName {
  * decides which records a role reaches. The others allow and refuse nothing.
  */
 const KINDS = ['rule', 'rows', 'screen', 'member', 'recipient', 'data', 'seed', 'mapping'];
-const lists = fileURLToPath(new URL('./role-names/', import.meta.url));
-const moved = new Map(
-  APPS.filter((app) => existsSync(lists + app + '.json')).map((app) => [
-    app as string,
-    JSON.parse(readFileSync(lists + app + '.json', 'utf8')) as RoleName[],
-  ]),
-);
+const listOf = (app: string): RoleName[] =>
+  JSON.parse(
+    readFileSync(fileURLToPath(new URL('./role-names/' + app + '.json', import.meta.url)), 'utf8'),
+  ) as RoleName[];
 
-it.each([...moved.keys()])('%s compares a role name only where its list says why (AZ-21)', (app) => {
+it.each(APPS)('%s compares a role name only where its list says why (AZ-21)', (app) => {
   const found = new Map<string, number>();
   for (const file of serverFiles(app))
     for (const [text] of read(file).matchAll(ROLE_NAME)) {
       const key = file + ' | ' + text.replace(/\s+/g, ' ');
       found.set(key, (found.get(key) ?? 0) + 1);
     }
-  const list = moved.get(app)!;
+  const list = listOf(app);
   // Exact equality: a new comparison fails, and so does an entry left behind after one is removed.
   expect(Object.fromEntries(found)).toEqual(
     Object.fromEntries(list.map((entry) => [entry.file + ' | ' + entry.compares, entry.count])),
   );
   for (const entry of list) {
     const name = entry.file + ' | ' + entry.compares;
-    expect(entry.compares, name + ' calls a role function').not.toMatch(ROLE_FUNCTION);
+    expect(entry.compares, name + ' calls a role function').not.toMatch(new RegExp(ROLE_FUNCTION));
     expect(KINDS, name).toContain(entry.kind);
     expect(entry.why.length, name + ' needs a reason').toBeGreaterThan(20);
   }
 });
 
-it('writes no new permission check against a role name outside the central check', () => {
-  const found: Record<string, number> = {};
-  for (const app of APPS.filter((name) => !moved.has(name)))
-    for (const file of serverFiles(app)) {
-      const count = read(file).match(ROLE_CHECK)?.length ?? 0;
-      if (count) found[file] = count;
-    }
-  if (process.env.UPDATE_INLINE_ROLE_CHECKS === '1') {
-    writeFileSync(
-      fileURLToPath(new URL('./inline-role-checks.json', import.meta.url)),
-      JSON.stringify(found, null, 2) + '\n',
-    );
-    return;
-  }
-  // Exact equality: a new comparison fails, and so does a stale entry after one is removed.
-  // The counts of an app that has its own list are not read any more. They go away with the last app.
-  expect(found).toEqual(
-    Object.fromEntries(Object.entries(frozen).filter(([file]) => !moved.has(file.split('/')[1]!))),
-  );
+it.each([
+  "actor.role === 'owner'",
+  "a.role === 'core.owner'",
+  "actorRole !== 'admin'",
+  "'owner' === ctx.orgRole",
+  "projectOrgRole(ctx.assignments, ctx.orgRole) !== 'guest'",
+  "user.userType !== 'Client'",
+  "auth.roleKeys.includes('admin')",
+  'roles.some((r) => r.key)',
+  'ALLOWED.has(input.role)',
+  "access.hasTemplate('owner')",
+  "canCrew(access.role, 'crew:read')",
+])('finds a role name in %s', (code) => {
+  expect(code.match(ROLE_NAME)).toHaveLength(1);
 });
+
+it.each(["crewAllows(ctx, 'crew:read')", "row.kind === 'owner'", "access.can('core.members.update')"])(
+  'finds no role name in %s',
+  (code) => {
+    expect(code.match(ROLE_NAME)).toBeNull();
+  },
+);
 
 // Files that define or label a key, not check it.
 const DEFINES =

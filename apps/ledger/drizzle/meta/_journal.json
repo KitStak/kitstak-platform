@@ -260,6 +260,13 @@
       "when": 1798340000000,
       "tag": "0038_invoice_paid_events",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798350000000,
+      "tag": "0039_receipt_policies",
+      "breakpoints": true
     }
   ]
 }

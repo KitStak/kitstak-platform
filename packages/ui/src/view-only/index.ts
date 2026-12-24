@@ -4,6 +4,7 @@ export {
   ViewOnlyGuard,
   ViewOnlyPage,
   WRITE_COMMAND,
+  WRITE_COMMAND_OPERATIONS,
   WRITE_LABEL,
   answerViewOnly,
   askViewOnly,

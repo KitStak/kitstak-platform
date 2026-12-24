@@ -5,12 +5,13 @@
  * (the sync chip on a document, Home's Needs you, the close step).
  */
 import 'server-only';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { buildSyncDoc } from '@/server/sync/docs';
 import { getProvider, qboReadiness, type ServerReadiness } from '@/server/sync/registry';
 import { isDocType, type SyncDoc } from '@/server/sync/types';
+import { isPayableSync, seesPayables } from './payables-view';
 import { latestParity, type ParityState } from './sync-parity';
 import { loadConnection, PROVIDER, type ConnectionStatus } from './sync-core';
 import type { DomainContext } from './_shared';
@@ -273,6 +274,9 @@ export const accountingPage = scoped(async function accountingPage(
   ctx: DomainContext,
 ): Promise<AccountingPage> {
   const connection = await loadConnection(db, ctx);
+  // Without `ap:read` the counts stay and the rows about bills, vendors and payments out are left out.
+  const payables = await seesPayables(ctx);
+  const shown = (localType: SQL) => (payables ? sql`` : sql`and not ${isPayableSync(localType)}`);
   const readiness = qboReadiness();
   const counts = await db.execute<{
     waiting: number;
@@ -304,7 +308,7 @@ export const accountingPage = scoped(async function accountingPage(
   }>(
     sql`select q.local_type, q.local_id, o.label, q.doc_date::text, q.last_error, q.attempts, q.parked_at is not null as parked, q.next_try_at::text
           from ledger.sync_queue q left join ledger.sync_objects o on o.org_id = q.org_id and o.provider = q.provider and o.local_type = q.local_type and o.local_id = q.local_id
-         where q.org_id = ${ctx.orgId}::uuid and q.provider = ${PROVIDER} and (q.parked_at is not null or q.attempts > 0)
+         where q.org_id = ${ctx.orgId}::uuid and q.provider = ${PROVIDER} and (q.parked_at is not null or q.attempts > 0) ${shown(sql`q.local_type`)}
          order by q.parked_at is null, q.doc_date limit 100`,
   );
   const problems: ProblemRow[] = [];
@@ -338,7 +342,9 @@ export const accountingPage = scoped(async function accountingPage(
     payload: Record<string, unknown>;
   }>(
     sql`select id, kind, remote_type, local_type, local_id, label, doc_date::text, amount_cents::text, seen_at::text, payload from ledger.remote_changes
-         where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and status = 'open' order by seen_at desc limit 100`,
+         where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and status = 'open'
+           ${payables ? sql`` : sql`and case when local_type is null then remote_type in ('Invoice', 'Payment') else not ${isPayableSync(sql`local_type`)} end`}
+         order by seen_at desc limit 100`,
   );
   const conflicts: ConflictRow[] = [];
   const made: MadeRow[] = [];
@@ -380,10 +386,10 @@ export const accountingPage = scoped(async function accountingPage(
     stopped: boolean;
   }>(
     sql`(select local_type, local_id, label, doc_date::text, status, last_pushed_at::text, stop_note, false as stopped from ledger.sync_objects
-          where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and last_pushed_at is not null and doc_date is not null order by last_pushed_at desc limit 25)
+          where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and last_pushed_at is not null and doc_date is not null ${shown(sql`local_type`)} order by last_pushed_at desc limit 25)
         union all
         (select local_type, local_id, label, doc_date::text, status, stopped_at::text, stop_note, true from ledger.sync_objects
-          where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and stopped_at is not null order by stopped_at desc limit 50)`,
+          where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and stopped_at is not null ${shown(sql`local_type`)} order by stopped_at desc limit 50)`,
   );
   const sent: SentRow[] = [];
   const stopped: SentRow[] = [];

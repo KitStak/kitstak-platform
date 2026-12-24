@@ -1,3 +1,4 @@
+import { streamFromSink, ZipStream } from '@kitstak/export-archive/zip-stream';
 import { mayPulse, pulseAccessFor } from '@/server/domain';
 import { notFound } from '@/server/errors';
 import { csvResponse } from '@/server/http/api';
@@ -34,7 +35,12 @@ export const GET = fileRoute<{ file: string }>(
           });
         return list;
       });
-      return zipResponse('pulse-templates.zip', entries);
+      const body = streamFromSink(async (sink) => {
+        const zip = new ZipStream(sink, new Date());
+        for (const entry of entries) await zip.text(entry.name, entry.content);
+        await zip.end(true);
+      });
+      return zipResponse('pulse-templates.zip', body);
     }
     const match = /^([a-z_]+?)(-how-to|-lines)?\.csv$/.exec(file);
     const info = match

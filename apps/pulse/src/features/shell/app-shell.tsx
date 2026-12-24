@@ -12,7 +12,13 @@ import { usePeople } from '@/lib/hooks/use-data';
 import { ShellProvider, type ShellContextValue } from './shell-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
-import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import {
+  ViewOnlyGuard,
+  ViewOnlyPage,
+  WRITE_COMMAND_OPERATIONS,
+  WRITE_LABEL,
+  isWritePath,
+} from '@kitstak/ui/view-only';
 import { PULSE_WRITE_PATHS } from './write-paths';
 import { TopBar } from './top-bar';
 import { useShellHotkeys } from './use-shell-hotkeys';
@@ -50,7 +56,7 @@ function Hotkeys() {
 /**
  * View only is told before a form opens (docs/billing/SPEC.md 9.4). A press on a link to one of
  * the screens above, on anything marked `data-plan-write`, or on any button whose label starts a
- * change ("Add a labor class", "Save", "New job", "Log work": see `WRITE_LABEL`) opens one small
+ * change ("Add a labor class", "Save", "New job", "Log work": see `WRITE_COMMAND_OPERATIONS`) opens one small
  * dialog with the banner's words and button. Those buttons are dimmed too.
  */
 function PlanViewOnly({ plan }: { readonly plan: ShellContextValue['plan'] }) {
@@ -61,7 +67,8 @@ function PlanViewOnly({ plan }: { readonly plan: ShellContextValue['plan'] }) {
       notice={plan?.notice ?? null}
       pathname={pathname}
       writePaths={PULSE_WRITE_PATHS}
-      writeLabel={WRITE_LABEL}
+      writeLabel={WRITE_COMMAND_OPERATIONS}
+      writeIconLabel={WRITE_LABEL}
       writePage="inline"
       homeHref="/"
     />

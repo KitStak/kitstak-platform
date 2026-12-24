@@ -68,7 +68,7 @@ async function loadOpsPeek(ctx: ServiceContext, coreCustomerId: string): Promise
     );
     const orders = await ctx.db.execute<{ n: unknown }>(
       sql`select count(*) as n from ${wmsTable(schema, 'shipment_orders')}
-          where client_id = ${coreCustomerId} and status not in (${closed})`,
+          where client_id = ${coreCustomerId} and deleted_at is null and status not in (${closed})`,
     );
     const stock = await ctx.db.execute<{ n: unknown }>(
       sql`select coalesce(sum(on_hand), 0) as n from ${wmsTable(schema, 'inventory')} where client_id = ${coreCustomerId}`,

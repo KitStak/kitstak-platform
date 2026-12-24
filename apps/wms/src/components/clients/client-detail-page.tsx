@@ -520,7 +520,7 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
           <StatTile
             label="Open POs"
             value={c.kpis.openPos.toLocaleString('en-US')}
-            href={`/purchase-orders?f.clientId=in:${c.id}`}
+            href={`/receiving?f.clientId=in:${c.id}`}
           />
         </StatRow>
         <ClientAppLinks client={{ id: c.id, name: c.name }} canEdit={perms.edit} />

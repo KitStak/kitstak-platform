@@ -28,6 +28,7 @@ import {
   type OverheadRow,
 } from '@/lib/calc/overhead';
 import { requireRight } from './access';
+import { seesRecurringBills } from './payables-view';
 import { orgToday } from './invoices';
 import { logExport } from './report-reads';
 import type { DomainContext } from './_shared';
@@ -75,7 +76,8 @@ export interface OverheadReport {
   readonly categories: readonly OverheadLine[];
   readonly total: OverheadLine;
   readonly accounts: readonly OverheadAccount[];
-  readonly recurring: readonly OverheadRecurringBill[];
+  /** Null for a reader whose role does not include recurring bills. */
+  readonly recurring: readonly OverheadRecurringBill[] | null;
   readonly recurringMonthlyCents: string;
   /** Months the picker offers, newest first. */
   readonly throughChoices: readonly string[];
@@ -178,7 +180,7 @@ export const overheadReport = scoped(async function overheadReport(
     average,
     byAccount,
   );
-  const recurring = data.recurring.map((row) => {
+  const recurring = ((await seesRecurringBills(ctx)) ? data.recurring : null)?.map((row) => {
     const rule = {
       cadence: row.cadence,
       weekday: row.weekday,
@@ -213,8 +215,8 @@ export const overheadReport = scoped(async function overheadReport(
         archived: account.archived,
       };
     }),
-    recurring,
-    recurringMonthlyCents: recurring
+    recurring: recurring ?? null,
+    recurringMonthlyCents: (recurring ?? [])
       .reduce((sum, row) => sum + BigInt(row.monthlyCents), BigInt(0))
       .toString(),
     throughChoices: Array.from({ length: THROUGH_CHOICES }, (_, index) => addMonths(currentMonth, -index)),
