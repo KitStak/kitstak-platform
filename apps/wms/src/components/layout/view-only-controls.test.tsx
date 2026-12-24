@@ -71,6 +71,8 @@ describe('The WMS in view only', () => {
     'Transfer LP',
     'Assign/unassign user-warehouse',
     'Create 12 LP numbers',
+    'Create product group',
+    'Create location group',
   ])('holds back "%s"', async (label) => {
     expect(await held(label)).toBe(true);
     expect(pressed).not.toHaveBeenCalled();
@@ -88,10 +90,13 @@ describe('The WMS in view only', () => {
       ...LOOKUP_DEFS.map((def) => `Create ${def.noun.toLowerCase()}`),
       ...PRINT_TYPES.map((type) => `New ${type.name.toLowerCase()} template`),
     ];
-    // Everything the wider rule holds, this one holds too. ("Create product group" is a read label in both.)
+    // Everything the wider rule holds, this one holds too.
     const missed = labels.filter(
       (label) => isWriteLabel(label, WRITE_LABEL) && !isWriteLabel(label, WRITE_COMMAND_OPERATIONS),
     );
     expect(missed.join(', ')).toBe('');
+    // No list may be left out by both rules, as the two group lists were (F-225).
+    const lists = LOOKUP_DEFS.map((def) => `Create ${def.noun.toLowerCase()}`);
+    expect(lists.filter((label) => !isWriteLabel(label, WRITE_COMMAND_OPERATIONS))).toEqual([]);
   });
 });

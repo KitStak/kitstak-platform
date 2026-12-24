@@ -189,6 +189,24 @@ describe('isWriteLabel', () => {
       expect(write(label), label).toBe(false);
   });
 
+  it('tells a group that is a record from a group in a filter (F-225)', () => {
+    for (const label of [
+      'Create product group',
+      'Create location group',
+      'New product group',
+      'Edit location group',
+      'New group',
+      'Add group above',
+      'Rename group',
+      'Duplicate this group',
+      'Delete group',
+    ])
+      for (const rule of [WRITE_LABEL, WRITE_COMMAND_OPERATIONS])
+        expect(isWriteLabel(label, rule), label).toBe(true);
+    for (const label of ['Add group', 'Remove group', 'Remove condition group', 'Edit group by'])
+      expect(write(label), label).toBe(false);
+  });
+
   it('reads the label a person sees, then the one a screen reader says', () => {
     expect(controlLabel({ textContent: '  Create\n   client ', getAttribute: () => null })).toBe(
       'Create client',
