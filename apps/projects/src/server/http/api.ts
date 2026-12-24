@@ -18,6 +18,7 @@ import 'server-only';
 import { orgSiblingLevel } from '@/server/entitlements';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { createRouteErrorResponse, createRouteRunner } from '@kitstak/auth/route-runner';
+import { fileResponse, type FileAnswer } from '@kitstak/auth/route-responses';
 import { NextResponse } from 'next/server';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { trustedOrigins } from '@/server/env';
@@ -128,13 +129,6 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
   );
 }
 
-/** What a file route answers with. */
-export interface FileAnswer {
-  readonly fileName: string;
-  readonly contentType: string;
-  readonly body: Uint8Array | string;
-}
-
 /**
  * A file download route (the export ZIP): the same origin, session, plan gate and permission checks
  * as `apiRoute`, answered with the file as an attachment that is never cached or sniffed.
@@ -143,22 +137,7 @@ export function apiFileRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<FileAnswer>,
   options: ApiOptions,
 ) {
-  return guardedRoute(handler, options, (file, cors) => {
-    const body =
-      typeof file.body === 'string'
-        ? file.body
-        : new Blob([new Uint8Array(file.body)], { type: file.contentType });
-    const safeName = file.fileName.replace(/[^A-Za-z0-9._-]+/g, '-');
-    return new NextResponse(body, {
-      headers: {
-        ...cors,
-        'Content-Type': file.contentType,
-        'Content-Disposition': `attachment; filename="${safeName}"`,
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
-  });
+  return guardedRoute(handler, options, (file, cors) => fileResponse(file, { headers: cors }));
 }
 
 /** Preflight handler for CORS-enabled routes. */

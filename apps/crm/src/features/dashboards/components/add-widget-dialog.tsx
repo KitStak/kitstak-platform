@@ -6,8 +6,14 @@
  * into the first free slot, scrolls into view and pulses, and shows the preview data at once.
  */
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import * as RDialog from '@radix-ui/react-dialog';
 import { ArrowLeft, Plus, Search } from 'lucide-react';
+import {
+  useGuardedDialog,
+  useReportUnsaved,
+  type GuardedDialog,
+} from '@kitstak/ui/primitives/unsaved-changes';
 import { Button, Dialog, DialogContent, IconButton, SearchInput, cn } from '@/components/ui';
 import type {
   DashboardSourcesDto,
@@ -65,18 +71,23 @@ const CATEGORIES: readonly (WidgetCategory | 'all')[] = [
 
 export function AddWidgetDialog(props: AddWidgetDialogProps) {
   const { open, onOpenChange } = props;
+  const router = useRouter();
+  const dialog = useGuardedDialog(onOpenChange, router.push);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        size="xl"
-        hideClose
-        onCloseAutoFocus={props.onCloseAutoFocus}
-        className="flex h-[min(680px,calc(100dvh-32px))] w-[min(1040px,calc(100vw-24px))] max-w-none flex-col overflow-hidden rounded-2xl p-0"
-        data-testid="add-widget-dialog"
-      >
-        {open ? <AddWidgetFlow key={props.initialKind ?? 'gallery'} {...props} /> : null}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={dialog.onOpenChange}>
+        <DialogContent
+          size="xl"
+          hideClose
+          onCloseAutoFocus={props.onCloseAutoFocus}
+          className="flex h-[min(680px,calc(100dvh-32px))] w-[min(1040px,calc(100vw-24px))] max-w-none flex-col overflow-hidden rounded-2xl p-0"
+          data-testid="add-widget-dialog"
+        >
+          {open ? <AddWidgetFlow key={props.initialKind ?? 'gallery'} {...props} dialog={dialog} /> : null}
+        </DialogContent>
+      </Dialog>
+      {dialog.guard}
+    </>
   );
 }
 
@@ -89,17 +100,24 @@ function AddWidgetFlow({
   orgSlug,
   adding,
   onAdd,
-  onOpenChange,
-}: AddWidgetDialogProps) {
+  dialog,
+}: AddWidgetDialogProps & { readonly dialog: GuardedDialog }) {
   const boards = useMemo(() => sources?.boards ?? [], [sources]);
   const connected = boards.filter((board) => dashboardBoardIds.includes(board.id));
   const start = (kind: WidgetKind) => {
     const defaults = defaultWidget(kind, connected.length > 0 ? connected : boards.slice(0, 1));
     return { kind, title: defaults.title, config: defaults.config };
   };
-  const [draft, setDraft] = useState<NewWidget | null>(() => (initialKind ? start(initialKind) : null));
+  // The widget as it was picked: anything else about the draft is the person's own work.
+  const [picked, setPicked] = useState<NewWidget | null>(() => (initialKind ? start(initialKind) : null));
+  const [draft, setDraft] = useState<NewWidget | null>(picked);
+  useReportUnsaved(dialog.onUnsaved, JSON.stringify(draft) !== JSON.stringify(picked));
+  const pick = (widget: NewWidget | null) => {
+    setPicked(widget);
+    setDraft(widget);
+  };
   if (!draft) {
-    return <Gallery onPick={(kind) => setDraft(start(kind))} onClose={() => onOpenChange(false)} />;
+    return <Gallery onPick={(kind) => pick(start(kind))} onClose={dialog.cancel} />;
   }
   return (
     <Configure
@@ -111,8 +129,8 @@ function AddWidgetFlow({
       filters={filters}
       orgSlug={orgSlug}
       adding={adding}
-      onBack={() => setDraft(null)}
-      onCancel={() => onOpenChange(false)}
+      onBack={() => dialog.leave(() => pick(null))}
+      onCancel={dialog.cancel}
       onAdd={(preview) => onAdd({ ...draft, preview })}
     />
   );

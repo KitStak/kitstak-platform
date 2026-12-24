@@ -103,8 +103,8 @@ function refHref(ref: string | null, op: string): string | null {
   if (!ref) return null;
   const q = encodeURIComponent(ref);
   if (/^SO/i.test(ref)) return `/orders?q=${q}&qm=eq`;
-  if (/^PO/i.test(ref)) return `/purchase-orders?q=${q}&qm=eq`;
-  if (/^RMA/i.test(ref) || op === 'Return') return `/returns?q=${q}&qm=eq`;
+  if (/^PO/i.test(ref)) return `/receiving?q=${q}&qm=eq`;
+  if (/^RMA/i.test(ref) || op === 'Return') return `/orders/returns?q=${q}&qm=eq`;
   if (/^WO/i.test(ref) || op === 'Work Order') return `/work-orders?q=${q}&qm=eq`;
   return null;
 }

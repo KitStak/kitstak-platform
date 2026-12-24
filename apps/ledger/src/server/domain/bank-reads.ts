@@ -34,6 +34,7 @@ import {
   type BankAccountHead,
 } from './bank-core';
 import { matchPools } from './bank-match';
+import { HIDDEN_VENDOR, isPayable, payableLabel, seesPayables } from './payables-view';
 import { orgToday } from './invoices';
 import { reconcileFigures, type UnclearedRecord } from './reconciliations';
 import { isUuid, type DomainContext } from './_shared';
@@ -141,14 +142,16 @@ function hrefFor(type: MatchEntityType, id: string, number: string | null): stri
   return '/bank#transfers';
 }
 
-export function suggestionDto(suggestion: Suggestion): SuggestionDto {
+/** `payables` is false for a reader without `ap:read`, who gets the kind of record and its amount only. */
+export function suggestionDto(suggestion: Suggestion, payables: boolean): SuggestionDto {
   if (suggestion.kind === 'record') {
     const record: MatchRecord = suggestion.record;
+    const label = payableLabel(payables, record.type, record.label);
     return {
       key: `${record.type}:${record.id}`,
       kind: 'record',
-      title: record.label,
-      parts: [`${record.label}, ${short(record.date)}, ${money(record.amountCents)}`],
+      title: label,
+      parts: [`${label}, ${short(record.date)}, ${money(record.amountCents)}`],
       reasons: suggestion.reasons,
       choice: { kind: 'records', items: [{ type: record.type, id: record.id }] },
       strong: suggestion.tier <= 1 && suggestion.daysApart <= 5,
@@ -456,6 +459,7 @@ export const bankAccountView = scoped(async function bankAccountView(
   } = {},
 ): Promise<BankAccountView> {
   const overview = await bankOverview(ctx);
+  const payables = await seesPayables(ctx);
   const account = overview.accounts.find((row) => row.id === id);
   if (!account) throw notFound('That bank account');
   const head = await bankAccountHead(db, ctx, id);
@@ -509,11 +513,12 @@ export const bankAccountView = scoped(async function bankAccountView(
             from ledger.bank_rules r left join ledger.accounts a on a.org_id = r.org_id and a.id = r.account_id left join core.vendors v on v.id = r.vendor_id
            where r.org_id = ${ctx.orgId}::uuid and (r.bank_account_id is null or r.bank_account_id = ${id}::uuid) order by r.position, r.created_at`,
     ),
-    bankFormOptions(ctx, head),
+    bankFormOptions(ctx, head, payables),
   ]);
   const list = rows.rows.slice(0, limit);
   const matched = list.filter((row) => row.status === 'matched').map((row) => row.id);
-  const matchRows = matched.length > 0 ? await lineMatches(ctx, matched) : new Map<string, LineMatchDto[]>();
+  const matchRows =
+    matched.length > 0 ? await lineMatches(ctx, matched, payables) : new Map<string, LineMatchDto[]>();
   const unmatched = list.filter((row) => row.status === 'unmatched');
   let suggestions = new Map<string, { best: Suggestion | null; all: readonly Suggestion[] }>();
   if (unmatched.length > 0) {
@@ -536,7 +541,8 @@ export const bankAccountView = scoped(async function bankAccountView(
     accountId: row.account_id,
     accountLabel: row.account_label,
     vendorId: row.vendor_id,
-    vendorName: row.vendor_name,
+    // The id stays, so saving the rule keeps its vendor.
+    vendorName: payables || !row.vendor_id ? row.vendor_name : HIDDEN_VENDOR,
     memo: row.memo,
     active: row.active,
     position: row.position,
@@ -555,7 +561,7 @@ export const bankAccountView = scoped(async function bankAccountView(
       decidedBy: row.decided_by,
       decidedAt: row.decided_at,
       matches: matchRows.get(row.id) ?? [],
-      best: found?.best ? suggestionDto(found.best) : null,
+      best: found?.best ? suggestionDto(found.best, payables) : null,
       otherCount: found ? Math.max(0, found.all.length - (found.best ? 1 : 0)) : 0,
       rule: rule
         ? {
@@ -598,6 +604,7 @@ export const bankAccountView = scoped(async function bankAccountView(
 async function bankFormOptions(
   ctx: DomainContext,
   head: BankAccountHead,
+  payables: boolean,
 ): Promise<BankAccountView['options']> {
   const [customers, vendors, accounts] = await Promise.all([
     db.execute<{ id: string; name: string; code: string }>(
@@ -621,7 +628,7 @@ async function bankFormOptions(
   const kept = new Set(['ar', 'ap', 'undeposited', 'customer_credit', 'reimbursements']);
   return {
     customers: customers.rows.map((row) => ({ id: row.id, label: row.name })),
-    vendors: vendors.rows.map((row) => ({ id: row.id, label: row.name })),
+    vendors: (payables ? vendors.rows : []).map((row) => ({ id: row.id, label: row.name })),
     accounts: accounts.rows
       .filter(
         (row) =>
@@ -644,6 +651,7 @@ async function bankFormOptions(
 async function lineMatches(
   ctx: DomainContext,
   lineIds: readonly string[],
+  payables: boolean,
 ): Promise<Map<string, LineMatchDto[]>> {
   const result = await db.execute<{
     line_id: string;
@@ -678,9 +686,9 @@ async function lineMatches(
     const list = out.get(row.line_id) ?? [];
     list.push({
       type: row.type,
-      label: row.label ?? 'A record',
+      label: payableLabel(payables, row.type, row.label ?? 'A record'),
       amountCents: row.amount,
-      href: hrefFor(row.type, row.id, row.number),
+      href: !payables && isPayable(row.type) ? null : hrefFor(row.type, row.id, row.number),
     });
     out.set(row.line_id, list);
   }
@@ -723,6 +731,7 @@ export const lineOptions = scoped(async function lineOptions(
 ): Promise<LineOptions> {
   await requireRight(ctx, 'money:read');
   if (!isUuid(lineId)) throw notFound('That bank line');
+  const payables = await seesPayables(ctx);
   const found = await db.execute<{
     id: string;
     bank_account_id: string;
@@ -771,7 +780,7 @@ export const lineOptions = scoped(async function lineOptions(
       accountKind: head.kind,
       bankAccountId: head.id,
     },
-    suggestions: suggestions.map(suggestionDto),
+    suggestions: suggestions.map((suggestion) => suggestionDto(suggestion, payables)),
     records: records
       .filter((record) => record.amountCents > BigInt(0) === amount > BigInt(0))
       .sort((a, b) => near(a.date) - near(b.date))
@@ -779,7 +788,7 @@ export const lineOptions = scoped(async function lineOptions(
       .map((record) => ({
         type: record.type,
         id: record.id,
-        label: record.label,
+        label: payableLabel(payables, record.type, record.label),
         date: record.date,
         amountCents: record.amountCents.toString(),
       })),
@@ -874,14 +883,16 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** "Bill payment (entry JE-42)" or "Journal entry JE-3, Cash on hand". */
-function unclearedLabel(row: UnclearedRecord): string {
+function unclearedLabel(row: UnclearedRecord, payables: boolean): string {
   const kind = SOURCE_LABELS[row.sourceType] ?? 'Entry';
   const number = row.number
     ? row.sourceType === 'manual'
       ? ` ${row.number}`
       : ` (entry ${row.number})`
     : '';
-  return [`${kind}${number}`, row.memo].filter(Boolean).join(', ');
+  return [`${kind}${number}`, !payables && isPayable(row.sourceType) ? null : row.memo]
+    .filter(Boolean)
+    .join(', ');
 }
 
 export const reconcileView = scoped(async function reconcileView(
@@ -936,6 +947,7 @@ export const reconcileView = scoped(async function reconcileView(
     endBalance = BigInt(0);
     source = 'none';
   }
+  const payables = await seesPayables(ctx);
   const figures = await reconcileFigures(db, ctx, head, endDate, endBalance);
   const descriptions =
     figures.waiting.length > 0
@@ -979,7 +991,7 @@ export const reconcileView = scoped(async function reconcileView(
       uncleared: figures.uncleared.slice(0, 30).map((row) => ({
         entryId: row.entryId,
         date: row.date,
-        label: unclearedLabel(row),
+        label: unclearedLabel(row, payables),
         amountCents: row.amountCents.toString(),
       })),
       unclearedCount: figures.uncleared.length,

@@ -183,7 +183,7 @@ export function CreateDialog({
                   value={vendorId}
                   onValueChange={setVendorId}
                   options={options.vendors.map((row) => ({ value: row.id, label: row.label }))}
-                  placeholder="Who you paid"
+                  placeholder={(vendorId && line.rule?.vendorName) || 'Who you paid'}
                   searchPlaceholder="Search vendors"
                   emptyMessage="No vendor by that name."
                   aria-label="Vendor"

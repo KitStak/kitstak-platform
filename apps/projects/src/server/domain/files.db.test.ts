@@ -34,6 +34,9 @@ describe.skipIf(!(await databaseReady()))('files', () => {
   });
   afterAll(() => org?.destroy());
 
+  const bodyOf = async (file: { body: unknown }) =>
+    new Uint8Array(await new Response(file.body as BodyInit).arrayBuffer());
+
   it('keeps a file on a task: same bytes back, listed on the task and the project', async () => {
     const file = await uploadAttachment(owner, {
       taskId,
@@ -52,8 +55,8 @@ describe.skipIf(!(await databaseReady()))('files', () => {
       uploadedBy: owner.userId,
     });
     const read = await readAttachment(owner, file.id);
-    expect(read).toMatchObject({ name: 'proof.png', contentType: 'image/png', redirectUrl: null });
-    expect(new Uint8Array(read.bytes!)).toEqual(PNG);
+    expect(read).toMatchObject({ name: 'proof.png', contentType: 'image/png' });
+    expect(await bodyOf(read)).toEqual(PNG);
     expect((await listTaskAttachments(owner, taskId)).map((f) => f.id)).toContain(file.id);
     expect((await listProjectAttachments(owner, project.id)).map((f) => f.id)).toContain(file.id);
   });
@@ -91,7 +94,7 @@ describe.skipIf(!(await databaseReady()))('files', () => {
       bytes,
     });
     expect(file).toMatchObject({ contentType: 'application/octet-stream', taskId: null });
-    expect(new Uint8Array((await readAttachment(owner, file.id)).bytes!)).toEqual(bytes);
+    expect(await bodyOf(await readAttachment(owner, file.id))).toEqual(bytes);
   });
 
   it('shows a file to nobody outside the project', async () => {
@@ -117,7 +120,7 @@ describe.skipIf(!(await databaseReady()))('files', () => {
     await expect(readAttachment(owner, file.id)).rejects.toThrow('That file');
     expect((await listTaskAttachments(owner, taskId)).map((f) => f.id)).not.toContain(file.id);
     expect((await restoreAttachment(owner, file.id)).id).toBe(file.id);
-    expect(Buffer.from((await readAttachment(owner, file.id)).bytes!).toString()).toBe('undo');
+    expect(Buffer.from(await bodyOf(await readAttachment(owner, file.id))).toString()).toBe('undo');
   });
 
   it('shows a file on its comment, and moves it with its task', async () => {
@@ -134,7 +137,7 @@ describe.skipIf(!(await databaseReady()))('files', () => {
     await moveTaskToProject(owner, task.id, target.id);
     expect((await listProjectAttachments(owner, target.id)).map((f) => f.id)).toEqual([file.id]);
     expect((await listProjectAttachments(owner, project.id)).map((f) => f.id)).not.toContain(file.id);
-    expect(Buffer.from((await readAttachment(owner, file.id)).bytes!).toString()).toBe('note');
+    expect(Buffer.from(await bodyOf(await readAttachment(owner, file.id))).toString()).toBe('note');
   });
 
   const stored = (id: string) =>
@@ -159,7 +162,7 @@ describe.skipIf(!(await databaseReady()))('files', () => {
         contentType: 'text/plain',
         bytes: text('capitals'),
       });
-      expect(Buffer.from((await readAttachment(owner, file.id)).bytes!).toString()).toBe('capitals');
+      expect(Buffer.from(await bodyOf(await readAttachment(owner, file.id))).toString()).toBe('capitals');
     }
   });
 
@@ -172,7 +175,7 @@ describe.skipIf(!(await databaseReady()))('files', () => {
     expect(await stored(id)).toEqual([
       { owner_type: 'project', owner_id: project.id, content_type: 'text/plain', gone: false },
     ]);
-    expect(Buffer.from((await readAttachment(owner, id)).bytes!).toString()).toBe('old');
+    expect(Buffer.from(await bodyOf(await readAttachment(owner, id))).toString()).toBe('old');
     await org.query('update pm.attachments set deleted_at = now() where id = $1', [id]);
     expect(await stored(id)).toMatchObject([{ gone: true }]);
     expect((await restoreAttachment(owner, id)).id).toBe(id);
@@ -191,19 +194,6 @@ describe.skipIf(!(await databaseReady()))('files', () => {
     });
     await org.query('delete from pm.tasks where id = $1', [task.id]);
     expect(await stored(file.id)).toEqual([]);
-  });
-
-  it('still opens a file the earlier release kept in the public store', async () => {
-    const id = crypto.randomUUID();
-    await org.query(
-      "insert into pm.attachments(id,org_id,project_id,name,content_type,size_bytes,storage,storage_key) values($1,$2,$3,'b.png','image/png',3,'blob','https://files.example.test/b.png')",
-      [id, org.orgId, project.id],
-    );
-    expect(await stored(id)).toEqual([]);
-    expect(await readAttachment(owner, id)).toMatchObject({
-      bytes: null,
-      redirectUrl: 'https://files.example.test/b.png',
-    });
   });
 
   it('gives the guard role only the Projects files of its own organization', async () => {

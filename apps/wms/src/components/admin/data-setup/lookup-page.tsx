@@ -42,7 +42,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Drawer } from '@/components/ui/drawer';
+import { Drawer, useDrawerClose } from '@/components/ui/drawer';
 import { Form, FormGrid, SubmitBar, useZodForm } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -433,7 +433,6 @@ function LookupForm({
   readOnly,
   onEdit,
   onDone,
-  onCancel,
   onDirty,
 }: {
   readonly def: LookupDef;
@@ -441,10 +440,10 @@ function LookupForm({
   readonly readOnly: boolean;
   readonly onEdit?: () => void;
   readonly onDone: () => void;
-  readonly onCancel: () => void;
   readonly onDirty: (d: boolean) => void;
 }) {
   const options = useAdminOptions();
+  const requestClose = useDrawerClose();
   const qc = useQueryClient();
   const schema = React.useMemo(
     () =>
@@ -612,7 +611,7 @@ function LookupForm({
       </fieldset>
       {readOnly ? (
         <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" onClick={requestClose}>
             Close
           </Button>
           {onEdit ? (
@@ -635,7 +634,7 @@ function LookupForm({
             ) : null}
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={onCancel}>
+            <Button variant="secondary" onClick={requestClose}>
               Cancel
             </Button>
             <Button variant="primary" onClick={() => void goTo(step + 1)}>
@@ -646,7 +645,7 @@ function LookupForm({
       ) : (
         <SubmitBar
           submitLabel={row ? 'Save' : `Create ${def.noun.toLowerCase()}`}
-          onCancel={onCancel}
+          onCancel={requestClose}
           requireDirty={Boolean(row)}
           sticky
           secondary={
@@ -872,7 +871,6 @@ export function LookupPage({
             readOnly={drawer.readOnly}
             onEdit={canEdit ? () => setDrawer((d) => ({ ...d, readOnly: false })) : undefined}
             onDone={close}
-            onCancel={close}
             onDirty={setDirty}
           />
         ) : (

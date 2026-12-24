@@ -65,6 +65,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -273,6 +276,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -529,6 +535,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -879,6 +888,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -1117,6 +1129,9 @@ importers:
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../../packages/entitlements
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
@@ -1377,6 +1392,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -1848,6 +1866,25 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/export-archive:
+    dependencies:
+      '@kitstak/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@kitstak/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/ledger-bridge:
     dependencies:
       '@kitstak/capabilities':
@@ -2203,6 +2240,9 @@ importers:
       '@radix-ui/react-scroll-area':
         specifier: ^1.4.3
         version: 1.4.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-select':
+        specifier: ^2.4.4
+        version: 2.4.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-separator':
         specifier: ^1.2.3
         version: 1.2.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2224,6 +2264,9 @@ importers:
       cmdk:
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
@@ -2233,9 +2276,15 @@ importers:
       react:
         specifier: ^19
         version: 19.3.1
+      react-day-picker:
+        specifier: ^10.0.2
+        version: 10.0.2(@types/react@19.3.3)(react@19.3.1)
       react-dom:
         specifier: ^19
         version: 19.3.1(react@19.3.1)
+      sonner:
+        specifier: ^2.0.8
+        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
@@ -2252,6 +2301,9 @@ importers:
       jsdom:
         specifier: 31.0.1
         version: 31.0.1(@noble/hashes@2.5.0)
+      next:
+        specifier: 16.5.1
+        version: 16.5.1(@babel/core@7.29.13)(@playwright/test@1.65.2)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: ^5
         version: 5.9.3

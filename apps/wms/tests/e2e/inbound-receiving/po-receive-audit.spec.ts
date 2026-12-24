@@ -1,7 +1,7 @@
 /**
  * M05 round 6 integration (real API routes against the dev server): Actual Receiving Date
  * audit trail for "receive 1 (operator), receive 1 (admin), receive all". Partial receipts
- * write no Actual Receiving Date entry; completion writes exactly one "(empty) --> <date>".
+ * write no Actual Receiving Date entry; completion writes exactly one "(empty) → <date>".
  * Also covers the packType default (omitted -> product base pack type) and the suggest
  * route without lineId.
  *
@@ -95,7 +95,7 @@ test('receive 1, receive 1, receive all: one Actual Receiving Date entry at comp
   expect(entries).toHaveLength(1);
   expect(entries[0]?.fromValue).toBe('(empty)');
   expect(entries[0]?.message).toMatch(
-    /^Actual Receiving Date is modified\. \(empty\) --> \d{4}\/\d{2}\/\d{2} /,
+    /^Actual Receiving Date is modified\. \(empty\) → [A-Z][a-z]{2} \d{1,2}, \d{4}, /,
   );
   await admin.c.dispose();
   await op.c.dispose();

@@ -51,6 +51,6 @@ export interface StepMeta {
   readonly status: StepStatus;
   readonly clickable: boolean;
   readonly isOptional?: boolean;
-  /** The step being shown (an attention step can also be current). */
-  readonly current?: boolean;
+  /** The step being shown (an attention step can also be current). Required: it sets `aria-current`. */
+  readonly current: boolean;
 }

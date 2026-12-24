@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DateTimePicker } from '@/components/ui/datetime-picker';
-import { Drawer } from '@/components/ui/drawer';
+import { Drawer, useDrawerClose } from '@/components/ui/drawer';
 import { FieldError, FieldLabel } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
@@ -256,6 +256,7 @@ function Body({
   onDirty,
 }: CountPlanDrawerProps & { readonly onDirty: (d: boolean) => void }) {
   const me = useMe();
+  const requestClose = useDrawerClose();
   const isNew = mode === 'create';
   const readOnly = mode === 'view';
   const detail = useApiQuery<DetailPayload>(
@@ -511,11 +512,18 @@ function Body({
   };
 
   const steps: StepMeta[] = [
-    { key: 'general', label: 'General', status: step === 0 ? 'active' : 'complete', clickable: true },
+    {
+      key: 'general',
+      label: 'General',
+      status: step === 0 ? 'active' : 'complete',
+      current: step === 0,
+      clickable: true,
+    },
     {
       key: 'tasks',
       label: 'Tasks',
       status: step === 1 ? 'active' : 'upcoming',
+      current: step === 1,
       clickable:
         readOnly || step === 1 || Boolean(general.code && general.warehouseId && general.scheduledAt),
     },
@@ -635,7 +643,7 @@ function Body({
           />
         )}
         <div className="sticky bottom-0 mt-auto flex items-center justify-between gap-2 border-t border-border bg-surface pt-3 pb-1">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button type="button" variant="ghost" onClick={requestClose} disabled={saving}>
             {readOnly ? 'Close' : 'Cancel'}
           </Button>
           <div className="flex items-center gap-2">

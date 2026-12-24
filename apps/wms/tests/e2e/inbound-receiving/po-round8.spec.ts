@@ -98,6 +98,6 @@ test('receive without location defaults to the receiving location; Completed re-
   await json(await a.c.post(`/api/receipts/${r.receiptIds[0]}/cancel`, { headers: a.h, data: {} }));
 
   await page.goto(`/receiving/${po.id}`);
-  await expect(page.getByRole('heading', { name: 'Edit purchase order' })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole('button', { name: 'Edit purchase order' })).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(code).first()).toBeVisible();
 });

@@ -1,13 +1,6 @@
 [
   {
     "file": "apps/crm/src/server/services/access.ts",
-    "compares": "boardRole !== 'viewer'",
-    "count": 1,
-    "kind": "rows",
-    "why": "A role on one board, not a workspace role. A viewer of the board reads it and does not change it. The permission is asked first."
-  },
-  {
-    "file": "apps/crm/src/server/services/access.ts",
     "compares": "boardRole === 'owner'",
     "count": 1,
     "kind": "rows",
@@ -96,6 +89,20 @@
     "count": 1,
     "kind": "data",
     "why": "Whether the new role is a free one, for the same seat count."
+  },
+  {
+    "file": "apps/crm/src/server/services/members.ts",
+    "compares": "hasTemplate('owner')",
+    "count": 3,
+    "kind": "rule",
+    "why": "Only an owner changes an owner, on top of the member permission. The third is handed to the shared rule for sensitive grants."
+  },
+  {
+    "file": "apps/crm/src/server/services/members.ts",
+    "compares": "hasTemplate('admin')",
+    "count": 1,
+    "kind": "rule",
+    "why": "Whether the person giving the role is a workspace admin. It is handed to the shared rule for sensitive grants."
   },
   {
     "file": "apps/crm/src/server/services/quotes.ts",

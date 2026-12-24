@@ -642,41 +642,42 @@ export async function completePacking(
   ctx: Ctx,
   input: CompletePackingInput,
 ): Promise<CompletePackingResult> {
-  const station = await loadStation(db, ctx.scope, input.stationId);
-  const context = await packContext(db, ctx.scope, input.orderId);
-  const order = await loadPackOrder(db, ctx.scope, input.orderId);
-  if (input.version !== undefined && order.version !== input.version)
-    throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
-  if (order.warehouseId !== station.warehouseId)
-    throw new DomainError('VALIDATION', `Station ${station.code} is in another warehouse.`);
-  if (!(PACKABLE_STATUSES as readonly string[]).includes(order.status))
-    throw new DomainError('INVALID_STATE', `Order ${order.code} is ${order.status}; it can't be packed.`);
-  if (order.packShortStatus === 'Open')
-    throw new DomainError(
-      'INVALID_STATE',
-      `${order.code} has an open pack short issue. Resolve the pack short on the order before packing it.`,
-    );
-  if (input.withLabel && context.order.customerPickup)
-    throw new DomainError('INVALID_STATE', pickupLabelMessage(order.code));
-  if (!input.withLabel && context.settings.disablePackingWithoutLabel)
-    throw new DomainError(
-      'INVALID_STATE',
-      `Packing without a label is disabled for ${context.order.clientName}.`,
-    );
-  if (input.packages.length > 1 && context.settings.disallowMultipleShipmentPackages)
-    throw new DomainError(
-      'INVALID_STATE',
-      `${context.order.clientName} does not allow multiple packages per order.`,
-    );
-  validatePackages(context.lines, input);
-  const lock = await packLock(db, order.id, station.id, ctx.scope);
-  if (lock)
-    throw new DomainError('INVALID_STATE', packLockMessage(order.code, lock, station.id), {
-      countPlanCode: lock.planCode,
-      locationCode: lock.locationCode,
-    });
-  const packedUnits = context.lines.reduce((s, l) => s + l.toPack, 0);
-  const warnings = await withWriteTx(db, async (tx) => {
+  // Read and checked under the write lock, so nothing changes between the checks and the writes (DB-05).
+  const { station, context, order, packedUnits, warnings } = await withWriteTx(db, async (tx) => {
+    const station = await loadStation(tx, ctx.scope, input.stationId);
+    const context = await packContext(tx, ctx.scope, input.orderId);
+    const order = await loadPackOrder(tx, ctx.scope, input.orderId);
+    if (input.version !== undefined && order.version !== input.version)
+      throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
+    if (order.warehouseId !== station.warehouseId)
+      throw new DomainError('VALIDATION', `Station ${station.code} is in another warehouse.`);
+    if (!(PACKABLE_STATUSES as readonly string[]).includes(order.status))
+      throw new DomainError('INVALID_STATE', `Order ${order.code} is ${order.status}; it can't be packed.`);
+    if (order.packShortStatus === 'Open')
+      throw new DomainError(
+        'INVALID_STATE',
+        `${order.code} has an open pack short issue. Resolve the pack short on the order before packing it.`,
+      );
+    if (input.withLabel && context.order.customerPickup)
+      throw new DomainError('INVALID_STATE', pickupLabelMessage(order.code));
+    if (!input.withLabel && context.settings.disablePackingWithoutLabel)
+      throw new DomainError(
+        'INVALID_STATE',
+        `Packing without a label is disabled for ${context.order.clientName}.`,
+      );
+    if (input.packages.length > 1 && context.settings.disallowMultipleShipmentPackages)
+      throw new DomainError(
+        'INVALID_STATE',
+        `${context.order.clientName} does not allow multiple packages per order.`,
+      );
+    validatePackages(context.lines, input);
+    const lock = await packLock(tx, order.id, station.id, ctx.scope);
+    if (lock)
+      throw new DomainError('INVALID_STATE', packLockMessage(order.code, lock, station.id), {
+        countPlanCode: lock.planCode,
+        locationCode: lock.locationCode,
+      });
+    const packedUnits = context.lines.reduce((s, l) => s + l.toPack, 0);
     const pending = await pendingPackTasks(tx, order.id);
     await tasks.execute(tx, ctx, { taskIds: pending.map((t) => t.id), targetLocationId: station.id });
     await clearPackDraft(tx, order.id);
@@ -705,7 +706,8 @@ export async function completePacking(
         after: { shipmentPackageId: pkgIds[0] },
       });
     }
-    return await consumePackaging(tx, ctx, order, station.id, pkgIds);
+    const warnings = await consumePackaging(tx, ctx, order, station.id, pkgIds);
+    return { station, context, order, packedUnits, warnings };
   });
   let labelError: string | null = null;
   let shipments: CompletePackingResult['shipments'] = [];

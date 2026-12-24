@@ -3,6 +3,8 @@ import {
   boardFileNames,
   centsText,
   csvFile,
+  csvHead,
+  csvRows,
   exportZipName,
   isoCell,
   readmeText,
@@ -92,6 +94,46 @@ describe('export everything: pure parts', () => {
     expect(readme).toContain('Anything in the trash');
     expect(readme).toContain('Archived boards, groups and items');
     expect(readme).not.toMatch(/[\u2013\u2014]|--/);
+  });
+
+  it('says the export is complete, or which files are cut short or not exported', () => {
+    const at = new Date('2026-12-23T10:00:00Z');
+    const whole = readmeText({
+      orgName: 'Acme',
+      exportedAt: at,
+      files: [{ name: 'members.csv', about: 'People', rows: 2 }],
+    });
+    expect(whole).toContain('This export is complete: every file holds all of its rows.');
+    expect(whole).not.toContain('NOT COMPLETE');
+    const cut = readmeText({
+      orgName: 'Acme',
+      exportedAt: at,
+      files: [
+        { name: 'members.csv', about: 'People', rows: 2, state: 'complete' },
+        { name: 'boards/001 Deals.csv', about: 'Items of the board "Deals"', rows: 500, state: 'cut' },
+        { name: 'boards/002 Leads.csv', about: 'Items of the board "Leads"', rows: 0, state: 'skipped' },
+        { name: 'updates.csv', about: 'Updates and replies on items', rows: 0, state: 'skipped' },
+      ],
+    });
+    expect(cut).toContain('THIS EXPORT IS NOT COMPLETE.');
+    expect(cut).not.toContain('This export is complete');
+    expect(cut).toContain('  members.csv: People (2 rows)');
+    expect(cut).toContain('  updates.csv: Updates and replies on items (NOT EXPORTED)');
+    expect(cut).toContain('    boards/001 Deals.csv: CUT SHORT after 500 rows');
+    expect(cut).toContain('    boards/002 Leads.csv: NOT EXPORTED');
+    expect(cut).not.toMatch(/[\u2013\u2014]|--/);
+  });
+
+  it('writes a file in pieces to the same bytes as in one go', () => {
+    const header = ['Name', 'Note'];
+    const rows = [
+      ['Ana', '=1+1'],
+      ['Bo', 'two\r\nlines'],
+      ['Cy', ''],
+    ];
+    const whole = text(csvFile('a.csv', 'A', header, rows).data);
+    expect(csvHead(header) + csvRows(rows.slice(0, 1)) + csvRows(rows.slice(1))).toBe(whole);
+    expect(csvHead(header) + csvRows([])).toBe(text(csvFile('a.csv', 'A', header, []).data));
   });
 
   it('packs into a ZIP whose entries carry the file names', () => {

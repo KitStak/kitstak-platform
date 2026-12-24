@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
     '@kitstak/documents',
     '@kitstak/notifications',
     '@kitstak/entitlements',
+    '@kitstak/export-archive',
     '@kitstak/permissions',
     '@kitstak/pm-bridge',
     '@kitstak/programs-engine',

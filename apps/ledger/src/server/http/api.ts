@@ -19,7 +19,12 @@
  */
 import 'server-only';
 import { createRouteErrorResponse, createRouteRunner } from '@kitstak/auth/route-runner';
-import { csvResponse, safeFileName, successBody } from '@kitstak/auth/route-responses';
+import {
+  csvResponse,
+  fileResponse as sharedFileResponse,
+  successBody,
+  type FileAnswer,
+} from '@kitstak/auth/route-responses';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { ledgerAccessFor } from '@/server/domain/access';
@@ -159,26 +164,9 @@ export const readJson = jsonReader((message) => new DomainError('VALIDATION', me
 export { boolParam } from '@kitstak/auth/request-guards';
 export { csvResponse, withMeta } from '@kitstak/auth/route-responses';
 
-export interface FileAnswer {
-  readonly fileName: string;
-  readonly contentType: string;
-  readonly body: Uint8Array;
-  /** Show in the browser (a PDF preview) instead of saving. */
-  readonly inline?: boolean;
-}
-
 /** A file answer (a PDF), never cached, with a safe file name. */
 export function fileResponse(file: FileAnswer, headers: Record<string, string> = {}): NextResponse {
-  return new NextResponse(Buffer.from(file.body), {
-    status: 200,
-    headers: {
-      'Content-Type': file.contentType,
-      'Content-Disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${safeFileName(file.fileName)}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      ...headers,
-    },
-  });
+  return sharedFileResponse(file, { headers });
 }
 
 /** A file download route (an invoice PDF): the same session, plan gate and rights checks as `apiRoute`. */

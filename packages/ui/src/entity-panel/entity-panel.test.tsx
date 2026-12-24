@@ -342,6 +342,12 @@ describe('stylesheet and copy', () => {
     expect(css).not.toMatch(/--brand-red|var\(--primary/);
   });
 
+  it('draws the focus ring of the tabs and the body inside them, where scrolling cannot cut it off', () => {
+    const inset =
+      /\.ks-entity-tab:focus-visible,\s*\.ks-entity-body:focus-visible \{\s*outline-offset: -3px;/;
+    expect(css).toMatch(inset);
+  });
+
   it('keeps every sentence free of dashes', () => {
     for (const words of [
       PANEL_EMPTY,

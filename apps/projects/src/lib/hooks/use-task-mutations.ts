@@ -7,6 +7,7 @@
 import { useCallback } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui';
+import { noteEarlyTask } from '@/lib/hooks/early-tasks';
 import { qk } from '@/lib/query-keys';
 import { rankBetween } from '@/lib/rank';
 import type { StatusCategory } from '@/lib/constants';
@@ -282,6 +283,7 @@ export function useTaskMutations(options: { readonly statusCategory?: StatusCate
         return undefined;
       }
       if (projectKey) {
+        noteEarlyTask(queryClient, projectKey);
         queryClient.setQueryData<TaskSummary[]>(qk.projectTasks(projectKey), (list) =>
           Array.isArray(list) ? [...list.filter((task) => task.id !== result.data.id), result.data] : list,
         );
