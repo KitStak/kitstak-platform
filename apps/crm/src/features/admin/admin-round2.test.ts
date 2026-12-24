@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatStorage, retentionLabel, roleChangeNeedsConfirm, sortRows } from './format';
-import { interceptableHref } from './use-unsaved-guard';
+import { interceptableHref } from '@kitstak/ui/primitives/unsaved-changes';
 
 describe('sortRows', () => {
   const rows = [

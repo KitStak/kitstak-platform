@@ -13,6 +13,7 @@ import { XCircle } from 'lucide-react';
 import { voidSummary } from '@/lib/grid-defs/shipping/shipments';
 import { Button } from '@/components/ui/button';
 import { overlayClass } from '@/components/ui/dialog';
+import { useDialogFocus } from '@/components/ui/use-dialog-focus';
 import { Spinner } from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
@@ -79,6 +80,7 @@ export function VoidLabelsDialog({ ids, onClose, onVoided }: VoidLabelsDialogPro
   const preview = current?.preview ?? null;
   const loadError = current?.error ?? null;
 
+  const { probe, ...focus } = useDialogFocus();
   const close = (next: boolean) => {
     if (next || pending) return;
     onClose();
@@ -124,7 +126,11 @@ export function VoidLabelsDialog({ ids, onClose, onVoided }: VoidLabelsDialogPro
     <AlertDialog.Root open={open} onOpenChange={close}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={overlayClass} />
-        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-48px)] w-[calc(100vw-32px)] max-w-[720px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-surface shadow-lg outline-none">
+        <AlertDialog.Content
+          className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-48px)] w-[calc(100vw-32px)] max-w-[720px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-surface shadow-lg outline-none"
+          {...focus}
+        >
+          {probe}
           <div className="flex items-start gap-2.5 bg-danger px-5 py-3.5 text-white">
             <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <AlertDialog.Title className="text-base font-semibold leading-5">{title}</AlertDialog.Title>

@@ -50,6 +50,7 @@ const nextConfig: NextConfig = {
     '@kitstak/db',
     '@kitstak/documents',
     '@kitstak/entitlements',
+    '@kitstak/export-archive',
     '@kitstak/log',
     '@kitstak/permissions',
     '@kitstak/programs-engine',

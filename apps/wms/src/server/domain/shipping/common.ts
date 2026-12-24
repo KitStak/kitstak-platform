@@ -183,32 +183,36 @@ export interface CallLogInput {
   readonly response: unknown;
 }
 
-export async function writeCallLog(db: AppDb, ctx: DomainCtx, input: CallLogInput): Promise<void> {
-  await db.insert(schema.carrierCallLogs).values({
-    step: input.step,
-    connectionId: input.connection.id,
-    orderId: input.order?.id ?? null,
-    shipmentId: input.shipmentId ?? null,
-    trackingNumber: input.trackingNumber ?? null,
-    destinationType: input.order
-      ? input.order.shipCountry === 'United States'
-        ? 'Domestic'
-        : 'International'
-      : null,
-    status: input.ok ? 'Success' : 'Error',
-    httpCode: input.httpCode,
-    error: input.error ?? null,
-    responseMs: Math.max(0, Date.now() - input.startedAt),
-    serviceName: input.serviceName ?? null,
-    warehouseId: input.connection.warehouseId,
-    clientId: input.order?.clientId ?? null,
-    userId: ctx.userId,
-    source: input.source ?? null,
-    labelType: input.labelType ?? null,
-    rateShoppingName: input.rateShoppingName ?? null,
-    requestJson: JSON.stringify(input.request),
-    responseJson: JSON.stringify(input.response),
-  });
+export async function writeCallLog(db: AppDb, ctx: DomainCtx, input: CallLogInput): Promise<string> {
+  const [row] = await db
+    .insert(schema.carrierCallLogs)
+    .values({
+      step: input.step,
+      connectionId: input.connection.id,
+      orderId: input.order?.id ?? null,
+      shipmentId: input.shipmentId ?? null,
+      trackingNumber: input.trackingNumber ?? null,
+      destinationType: input.order
+        ? input.order.shipCountry === 'United States'
+          ? 'Domestic'
+          : 'International'
+        : null,
+      status: input.ok ? 'Success' : 'Error',
+      httpCode: input.httpCode,
+      error: input.error ?? null,
+      responseMs: Math.max(0, Date.now() - input.startedAt),
+      serviceName: input.serviceName ?? null,
+      warehouseId: input.connection.warehouseId,
+      clientId: input.order?.clientId ?? null,
+      userId: ctx.userId,
+      source: input.source ?? null,
+      labelType: input.labelType ?? null,
+      rateShoppingName: input.rateShoppingName ?? null,
+      requestJson: JSON.stringify(input.request),
+      responseJson: JSON.stringify(input.response),
+    })
+    .returning({ id: schema.carrierCallLogs.id });
+  return row!.id;
 }
 
 /** YYYY-MM-DD of an instant in a warehouse time zone. */

@@ -1,0 +1,65 @@
+[
+  {
+    "file": "apps/wms/src/server/domain/jobs.ts",
+    "compares": ".role === 'admin'",
+    "count": 1,
+    "kind": "member",
+    "why": "The worker given the job, not the person giving it: an admin works in every warehouse."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/counts-assignees.ts",
+    "compares": ".role === 'admin'",
+    "count": 1,
+    "kind": "member",
+    "why": "The people offered for a count: an admin works in every warehouse. Their right to count is read from their permissions."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/locations-shared.ts",
+    "compares": ".role === 'admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The history of a deleted record that belonged to no warehouse. There is no warehouse left to check, so only an admin reads it."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/users.ts",
+    "compares": "roles.some(",
+    "count": 1,
+    "kind": "data",
+    "why": "Whether the Admin role is among the roles being given."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/users.ts",
+    "compares": ".role !== 'admin'",
+    "count": 4,
+    "kind": "rule",
+    "why": "Only an admin may give the Admin role, on top of the permission to manage users. The other two read the member being changed."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/users.ts",
+    "compares": "legacyRole === 'admin'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role of the member being changed, so the last admin cannot be removed."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/users.ts",
+    "compares": "role === 'admin'",
+    "count": 1,
+    "kind": "member",
+    "why": "Whether the member being changed is given the Admin role."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/warehouses.ts",
+    "compares": ".role !== 'admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Only an admin adds a warehouse, on top of settings.warehouse.create."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/wave-rules-options.ts",
+    "compares": ".role === 'admin'",
+    "count": 1,
+    "kind": "member",
+    "why": "The people offered for a wave: an admin works in every warehouse."
+  }
+]

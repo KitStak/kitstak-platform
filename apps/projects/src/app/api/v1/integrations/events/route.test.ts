@@ -11,9 +11,10 @@ const ORGS = ['org-a', 'org-b', 'org-c', 'org-d'];
 
 const state = vi.hoisted(() => ({
   swept: [] as string[],
+  reads: 0,
   env: {
     DATABASE_URL: 'postgres://postgres@localhost/demo',
-    CRON_SECRET: 'cron-secret',
+    CRON_SECRET: 'cron-secret' as string | undefined,
     BETTER_AUTH_SECRET: 'x',
   },
 }));
@@ -23,6 +24,7 @@ const dialect = new PgDialect();
 vi.mock('@/server/db', () => ({
   db: {
     execute: async (query: SQL) => {
+      state.reads += 1;
       const { sql, params } = dialect.sqlToQuery(query);
       if (/core\.workspaces_due/.test(sql)) {
         if (params[0] === 'programs') return { rows: ORGS.map((org_id) => ({ org_id })) };
@@ -59,13 +61,15 @@ vi.mock('@/server/domain/notification-emails', () => ({
 }));
 vi.mock('@kitstak/pm-bridge/wake', () => ({ EVENT_WAKE_HEADER: 'x-wake', verifyEventWake: () => false }));
 
-const { GET } = await import('./route');
+const { GET, POST } = await import('./route');
 const { deliverNotificationEmails } = await import('@/server/domain/notification-emails');
 
 describe('GET /api/v1/integrations/events (scheduler)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.swept = [];
+    state.reads = 0;
+    state.env.CRON_SECRET = 'cron-secret';
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
@@ -89,4 +93,38 @@ describe('GET /api/v1/integrations/events (scheduler)', () => {
       ]);
     },
   );
+
+  // CFG-10: the run works for every workspace at once, so only the scheduler may start it.
+  const URL = 'http://localhost:3000/api/v1/integrations/events';
+  const expectNoWork = () => {
+    expect(state.reads).toBe(0);
+    expect(state.swept).toEqual([]);
+    expect(deliverNotificationEmails).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ['no header', undefined, 'cron-secret'],
+    ['a wrong secret of the same length', 'Bearer xxxxxxxxxxx', 'cron-secret'],
+    ['the start of the secret', 'Bearer cron-secre', 'cron-secret'],
+    ['the secret with more after it', 'Bearer cron-secretx', 'cron-secret'],
+    ['the secret without Bearer', 'cron-secret', 'cron-secret'],
+    ['the word undefined while no secret is set', 'Bearer undefined', undefined],
+  ])('refuses %s and does no work', async (_case, authorization, secret) => {
+    state.env.CRON_SECRET = secret;
+    const headers: Record<string, string> = authorization ? { authorization } : {};
+    expect((await GET(new Request(URL, { headers }))).status).toBe(401);
+    expectNoWork();
+  });
+
+  it('refuses a wake from an app without a valid signature, even with the scheduler secret', async () => {
+    const response = await POST(
+      new Request(URL, {
+        method: 'POST',
+        headers: { authorization: 'Bearer cron-secret', 'content-type': 'application/json' },
+        body: JSON.stringify({ orgId: '00000000-0000-4000-8000-000000000001' }),
+      }),
+    );
+    expect(response.status).toBe(401);
+    expectNoWork();
+  });
 });
