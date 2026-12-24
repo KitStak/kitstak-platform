@@ -7,6 +7,8 @@
  *   const { project, statuses, statusById, capabilities } = useCurrentProject();
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { taskListReadAt } from '@/lib/hooks/early-tasks';
 import { usePeople, useProject, useProjectTasks } from '@/lib/hooks/use-data';
 import type { LabelDTO, OrgPerson, ProjectDetail, SectionDTO, StatusDTO, TaskSummary } from '@/lib/types';
 
@@ -37,11 +39,12 @@ export function ProjectProvider({
   readonly loadedAt?: number;
   readonly children: ReactNode;
 }) {
+  const queryClient = useQueryClient();
   const query = useProject(initial.key, { initialData: initial });
   // Seed only (notifyOnChangeProps: []): the provider never re-renders on task or people changes.
   useProjectTasks(initial.key, {
     initialData: initialTasks ? [...initialTasks] : undefined,
-    initialDataUpdatedAt: loadedAt,
+    initialDataUpdatedAt: taskListReadAt(queryClient, initial.key, loadedAt),
     notifyOnChangeProps: [],
   });
   usePeople({

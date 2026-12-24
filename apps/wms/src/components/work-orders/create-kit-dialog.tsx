@@ -690,6 +690,7 @@ function Body({
   const pills: StepMeta[] = STEPS.map((s, i) => ({
     key: s.key,
     label: s.label,
+    current: i === index,
     clickable: i <= index || (i === 1 && Boolean(confirmed)) || (i === 2 && Boolean(confirmed)),
     status:
       i === index

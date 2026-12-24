@@ -1,5 +1,33 @@
 [
   {
+    "file": "apps/projects/src/server/domain/access.ts",
+    "compares": "projectOrgRole(ctx.assignments, ctx.orgRole) !== 'guest'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A guest reads only rows that belong to a project they are on, so rows with no project are left out for them."
+  },
+  {
+    "file": "apps/projects/src/server/domain/owner-grant.ts",
+    "compares": "heldRole === 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Only a project owner may make someone a project owner. It is handed to the shared rule for sensitive grants."
+  },
+  {
+    "file": "apps/projects/src/server/domain/owner-grant.ts",
+    "compares": ".role === 'core.owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Whether the person giving the role is the workspace owner. It is handed to the shared rule for sensitive grants."
+  },
+  {
+    "file": "apps/projects/src/server/domain/owner-grant.ts",
+    "compares": ".role === 'core.admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Whether the person giving the role is a workspace admin, for the same shared rule."
+  },
+  {
     "file": "apps/projects/src/server/domain/programs/access.ts",
     "compares": "orgRole === 'owner'",
     "count": 1,
@@ -33,13 +61,6 @@
     "count": 1,
     "kind": "data",
     "why": "Checks that the value sent is a known role before it is saved. The save asks the central check first."
-  },
-  {
-    "file": "apps/projects/src/server/domain/owner-grant.ts",
-    "compares": "heldRole === 'owner'",
-    "count": 1,
-    "kind": "rule",
-    "why": "Only a project owner may make someone a project owner. It is handed to the shared rule for sensitive grants."
   },
   {
     "file": "apps/projects/src/server/domain/projects.ts",
