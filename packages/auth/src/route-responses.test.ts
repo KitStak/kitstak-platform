@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { csvResponse, safeFileName, successBody, withMeta } from './route-responses';
+import {
+  csvResponse,
+  fileResponse,
+  safeFileName,
+  successBody,
+  underscoredFileName,
+  underscoredFileNameWithSpaces,
+  withMeta,
+} from './route-responses';
 
 describe('successBody', () => {
   it('puts meta next to data, and only for a withMeta answer', () => {
@@ -42,5 +50,74 @@ describe('csvResponse', () => {
     expect(bytes).toHaveLength(6);
     const again = [...new Uint8Array(await csvResponse('jobs.csv', '\uFEFFa,b').arrayBuffer())];
     expect(again).toEqual(bytes);
+  });
+});
+
+describe('the Crew file name rules', () => {
+  it('turn each unsafe character into one underscore, with no fallback name', () => {
+    expect(underscoredFileName('time cards (May).csv')).toBe('time_cards__May_.csv');
+    expect(underscoredFileNameWithSpaces('card (Ada).pdf')).toBe('card _Ada_.pdf');
+    expect(underscoredFileName('')).toBe('');
+  });
+
+  it('never let a name close the quotes or start a header, and neither does the default rule', () => {
+    for (const rule of [safeFileName, underscoredFileName, underscoredFileNameWithSpaces]) {
+      expect(rule('a"; filename="evil.exe\r\nSet-Cookie: a=b\\')).toMatch(/^[A-Za-z0-9._ -]+$/);
+    }
+  });
+});
+
+describe('fileResponse', () => {
+  const file = { fileName: 'card (Ada).pdf', contentType: 'application/pdf', body: new Uint8Array([37, 80]) };
+  const FIXED = {
+    'content-type': 'application/pdf',
+    'content-disposition': 'attachment; filename="card-Ada-.pdf"',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+  const bytesOf = async (response: Response) => [...new Uint8Array(await response.arrayBuffer())];
+
+  it('answers an attachment that is never cached or sniffed, and inline only when the file says so', () => {
+    const response = fileResponse(file);
+    expect(response.status).toBe(200);
+    expect(Object.fromEntries(response.headers)).toEqual(FIXED);
+    expect(fileResponse({ ...file, inline: true }).headers.get('content-disposition')).toBe(
+      'inline; filename="card-Ada-.pdf"',
+    );
+  });
+
+  it('sends a part of a buffer, text and a stream as they are', async () => {
+    const part = new Uint8Array([9, 37, 80, 9]).subarray(1, 3);
+    expect(await bytesOf(fileResponse({ ...file, body: part }))).toEqual([37, 80]);
+    expect(await bytesOf(fileResponse({ ...file, body: '\u20ac' }))).toEqual([0xe2, 0x82, 0xac]);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]));
+        controller.enqueue(new Uint8Array([3]));
+        controller.close();
+      },
+    });
+    expect(await bytesOf(fileResponse({ ...file, body }))).toEqual([1, 2, 3]);
+  });
+
+  it('takes the file name rule and the extra headers of the app', () => {
+    const response = fileResponse(file, {
+      fileName: underscoredFileName,
+      headers: { 'Cache-Control': 'private', 'X-Robots-Tag': 'noindex' },
+    });
+    expect(Object.fromEntries(response.headers)).toEqual({
+      ...FIXED,
+      'content-disposition': 'attachment; filename="card__Ada_.pdf"',
+      'cache-control': 'private',
+      'x-robots-tag': 'noindex',
+    });
+  });
+});
+
+describe('csvResponse options', () => {
+  it('leave the byte order mark out and use another file name rule', async () => {
+    const response = csvResponse('time cards.csv', 'a,b', { bom: false, fileName: underscoredFileName });
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="time_cards.csv"');
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([97, 44, 98]);
   });
 });

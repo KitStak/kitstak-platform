@@ -16,6 +16,13 @@
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { createRouteErrorResponse, createRouteRunner } from '@kitstak/auth/route-runner';
+import {
+  csvResponse,
+  fileResponse,
+  underscoredFileName,
+  underscoredFileNameWithSpaces,
+  type FileAnswer,
+} from '@kitstak/auth/route-responses';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
@@ -119,18 +126,8 @@ export function csvRoute<P = Record<string, never>>(
       write: () => false,
       authorize: ({ ctx }) => requirePermission(ctx, options.permission),
       handler,
-      respond: (file): Response => {
-        const safeName = file.fileName.replace(/[^A-Za-z0-9._-]/g, '_');
-        return new Response(file.csv, {
-          status: 200,
-          headers: {
-            'content-type': 'text/csv; charset=utf-8',
-            'content-disposition': `attachment; filename="${safeName}"`,
-            'cache-control': 'no-store',
-            'x-content-type-options': 'nosniff',
-          },
-        });
-      },
+      respond: (file): Response =>
+        csvResponse(file.fileName, file.csv, { bom: false, fileName: underscoredFileName }),
       fail: (error) => errorResponse(error, requestId),
     });
   };
@@ -178,13 +175,8 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
   };
 }
 
-export interface FileAnswer {
-  readonly fileName: string;
-  readonly contentType: string;
-  readonly body: Uint8Array | ReadableStream<Uint8Array>;
-  /** Show in the browser (a photo or PDF preview) instead of saving. */
-  readonly inline?: boolean;
-}
+/** A card copy may show as an image or a PDF in the browser, and may do nothing else there. */
+const FILE_CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
 
 /** A file download for a signed in reader (a card copy): same checks as `csvRoute`, never cached. */
 export function apiFileRoute<P = Record<string, never>>(
@@ -207,20 +199,11 @@ export function apiFileRoute<P = Record<string, never>>(
         }
       },
       handler,
-      respond: (file): Response => {
-        const safeName = file.fileName.replace(/[^A-Za-z0-9._ -]/g, '_');
-        return new Response(file.body instanceof ReadableStream ? file.body : Buffer.from(file.body), {
-          status: 200,
-          headers: {
-            'content-type': file.contentType,
-            'content-disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${safeName}"`,
-            'cache-control': 'no-store',
-            'x-content-type-options': 'nosniff',
-            'content-security-policy':
-              "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-          },
-        });
-      },
+      respond: (file): Response =>
+        fileResponse(file, {
+          fileName: underscoredFileNameWithSpaces,
+          headers: { 'Content-Security-Policy': FILE_CSP },
+        }),
       fail: (error) => errorResponse(error, requestId),
     });
   };
