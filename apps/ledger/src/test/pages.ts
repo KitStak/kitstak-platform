@@ -1,5 +1,8 @@
 /** What a server page hands to the browser, for tests that open a page as one person. */
-import { isValidElement, type ReactNode } from 'react';
+import { readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import type { DomainContext } from '@/server/domain/_shared';
 
 /** The request context of a signed in person, as `requirePageContext` returns it. */
@@ -25,4 +28,40 @@ export async function sentBy(page: Promise<ReactNode>) {
   const screen =
     isValidElement(node) && typeof node.type === 'function' ? (node.type as { name: string }).name : null;
   return { screen, text: text ?? '' };
+}
+
+/** `src/app`, where the pages live. */
+const APP = join(dirname(fileURLToPath(import.meta.url)), '../app');
+
+/** Every page with a value in its address (`(app)/bills/[ref]/page.tsx`), read from the folder. */
+export const pagesWithAddress = (): string[] =>
+  readdirSync(APP, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => /\[[^\]]+\].*\/page\.tsx$/.test(file))
+    .sort();
+
+/** Runs the async server components of a tree, so what they read is in the answer too. */
+async function resolved(node: unknown): Promise<unknown> {
+  if (Array.isArray(node)) return Promise.all(node.map(resolved));
+  if (!isValidElement(node)) return node;
+  const { type, props } = node as ReactElement<Record<string, unknown>>;
+  if (typeof type === 'function' && type.constructor.name === 'AsyncFunction')
+    return resolved(await (type as (given: unknown) => Promise<unknown>)(props));
+  const given = await Promise.all(
+    Object.entries(props).map(async ([key, value]) => [key, await resolved(value)] as const),
+  );
+  return { ...node, props: Object.fromEntries(given) };
+}
+
+/** Opens the page in `file` as Next does, and returns what it hands to the browser. */
+export async function openPage(
+  file: string,
+  params: Readonly<Record<string, string>>,
+  query: Readonly<Record<string, string>> = {},
+) {
+  const { default: Page } = (await import(/* @vite-ignore */ join(APP, file))) as {
+    default: (props: unknown) => ReactNode | Promise<ReactNode>;
+  };
+  const page = await Page({ params: Promise.resolve(params), searchParams: Promise.resolve(query) });
+  return sentBy(resolved(page) as Promise<ReactNode>);
 }

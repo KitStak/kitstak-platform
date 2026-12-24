@@ -75,7 +75,7 @@ async function findSeed(): Promise<Seed | null> {
 
 const local =
   TEST_DATABASE_URL && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(TEST_DATABASE_URL).hostname);
-const seed = local && (await dbGuardStatus()).ready ? await findSeed() : null;
+const seed = local && (await databaseReady()) && (await dbGuardStatus()).ready ? await findSeed() : null;
 if (!seed && process.env.REQUIRE_BILL_SEED === '1')
   throw new Error('A local guarded Ledger database with the October WMS seed is required.');
 
