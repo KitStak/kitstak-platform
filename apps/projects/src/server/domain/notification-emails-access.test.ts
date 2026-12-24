@@ -59,8 +59,6 @@ function executor(orgOfTransaction: { current: string | null }) {
               title: 'Mike assigned you OPS-12',
               body: null,
               url: '/p/OPS/12',
-              read_at: null,
-              archived_at: null,
             },
           ],
         };
@@ -73,6 +71,11 @@ vi.mock('./notification-visibility', () => ({
   visibleMailIds: vi.fn(
     async (_tx: unknown, _org: string, _user: string, _role: string, ids: string[]) => new Set(ids),
   ),
+}));
+// The inbox state lives in the shared service, which wants real ids: nothing here is read yet.
+vi.mock('@kitstak/notifications', () => ({
+  settledNotifications: vi.fn(async () => new Set<string>()),
+  hasReadNotifications: vi.fn(async () => false),
 }));
 vi.mock('@/server/db', () => ({
   db: {

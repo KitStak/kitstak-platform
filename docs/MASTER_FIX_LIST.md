@@ -511,7 +511,7 @@ Found by independent reviews and left open for their own PR. None is open: F-130
 
 ## Full list
 
-Every open item, F-01 through F-137, F-139 through F-143, F-201 and F-218, with priority, app, type, status, screen, repro, why it matters, suggested fix, and source notes.
+Every open item, F-01 through F-137, F-139 through F-143, F-201, F-217 and F-218, with priority, app, type, status, screen, repro, why it matters, suggested fix, and source notes.
 
 ### Scan table
 
@@ -2289,6 +2289,17 @@ Every open item, F-01 through F-137, F-139 through F-143, F-201 and F-218, with 
 - **Suggested fix:** A fixed time for the WMS test, a recorded order of events with no delays for the billing test, and a leak check that leaves out ids and times for Crew. No check is skipped or made weaker.
 - **Source / status notes:** Fixed in the F-201 PR. The WMS test failed with the clock set to 06:03 UTC before the fix and passes after it. The Crew check could also match `19.50` in the milliseconds of a time, so whole ids and whole times are both taken out (`apps/crew/src/test/leak-text.ts`), and the private fields the check did not name are now named. Two more Crew checks had the same fault: the PIN test searched a random hash for the 4 digits of the PIN (about 1 run in 700), and the workspace export searched every row id for a phone number.
 - **Still to do:** none.
+
+### F-217: A Projects file in Vercel Blob could be opened by anyone with its address
+
+- [ ] **F-217** · **P1** · Projects · Bug · status: needs retest
+
+- **Screen:** Projects > files on a task or project
+- **What's wrong / repro:** With `BLOB_READ_WRITE_TOKEN` set, an upload was stored in Vercel Blob with public access, and `/api/v1/attachments/[id]` checked access once and then sent the browser to the public address. That address opened for anyone who had it, with no sign in, and kept working after the person lost access. The redirect also skipped the safe headers other files get.
+- **Why it matters:** A forwarded link, the browser history or a proxy log was enough to open a customer's file, for good.
+- **Suggested fix:** Never store a new file with public access, and send the file from the route, after the access check, with the same headers wherever it is stored.
+- **Source / status notes:** PR #573 stopped new uploads to Blob: they go to the shared documents service. The F-217 PR removes the redirect: the server reads an old public file and sends it itself, and asks no other host. No file was exposed in the databases in use: a read only count on Dec 23, 2026 found 16 files in production and 5 in Preview, none in Blob, and the Projects project in Vercel has no `BLOB_READ_WRITE_TOKEN`. So there is nothing to move and no data fix file. Should a database with old public files turn up, their public addresses work until the objects are deleted: bring each file into `core.document_files` under its own id, set `storage = 'db'` on its `pm.attachments` row, then delete the object from the store.
+- **Still to do:** the owner checks in Vercel (Storage) that no old public Blob store with Projects files is left, and deletes it if there is one.
 
 ### F-218: The Ledger role can add a delivery receipt addressed to Ledger for any event of its workspace
 

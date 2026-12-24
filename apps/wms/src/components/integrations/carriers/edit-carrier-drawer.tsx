@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import {
   DropdownMenu,
@@ -919,9 +920,7 @@ function Body({
         </div>
       ) : null}
       <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-surface pt-3">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
+        <DrawerCancel onCancel={onCancel} />
         <Button
           variant="primary"
           onClick={() => void save()}
