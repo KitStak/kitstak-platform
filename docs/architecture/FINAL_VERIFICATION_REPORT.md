@@ -288,7 +288,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 **Risks**
 
 - Production is behind `main` by everything named here. The first release carries many migrations at once.
-- Production has a fault that this work did not cause and does not fix: the wave rule task of the WMS scheduler runs into its time limit in one warehouse, every three minutes. The scheduled tasks of every other warehouse wait behind it (F-232, open, cause not proven).
+- Production has a fault that this work did not cause and does not fix: the wave rule task of the WMS scheduler runs into its time limit in one warehouse, every three minutes. The scheduled tasks of every other warehouse wait behind it (F-232). The cause was found after this report was written, and the fix is in #698, not released yet.
 - Until T-27, production opens every application to every workspace by design (B-02 in [`BLOCKERS.md`](BLOCKERS.md)).
 - The Core permission reader is tested beside the earlier one and is off unless `KITSTAK_CORE_ROLE_APPS` names the
   application. Turning it on in production is on hold (V-018).

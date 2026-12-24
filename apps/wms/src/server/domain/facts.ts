@@ -6,6 +6,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { OrderByClause } from '@/lib/domain-types';
 import { CUSTOM_FIELD_SLOTS } from '@/lib/enums';
 import * as schema from '@/server/db/schema';
+import { chunked } from '@/server/db/sql';
 import type { FactValue, Facts } from './conditions';
 import type { InventoryRow } from './ledger/bucket';
 import type { LocationRow } from './ledger/rules';
@@ -14,26 +15,80 @@ import type { Tx } from './types';
 export type OrderRow = typeof schema.shipmentOrders.$inferSelect;
 export type OrderLineRow = typeof schema.orderLines.$inferSelect;
 
+interface OrderFactLookups {
+  readonly products: ReadonlyMap<string, typeof schema.products.$inferSelect>;
+  readonly tagNames: ReadonlyMap<string, readonly string[]>;
+  /** `<product id>|<pack type>` of the packs that ship in their own box. */
+  readonly ownBox: ReadonlySet<string>;
+  /** Active shipping labels per order. */
+  readonly labels: ReadonlyMap<string, number>;
+}
+
 /** Facts for order conditions (allocation rules, workflows, job types, wave filters). */
 export async function orderFacts(tx: Tx, order: OrderRow, lines?: readonly OrderLineRow[]): Promise<Facts> {
-  // Facts describe the order as placed: component lines exploded from a Kit to Order line are left out.
-  const orderLines = (
-    lines ?? (await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id)))
-  ).filter((l) => !l.kitParentLineId);
-  const productIds = [...new Set(orderLines.map((l) => l.productId))];
-  const products =
-    productIds.length === 0
-      ? []
-      : await tx.select().from(schema.products).where(inArray(schema.products.id, productIds));
-  const tagNames = (
-    await tx
-      .select({ name: schema.tags.name })
+  const orderLines =
+    lines ?? (await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id)));
+  return (await ordersFacts(tx, [{ order, lines: orderLines }]))[0] as Facts;
+}
+
+/**
+ * `orderFacts` of many orders, in the order given. It makes the same few reads for every 1,000
+ * orders, not a few for each order: a wave over thousands of orders must fit in one transaction (F-232).
+ */
+export async function ordersFacts(
+  tx: Tx,
+  entries: readonly { readonly order: OrderRow; readonly lines: readonly OrderLineRow[] }[],
+): Promise<Facts[]> {
+  const products = new Map<string, typeof schema.products.$inferSelect>();
+  const ownBox = new Set<string>();
+  const ppt = schema.productPackTypes;
+  const productIds = entries.flatMap((e) => placedLines(e.lines).map((l) => l.productId));
+  for (const ids of chunked([...new Set(productIds)])) {
+    for (const p of await tx.select().from(schema.products).where(inArray(schema.products.id, ids)))
+      products.set(p.id, p);
+    for (const p of await tx
+      .select({ productId: ppt.productId, packType: ppt.packType })
+      .from(ppt)
+      .where(and(inArray(ppt.productId, ids), eq(ppt.useOwnBox, true))))
+      ownBox.add(`${p.productId}|${p.packType}`);
+  }
+  const tagNames = new Map<string, string[]>();
+  const labels = new Map<string, number>();
+  for (const ids of chunked(entries.map((e) => e.order.id))) {
+    for (const t of await tx
+      .select({ orderId: schema.entityTags.entityId, name: schema.tags.name })
       .from(schema.entityTags)
       .innerJoin(schema.tags, eq(schema.tags.id, schema.entityTags.tagId))
       .where(
-        and(eq(schema.entityTags.entityType, 'shipment_order'), eq(schema.entityTags.entityId, order.id)),
-      )
-  ).map((t) => t.name);
+        and(eq(schema.entityTags.entityType, 'shipment_order'), inArray(schema.entityTags.entityId, ids)),
+      ))
+      tagNames.set(t.orderId, [...(tagNames.get(t.orderId) ?? []), t.name]);
+    for (const s of await tx
+      .select({ orderId: schema.shipments.orderId })
+      .from(schema.shipments)
+      .where(
+        and(
+          inArray(schema.shipments.orderId, ids),
+          eq(schema.shipments.labelType, 'Shipping Label'),
+          eq(schema.shipments.labelStatus, 'Active'),
+        ),
+      ))
+      if (s.orderId) labels.set(s.orderId, (labels.get(s.orderId) ?? 0) + 1);
+  }
+  const lookups = { products, tagNames, ownBox, labels };
+  return entries.map((e) => buildOrderFacts(e.order, e.lines, lookups));
+}
+
+/** Facts describe the order as placed: component lines exploded from a Kit to Order line are left out. */
+const placedLines = (lines: readonly OrderLineRow[]): OrderLineRow[] =>
+  lines.filter((l) => !l.kitParentLineId);
+
+function buildOrderFacts(order: OrderRow, lines: readonly OrderLineRow[], lookups: OrderFactLookups): Facts {
+  const orderLines = placedLines(lines);
+  const products = [...new Set(orderLines.map((l) => l.productId))].flatMap(
+    (id) => lookups.products.get(id) ?? [],
+  );
+  const tagNames = [...(lookups.tagNames.get(order.id) ?? [])];
   const active = orderLines.filter((l) => l.quantity - l.cancelledQuantity > 0);
   const units = active.reduce((s, l) => s + l.quantity - l.cancelledQuantity, 0);
   const custom = Object.fromEntries(
@@ -87,7 +142,7 @@ export async function orderFacts(tx: Tx, order: OrderRow, lines?: readonly Order
     addressLine2: order.shipAddress2,
     customerEmail: order.customerEmail,
     storeOrderNumber: order.storeOrderNumber,
-    ...(await cartonFacts(tx, order, active, productIds)),
+    ...cartonFacts(order, active, lookups),
   };
 }
 
@@ -99,29 +154,13 @@ export async function orderFacts(tx: Tx, order: OrderRow, lines?: readonly Order
  * - numberOfBoxes: active shipping labels when the order has any; else the estimate
  *   own-box units + one shared box for the remaining units.
  */
-async function cartonFacts(
-  tx: Tx,
-  order: OrderRow,
-  active: readonly OrderLineRow[],
-  productIds: readonly string[],
-): Promise<Facts> {
+function cartonFacts(order: OrderRow, active: readonly OrderLineRow[], lookups: OrderFactLookups): Facts {
   const open = (l: OrderLineRow) => l.quantity - l.cancelledQuantity;
   const progressed = active.reduce((s, l) => s + Math.max(l.allocatedQuantity, l.shippedQuantity), 0);
   const units = active.reduce((s, l) => s + open(l), 0);
   const isPartial = order.status === 'Partially Shipped' || (progressed > 0 && progressed < units);
-  const ppt = schema.productPackTypes;
-  const ownBox = new Set(
-    productIds.length === 0
-      ? []
-      : (
-          await tx
-            .select({ productId: ppt.productId, packType: ppt.packType })
-            .from(ppt)
-            .where(and(inArray(ppt.productId, [...productIds]), eq(ppt.useOwnBox, true)))
-        ).map((r) => `${r.productId}|${r.packType}`),
-  );
   const ownUnits = active
-    .filter((l) => ownBox.has(`${l.productId}|${l.packType}`))
+    .filter((l) => lookups.ownBox.has(`${l.productId}|${l.packType}`))
     .reduce((s, l) => s + open(l), 0);
   const precartonizationType = order.shipmentPackageId
     ? 'Shipment Package'
@@ -130,18 +169,7 @@ async function cartonFacts(
       : ownUnits === units
         ? 'Own Box'
         : 'Mixed';
-  const labels = (
-    await tx
-      .select({ id: schema.shipments.id })
-      .from(schema.shipments)
-      .where(
-        and(
-          eq(schema.shipments.orderId, order.id),
-          eq(schema.shipments.labelType, 'Shipping Label'),
-          eq(schema.shipments.labelStatus, 'Active'),
-        ),
-      )
-  ).length;
+  const labels = lookups.labels.get(order.id) ?? 0;
   const numberOfBoxes = labels > 0 ? labels : units === 0 ? 0 : ownUnits + (units - ownUnits > 0 ? 1 : 0);
   return { isPartial, precartonizationType, numberOfBoxes };
 }

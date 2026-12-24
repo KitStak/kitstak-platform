@@ -7,7 +7,7 @@
  *   5. wave log counts with the invariant met = allocated + shortage + eliminated (eliminated orders are reported in the message, not as shortage).
  * Cycle Count, Replenishment and Order Merge rules have their own branches.
  */
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   jobTypeSettingsSchema,
   parseSettings,
@@ -27,7 +27,7 @@ import {
 } from '@/server/domain';
 import { evaluateFilters, type Facts } from '@/server/domain/conditions';
 import { describeError } from '@/server/domain/errors';
-import { orderFacts, sortByClauses, type OrderLineRow, type OrderRow } from '@/server/domain/facts';
+import { ordersFacts, sortByClauses, type OrderLineRow, type OrderRow } from '@/server/domain/facts';
 import { orderUnits } from '@/server/domain/jobs';
 import { waveNumber } from '@/server/domain/sequences';
 import { createReplenishmentJob } from '@/server/domain/task-handlers/replenishment';
@@ -54,7 +54,7 @@ import {
 import { slaWindow, taskWindow } from './jobs-planning';
 import { loadWaveRule, stampRun, type WaveRuleRow } from './wave-rules';
 import { runByDisplay } from './waves-run-by';
-import { dbGet, flatMapSeq, forEachSeq, mapSeq, withWriteTx } from '@/server/db/sql';
+import { chunked, flatMapSeq, forEachSeq, withWriteTx } from '@/server/db/sql';
 import { waveResultLink } from '@/lib/grid-defs/jobs/wave-links';
 
 type JobTypeRow = typeof schema.jobTypes.$inferSelect;
@@ -73,30 +73,59 @@ export interface RunOptions {
   readonly now?: Date;
   /** Users to notify (defaults to the actor). */
   readonly notifyUserIds?: readonly string[];
+  /**
+   * The scheduler's run: a wave that leaves orders over keeps the rule due, so the next tick goes on
+   * with the orders this round has not tried yet. A run by hand takes one wave.
+   */
+  readonly scheduled?: boolean;
 }
 
 const ELIGIBLE_STATUSES = ['Open', 'Shortage'] as const;
 
-/** Facts the generic order facts do not carry (Is Partial, Number of Boxes). */
-async function waveFacts(db: AppDb, order: OrderRow, lines: readonly OrderLineRow[]): Promise<Facts> {
-  const base = await orderFacts(db, order, lines);
-  const boxes =
-    (
-      await dbGet<{ n: number }>(
-        db,
-        sql`SELECT COUNT(*) AS n FROM shipments WHERE order_id = ${order.id} AND label_status = 'Active'`,
-      )
-    )?.n ?? 0;
-  return {
-    ...base,
-    note: order.note,
-    extraNote1: order.extraNote1,
-    extraNote2: order.extraNote2,
-    isPartial: lines.some(
-      (l) => l.allocatedQuantity > 0 && l.allocatedQuantity < l.quantity - l.cancelledQuantity,
-    ),
-    numberOfBoxes: Number(boxes),
-  };
+/**
+ * Orders one wave allocates at most. A wave runs in one transaction, which is cut off after 120
+ * seconds, and an order takes up to 90 ms to allocate and put in a job (measured in production,
+ * F-232). What is left over goes to the next wave of the rule.
+ */
+export const MAX_ORDERS_PER_WAVE = 400;
+/** Waves a scheduled run may add on its own to work through a backlog, so it always ends. */
+export const MAX_WAVES_PER_ROUND = 20;
+
+/** The orders with their lines and facts, read in batches. Adds what `orderFacts` does not carry. */
+async function withFacts(db: AppDb, orders: readonly OrderRow[]): Promise<Candidate[]> {
+  const lines = new Map<string, OrderLineRow[]>();
+  const boxes = new Map<string, number>();
+  for (const ids of chunked(orders.map((o) => o.id))) {
+    for (const line of await db
+      .select()
+      .from(schema.orderLines)
+      .where(inArray(schema.orderLines.orderId, ids))) {
+      const mine = lines.get(line.orderId);
+      if (mine) mine.push(line);
+      else lines.set(line.orderId, [line]);
+    }
+    for (const s of await db
+      .select({ orderId: schema.shipments.orderId })
+      .from(schema.shipments)
+      .where(and(inArray(schema.shipments.orderId, ids), eq(schema.shipments.labelStatus, 'Active'))))
+      if (s.orderId) boxes.set(s.orderId, (boxes.get(s.orderId) ?? 0) + 1);
+  }
+  const entries = orders.map((order) => ({ order, lines: lines.get(order.id) ?? [] }));
+  const facts = await ordersFacts(db, entries);
+  return entries.map(({ order, lines: own }, i) => ({
+    order,
+    lines: own,
+    facts: {
+      ...facts[i],
+      note: order.note,
+      extraNote1: order.extraNote1,
+      extraNote2: order.extraNote2,
+      isPartial: own.some(
+        (l) => l.allocatedQuantity > 0 && l.allocatedQuantity < l.quantity - l.cancelledQuantity,
+      ),
+      numberOfBoxes: boxes.get(order.id) ?? 0,
+    },
+  }));
 }
 
 interface Candidate {
@@ -134,12 +163,7 @@ export async function selectCandidates(
         isNull(schema.shipmentOrders.mergedIntoOrderId),
       ),
     );
-  const cands = (
-    await mapSeq(orders, async (order) => {
-      const lines = await db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id));
-      return { order, lines, facts: await waveFacts(db, order, lines) };
-    })
-  ).filter(
+  const cands = (await withFacts(db, orders)).filter(
     (c) => orderUnits(c.lines) > 0 && evaluateFilters(rule.filters as FilterCondition[], c.facts, now),
   );
   return sortByClauses(cands, rule.orderBy, (c) => c.facts);
@@ -162,51 +186,100 @@ export const eliminatedByJobTypes = (codes: readonly string[]): string =>
   `Eliminated by Job Type '${codes.join("', '")}' Condition(s)`;
 
 /**
- * Job-type elimination row via the shared `allocation.recordException` (REQ-2). One open row per
- * order per rule: when the same rule eliminates the same order again, the existing row moves to the
- * new wave instead of piling up a duplicate (the wave log keeps the per-wave count).
+ * Job-type elimination rows (REQ-2), written in batches. One open row per order per rule: when the
+ * same rule eliminates the same order again, the existing row moves to the new wave instead of
+ * piling up a duplicate (the wave log keeps the per-wave count).
  */
-async function recordElimination(
+async function recordEliminations(
   db: AppDb,
   wave: WaveRow,
   rule: WaveRuleRow,
-  order: OrderRow,
+  orders: readonly OrderRow[],
   codes: readonly string[],
   runBy: string,
 ): Promise<void> {
   const explanation = eliminatedByJobTypes(codes);
   const ex = schema.allocationExceptions;
-  const existing = (
-    await db
-      .select({ id: ex.id })
+  for (const batch of chunked(orders)) {
+    const open = await db
+      .select({ id: ex.id, orderId: ex.orderId })
       .from(ex)
       .where(
         and(
-          eq(ex.orderId, order.id),
+          inArray(
+            ex.orderId,
+            batch.map((o) => o.id),
+          ),
           eq(ex.waveRuleName, rule.name),
           eq(ex.explanation, explanation),
           eq(ex.isRolledBack, false),
         ),
-      )
-      .limit(1)
-  )[0];
-  if (existing) {
-    await db
-      .update(ex)
-      .set({ waveId: wave.id, waveNo: wave.waveNo, runBy, runAt: wave.runAt })
-      .where(eq(ex.id, existing.id));
-    return;
+      );
+    const existing = new Map(open.map((row) => [row.orderId, row.id]));
+    if (existing.size > 0)
+      await db
+        .update(ex)
+        .set({ waveId: wave.id, waveNo: wave.waveNo, runBy, runAt: wave.runAt })
+        .where(inArray(ex.id, [...existing.values()]));
+    await allocation.recordExceptions(
+      db,
+      batch
+        .filter((order) => !existing.has(order.id))
+        .map((order) => ({
+          orderId: order.id,
+          waveId: wave.id,
+          waveNo: wave.waveNo,
+          waveRuleName: rule.name,
+          explanation,
+          runBy,
+          warehouseId: order.warehouseId,
+          clientId: order.clientId,
+        })),
+    );
   }
-  await allocation.recordException(db, {
-    orderId: order.id,
-    waveId: wave.id,
-    waveNo: wave.waveNo,
-    waveRuleName: rule.name,
-    explanation: eliminatedByJobTypes(codes),
-    runBy,
-    warehouseId: order.warehouseId,
-    clientId: order.clientId,
-  });
+}
+
+/**
+ * The waves a scheduled rule has run since it became due, and the orders they tried without
+ * success. Every one of those has an exception row, so the round moves on to the other orders.
+ */
+async function roundSoFar(
+  db: AppDb,
+  rule: WaveRuleRow,
+  wave: WaveRow,
+): Promise<{ waves: number; tried: Set<string> }> {
+  if (!rule.nextRunAt) return { waves: 0, tried: new Set() };
+  const w = schema.waves;
+  const ex = schema.allocationExceptions;
+  const waves = await db
+    .select({ no: w.waveNo })
+    .from(w)
+    .where(and(eq(w.waveRuleId, rule.id), gte(w.runAt, rule.nextRunAt), ne(w.id, wave.id)));
+  if (waves.length === 0) return { waves: 0, tried: new Set() };
+  const rows = await db
+    .selectDistinct({ id: ex.orderId })
+    .from(ex)
+    .where(
+      inArray(
+        ex.waveNo,
+        waves.map((x) => x.no),
+      ),
+    );
+  return { waves: waves.length, tried: new Set(rows.map((x) => x.id)) };
+}
+
+/**
+ * The orders one wave takes, in the rule's own order. When there are more than fit, orders that
+ * have not been tried yet (Open) go before those that already came up short.
+ */
+export function takeForWave<T extends { readonly order: Pick<OrderRow, 'status'> }>(
+  cands: readonly T[],
+  max = MAX_ORDERS_PER_WAVE,
+): readonly T[] {
+  if (cands.length <= max) return cands;
+  const open = cands.filter((c) => c.order.status === 'Open');
+  const taken = new Set([...open, ...cands.filter((c) => c.order.status !== 'Open')].slice(0, max));
+  return cands.filter((c) => taken.has(c));
 }
 
 async function setWaveStatus(
@@ -286,29 +359,35 @@ async function selectAndAllocate(
   opts: RunOptions,
   now: Date,
 ) {
-  const cands = await selectCandidates(db, rule, now);
+  const round = opts.scheduled ? await roundSoFar(db, rule, wave) : { waves: 0, tried: new Set<string>() };
+  const cands = (await selectCandidates(db, rule, now)).filter((c) => !round.tried.has(c.order.id));
   const types = await ruleJobTypes(db, rule);
-  const groups = new Map<string, { type: JobTypeRow; orders: string[] }>();
-  let eliminated = 0;
+  const matched: { order: OrderRow; type: JobTypeRow }[] = [];
+  const unmatched: OrderRow[] = [];
   for (const cand of cands) {
     const hit = types.find((t) => matchesJobType(cand, t.settings, t.type.conditions, now));
-    if (!hit) {
-      await recordElimination(
-        db,
-        wave,
-        rule,
-        cand.order,
-        types.map((t) => t.type.code),
-        opts.runBy,
-      );
-      eliminated += 1;
-      continue;
-    }
-    const group = groups.get(hit.type.id) ?? { type: hit.type, orders: [] };
-    group.orders.push(cand.order.id);
-    groups.set(hit.type.id, group);
+    if (hit) matched.push({ order: cand.order, type: hit.type });
+    else unmatched.push(cand.order);
+  }
+  await recordEliminations(
+    db,
+    wave,
+    rule,
+    unmatched,
+    types.map((t) => t.type.code),
+    opts.runBy,
+  );
+  const eliminated = unmatched.length;
+  const taken = takeForWave(matched);
+  const left = matched.length - taken.length;
+  const groups = new Map<string, { type: JobTypeRow; orders: string[] }>();
+  for (const { order, type } of taken) {
+    const group = groups.get(type.id) ?? { type, orders: [] };
+    group.orders.push(order.id);
+    groups.set(type.id, group);
   }
   let allocated = 0;
+  let settled = 0;
   const allocatedGroups: { type: JobTypeRow; orders: readonly string[] }[] = [];
   for (const { type, orders } of groups.values()) {
     const res = await allocation.allocateOrders(db, ctx, {
@@ -321,13 +400,17 @@ async function selectAndAllocate(
       runBy: opts.runBy,
     });
     allocated += res.allocated.length;
+    settled += res.allocated.length + res.shortage.length;
     if (res.allocated.length > 0) allocatedGroups.push({ type, orders: res.allocated });
   }
-  const met = cands.length;
+  const met = eliminated + taken.length;
   return {
     met,
     allocated,
     eliminated,
+    message: selectionMessage(eliminated, left),
+    // Go on only while waves get somewhere: orders that fail outright leave no trace to skip them by.
+    more: Boolean(opts.scheduled) && left > 0 && settled > 0 && round.waves + 1 < MAX_WAVES_PER_ROUND,
     shortage: Math.max(0, met - eliminated - allocated),
     groups: allocatedGroups,
   };
@@ -363,8 +446,8 @@ async function runPicking(
     shortage: sel.shortage,
     jobIds,
     merged: 0,
-    message:
-      sel.eliminated > 0 ? `${count(sel.eliminated, 'order')} eliminated by job type conditions` : null,
+    message: sel.message,
+    more: sel.more,
   };
 }
 
@@ -452,12 +535,12 @@ async function pendingAiGroups(db: AppDb, rule: WaveRuleRow, wave: WaveRow, now:
   if (orderIds.length === 0) return [];
   const types = await ruleJobTypes(db, rule);
   const groups = new Map<string, { type: JobTypeRow; orders: string[] }>();
-  for (const order of await db
+  const orders = await db
     .select()
     .from(schema.shipmentOrders)
-    .where(and(inArray(schema.shipmentOrders.id, orderIds), isNull(schema.shipmentOrders.jobId)))) {
-    const lines = await db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id));
-    const cand = { order, lines, facts: await waveFacts(db, order, lines) };
+    .where(and(inArray(schema.shipmentOrders.id, orderIds), isNull(schema.shipmentOrders.jobId)));
+  for (const cand of await withFacts(db, orders)) {
+    const { order } = cand;
     const hit = types.find((t) => matchesJobType(cand, t.settings, t.type.conditions, now)) ?? types[0];
     if (!hit) continue;
     const g = groups.get(hit.type.id) ?? { type: hit.type, orders: [] };
@@ -796,6 +879,16 @@ export async function assertRuleRunnable(db: AppDb, ruleId: string, now: Date = 
 /** "1 job" / "3 jobs". */
 const count = (n: number, noun: string): string => `${n} ${n === 1 ? noun : `${noun}s`}`;
 
+const LEFT_OVER = /\d+ orders? left for the next wave/;
+
+function selectionMessage(eliminated: number, left: number): string | null {
+  const parts = [
+    eliminated > 0 ? `${count(eliminated, 'order')} eliminated by job type conditions` : '',
+    left > 0 ? `${count(left, 'order')} left for the next wave` : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 export function summarize(
   wave: Pick<
     WaveRow,
@@ -816,7 +909,8 @@ export function summarize(
   if (op === 'Replenishment' || op === 'Cycle Count')
     return `Wave ${wave.waveNo} completed: ${count(wave.jobsCreated, 'job')}${wave.message ? ` · ${wave.message}` : ''}`;
   const eliminated = wave.ordersMet - wave.allocatedOrders - wave.shortageOrders;
-  const tail = `${wave.shortageOrders} shortage${eliminated > 0 ? ` · ${eliminated} eliminated by job type` : ''}`;
+  const left = LEFT_OVER.exec(wave.message ?? '')?.[0];
+  const tail = `${wave.shortageOrders} shortage${eliminated > 0 ? ` · ${eliminated} eliminated by job type` : ''}${left ? ` · ${left}` : ''}`;
   if ((AI_INTERIM_STATUSES as readonly string[]).includes(wave.status)) {
     return `Wave ${wave.waveNo} is optimizing: ${wave.ordersMet} met · ${wave.allocatedOrders} allocated · ${tail}. AI jobs are being built; you'll be notified when they are ready.`;
   }
@@ -883,6 +977,7 @@ export async function runWave(
   if (rule.operationType === 'AI Job') return await runAiWave(db, ctx, rule, wave, opts, now);
   wave = await setWaveStatus(db, wave, 'Started');
   let jobIds: readonly string[] = [];
+  let more = false;
   try {
     const out = await withWriteTx(db, async (tx) => {
       switch (rule.operationType) {
@@ -898,6 +993,7 @@ export async function runWave(
       }
     });
     jobIds = out.jobIds;
+    more = 'more' in out && out.more;
     wave = await setWaveStatus(db, wave, 'Completed', {
       ordersMet: out.met,
       allocatedOrders: out.allocated,
@@ -913,7 +1009,7 @@ export async function runWave(
       finishedAt: new Date().toISOString(),
     });
   }
-  await stampRun(db, ctx, rule, waveNo, opts.runBy, now);
+  await stampRun(db, ctx, rule, waveNo, opts.runBy, now, { stayDue: more });
   const summary = summarize(wave, rule.operationType);
   await notifyWave(db, ctx, opts, rule.name, wave, summary);
   return { wave, ruleName: rule.name, jobIds, summary };
@@ -932,6 +1028,7 @@ async function runAiWave(
   now: Date,
 ): Promise<WaveRunResult> {
   let wave = await setWaveStatus(db, pending, 'Preparing For Optimization');
+  let more = false;
   try {
     const prepared = wave;
     const sel = await withWriteTx(
@@ -942,9 +1039,9 @@ async function runAiWave(
       ordersMet: sel.met,
       allocatedOrders: sel.allocated,
       shortageOrders: sel.shortage,
-      message:
-        sel.eliminated > 0 ? `${count(sel.eliminated, 'order')} eliminated by job type conditions` : null,
+      message: sel.message,
     });
+    more = sel.more;
   } catch (error) {
     wave = await setWaveStatus(db, wave, 'Failed', {
       message: describeError(error).message.slice(0, 500),
@@ -955,7 +1052,7 @@ async function runAiWave(
     await notifyWave(db, ctx, opts, rule.name, wave, summary);
     return { wave, ruleName: rule.name, jobIds: [], summary };
   }
-  await stampRun(db, ctx, rule, wave.waveNo, opts.runBy, now);
+  await stampRun(db, ctx, rule, wave.waveNo, opts.runBy, now, { stayDue: more });
   if (opts.deferOptimization) {
     opts.deferOptimization(wave.id);
     return { wave, ruleName: rule.name, jobIds: [], summary: summarize(wave, rule.operationType) };

@@ -429,8 +429,10 @@ export async function stampRun(
   waveNo: string,
   runBy: string,
   at: Date,
+  /** `stayDue` keeps the due time, so the next tick goes on with the orders this wave left over. */
+  { stayDue = false }: { readonly stayDue?: boolean } = {},
 ): Promise<void> {
-  const next = await computeNextRun(db, rule, at);
+  const next = stayDue ? rule.nextRunAt : await computeNextRun(db, rule, at);
   await db
     .update(r)
     .set({
