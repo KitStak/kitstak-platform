@@ -1,11 +1,12 @@
 /**
  * Scheduler task "wave-rules" (owner M03). Every tick it:
  *   - runs each active rule whose `next_run_at` has passed (warehouse time zone,
- *     runBy "Integration"), one transaction per rule;
+ *     runBy "Integration"), one savepoint per rule. A rule with more orders than one wave takes
+ *     stays due, and the next tick goes on with the rest;
  *   - applies Delete-if-not-started: cancels the rule's still-Pending jobs once the
  *     configured time (At Specific Time, warehouse tz) or age (After Hours) is reached.
  */
-import { and, eq, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, lte, sql } from 'drizzle-orm';
 import { localParts, toMinutes, zonedToUtc } from '@/lib/grid-defs/jobs/schedule';
 import type { AppDb } from '@/server/api/db';
 import * as schema from '@/server/db/schema';
@@ -20,6 +21,12 @@ import { withWriteTx } from '@/server/db/sql';
 const TICK_MS = 30_000;
 const HOUR_MS = 3_600_000;
 export const SCHEDULER_RUN_BY = 'Integration';
+/**
+ * How long one tick keeps starting rules. The runner gives the whole task one transaction, which is
+ * cut off after 120 seconds and then undoes every rule of the tick (F-232). Rules that were not
+ * reached are still due on the next tick.
+ */
+export const RULES_BUDGET_MS = 40_000;
 
 export async function dueRules(db: AppDb, now: Date) {
   return await db
@@ -31,7 +38,8 @@ export async function dueRules(db: AppDb, now: Date) {
         isNotNull(schema.waveRules.nextRunAt),
         lte(schema.waveRules.nextRunAt, now.toISOString()),
       ),
-    );
+    )
+    .orderBy(asc(schema.waveRules.nextRunAt), asc(schema.waveRules.ruleSeq));
 }
 
 /** Instant before which Pending jobs of the rule are deleted, or null when not yet due. */
@@ -85,18 +93,29 @@ async function applyDeletes(db: AppDb, now: Date): Promise<number> {
   return cancelled;
 }
 
-export async function runDueWaveRules(db: AppDb, now: Date): Promise<TaskResult> {
+export async function runDueWaveRules(
+  db: AppDb,
+  now: Date,
+  budgetMs: number = RULES_BUDGET_MS,
+): Promise<TaskResult> {
+  // Wall clock, not `now`: the budget guards real elapsed time.
+  const startedMs = performance.now();
   // Active scheduled rules always carry a next run (seeded / imported rules arrive without one).
   await ensureNextRuns(db, now);
   const due = await dueRules(db, now);
   const results: string[] = [];
   for (const rule of due) {
+    if (results.length > 0 && performance.now() - startedMs >= budgetMs) {
+      results.push(`Due rules waiting for the next tick: ${due.length - results.length}`);
+      break;
+    }
     const res = await withWriteTx(
       db,
       async (tx) =>
         await runWave(tx, systemCtx(SCHEDULER_RUN_BY), rule.id, {
           runBy: SCHEDULER_RUN_BY,
           now,
+          scheduled: true,
           notifyUserIds: rule.createdBy ? [rule.createdBy] : [],
         }),
     );

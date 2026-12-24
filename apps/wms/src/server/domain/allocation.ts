@@ -27,7 +27,7 @@ import { orderTypeFlags } from './so-type-flags';
 import { createBackorder } from './orders/commands';
 import { explodeKitLines, kitParentIds, removeIdleKitChildren, syncKitParents } from './kit-to-order';
 import { checkScope, nowIso, type BulkResult, type DomainCtx, type Tx } from './types';
-import { dbGet, findSeq, mapSeq, withWriteTx } from '@/server/db/sql';
+import { chunked, dbGet, findSeq, mapSeq, withWriteTx } from '@/server/db/sql';
 
 export { evaluateConditions } from './conditions';
 
@@ -353,25 +353,31 @@ export interface RecordExceptionInput {
 }
 
 /**
- * Writes one `allocation_exceptions` row (same shape `allocateOrders` writes), e.g. wave
- * execution's "Eliminated by Job Type '…' Condition(s)" (docs/requests/fulfillment-jobs.md REQ-2).
+ * Writes `allocation_exceptions` rows (same shape `allocateOrders` writes), e.g. wave execution's
+ * "Eliminated by Job Type '…' Condition(s)" (docs/requests/fulfillment-jobs.md REQ-2).
  */
-export async function recordException(tx: Tx, input: RecordExceptionInput): Promise<void> {
-  if (!input.clientId)
-    throw new DomainError('VALIDATION', "An allocation exception needs the order's client.");
-  await tx.insert(schema.allocationExceptions).values({
-    orderId: input.orderId,
-    waveId: input.waveId,
-    waveNo: input.waveNo,
-    waveRuleName: input.waveRuleName,
-    algorithmName: input.algorithmName ?? null,
-    algorithmRuleName: input.algorithmRuleName ?? null,
-    explanation: input.explanation,
-    runBy: input.runBy,
-    warehouseId: input.warehouseId,
-    clientId: input.clientId,
+export async function recordExceptions(tx: Tx, inputs: readonly RecordExceptionInput[]): Promise<void> {
+  const rows = inputs.map((input) => {
+    if (!input.clientId)
+      throw new DomainError('VALIDATION', "An allocation exception needs the order's client.");
+    return {
+      orderId: input.orderId,
+      waveId: input.waveId,
+      waveNo: input.waveNo,
+      waveRuleName: input.waveRuleName,
+      algorithmName: input.algorithmName ?? null,
+      algorithmRuleName: input.algorithmRuleName ?? null,
+      explanation: input.explanation,
+      runBy: input.runBy,
+      warehouseId: input.warehouseId,
+      clientId: input.clientId,
+    };
   });
+  for (const batch of chunked(rows)) await tx.insert(schema.allocationExceptions).values(batch);
 }
+
+export const recordException = async (tx: Tx, input: RecordExceptionInput): Promise<void> =>
+  await recordExceptions(tx, [input]);
 
 export const MANUAL_ALLOCATION_WORK_ORDER = 'Manual Allocation - Work Order';
 export const WORK_ORDER_ALGORITHM_NAME = 'Work order components';
