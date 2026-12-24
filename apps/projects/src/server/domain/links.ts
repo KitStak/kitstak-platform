@@ -10,9 +10,10 @@ import { linkPathOf } from '@/lib/link-path';
 import type { LinkStatusChange } from './automation-sweep';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
-import { integrationLinks, projects, tasks } from '@/server/db/schema';
+import { integrationLinks, projects, tasks, type IntegrationLink } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { assertCrmReference } from '@/server/integrations/crm';
+import { readableLinkDTOs } from '@/server/integrations/crm-viewer';
 import { resolveTarget, resolveTargets } from '@/server/integrations';
 import type { IntegrationTargetType } from '@/lib/constants';
 import { INTEGRATION_TARGET_LABELS } from '@/lib/constants';
@@ -23,13 +24,13 @@ import { logActivity } from './activity';
 import { assertCustomerInWorkspace, listProjects } from './projects';
 import { selectTaskSummaries } from './task-queries';
 
-export async function listLinks(
-  ctx: DomainContext,
-  owner: { taskId: string } | { projectId: string },
-): Promise<IntegrationLinkDTO[]> {
+type LinkOwner = { readonly taskId: string } | { readonly projectId: string };
+
+/** The stored links of a task or project the person can open, with everything the row keeps. */
+async function storedLinks(ctx: DomainContext, owner: LinkOwner): Promise<IntegrationLink[]> {
   if ('taskId' in owner) await requireTask(ctx, owner.taskId);
   else await requireProject(ctx, { id: owner.projectId });
-  const rows = await db
+  return db
     .select()
     .from(integrationLinks)
     .where(
@@ -38,7 +39,10 @@ export async function listLinks(
         : eq(integrationLinks.projectId, owner.projectId),
     )
     .orderBy(asc(integrationLinks.createdAt));
-  return rows.map(toIntegrationLinkDTO);
+}
+
+export async function listLinks(ctx: DomainContext, owner: LinkOwner): Promise<IntegrationLinkDTO[]> {
+  return readableLinkDTOs(ctx, await storedLinks(ctx, owner));
 }
 
 /**
@@ -58,7 +62,10 @@ export async function listProjectTaskLinks(
       and(eq(integrationLinks.orgId, ctx.orgId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)),
     )
     .orderBy(asc(integrationLinks.createdAt));
-  return rows.map((row) => toIntegrationLinkDTO(row.link));
+  return readableLinkDTOs(
+    ctx,
+    rows.map((row) => row.link),
+  );
 }
 
 export interface AddLinkInput {
@@ -174,11 +181,9 @@ export async function removeLink(ctx: DomainContext, linkId: string): Promise<vo
 }
 
 /** Re-reads cached title/status/url for the given links (or every link of a task/project). */
-export async function refreshLinks(
-  ctx: DomainContext,
-  owner: { taskId: string } | { projectId: string },
-): Promise<IntegrationLinkDTO[]> {
-  const links = await listLinks(ctx, owner);
+export async function refreshLinks(ctx: DomainContext, owner: LinkOwner): Promise<IntegrationLinkDTO[]> {
+  // The stored rows, not what this person may see of them: a hidden stage is not a changed stage.
+  const links = await storedLinks(ctx, owner);
   const byType = new Map<IntegrationTargetType, string[]>();
   for (const link of links)
     byType.set(link.targetType, [...(byType.get(link.targetType) ?? []), link.targetId]);
@@ -188,13 +193,13 @@ export async function refreshLinks(
     for (const link of links.filter((l) => l.targetType === type)) {
       const target = resolved.get(link.targetId);
       if (!target) continue;
-      if (link.taskId && (link.status ?? '') !== (target.status ?? '')) {
+      if (link.taskId && (link.cachedStatus ?? '') !== (target.status ?? '')) {
         changes.push({
           taskId: link.taskId,
           targetType: type,
           targetId: link.targetId,
           title: target.title,
-          before: link.status,
+          before: link.cachedStatus,
           after: target.status,
         });
       }

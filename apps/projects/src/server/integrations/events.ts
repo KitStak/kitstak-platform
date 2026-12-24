@@ -32,6 +32,7 @@
  */
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { CRM_RECORD_NAME, isCrmLinkType } from '@kitstak/db/crm-viewer';
 import { deliverSignal, deliverWorkflow, pendingSignalOrgs } from '@kitstak/events';
 import { routes } from '@/lib/routes';
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -52,6 +53,7 @@ import { selectTaskSummaries } from '@/server/domain/task-queries';
 import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
 import { jobMayRun } from '@kitstak/entitlements';
 import { orgProjectsAccess } from '@/server/entitlements';
+import { crmNameReaders } from './crm-viewer';
 import { tableExists } from './detect';
 import { failureReason } from './failure-reason';
 
@@ -238,7 +240,7 @@ async function statusChange(ctx: DomainContext, event: StatusChange): Promise<No
       ),
     );
   const taskIds = links.map((link) => link.taskId as string);
-  const notes = await assigneeNotes(event, taskIds);
+  const notes = await assigneeNotes(ctx, event, taskIds);
   const changes: LinkStatusChange[] = taskIds.map((taskId) => ({
     taskId,
     targetType: event.targetType as IntegrationTargetType,
@@ -252,7 +254,11 @@ async function statusChange(ctx: DomainContext, event: StatusChange): Promise<No
 }
 
 /** "Acme renewal (CRM deal) moved to Won" for the assignees of open linked tasks. */
-async function assigneeNotes(event: StatusChange, taskIds: readonly string[]): Promise<NotifyInput[]> {
+async function assigneeNotes(
+  ctx: DomainContext,
+  event: StatusChange,
+  taskIds: readonly string[],
+): Promise<NotifyInput[]> {
   if (taskIds.length === 0 || !event.afterStatus) return [];
   const rows = await db
     .select({
@@ -277,20 +283,28 @@ async function assigneeNotes(event: StatusChange, taskIds: readonly string[]): P
     );
   const label = INTEGRATION_TARGET_LABELS[event.targetType as IntegrationTargetType] ?? 'Linked record';
   const name = event.title ?? label;
-  return rows
-    .filter((row) => row.assigneeId !== event.actorId)
-    .map((row) => {
-      const key = taskKey(row.key, row.number);
-      return {
-        recipients: [row.assigneeId],
-        kind: 'integration' as const,
-        title: `${name} moved to ${event.afterStatus}`.slice(0, 300),
-        body: `${label} linked to ${key}: ${row.title}${event.beforeStatus ? ` · was ${event.beforeStatus}` : ''} · updated in ${SOURCE_NAMES[event.source] ?? 'another app'}`,
-        url: routes.taskAny(row.kind, row.key, row.number),
-        projectId: row.projectId,
-        taskId: row.id,
-      };
-    });
+  const told = rows.filter((row) => row.assigneeId !== event.actorId);
+  // A CRM record is named only to the assignees who may open it (F-199).
+  const readers = isCrmLinkType(event.targetType ?? '')
+    ? await crmNameReaders(
+        ctx,
+        event.targetId ?? '',
+        told.flatMap((row) => row.assigneeId ?? []),
+      )
+    : null;
+  return told.map((row) => {
+    const shown = !readers || (row.assigneeId && readers.has(row.assigneeId)) ? name : CRM_RECORD_NAME;
+    const key = taskKey(row.key, row.number);
+    return {
+      recipients: [row.assigneeId],
+      kind: 'integration' as const,
+      title: `${shown} moved to ${event.afterStatus}`.slice(0, 300),
+      body: `${label} linked to ${key}: ${row.title}${event.beforeStatus ? ` · was ${event.beforeStatus}` : ''} · updated in ${SOURCE_NAMES[event.source] ?? 'another app'}`,
+      url: routes.taskAny(row.kind, row.key, row.number),
+      projectId: row.projectId,
+      taskId: row.id,
+    };
+  });
 }
 
 async function createdTask(ctx: DomainContext, event: Pick<EventRow, 'taskId'>): Promise<void> {

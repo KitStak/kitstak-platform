@@ -30,9 +30,11 @@
  * activity's program.
  */
 import 'server-only';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { activity, goals, projects, tasks } from '@/server/db/schema';
+import { hiddenCrmTargets, type LinkTarget } from '@/server/integrations/crm-viewer';
 import type { ActivityDTO } from '@/lib/types';
 import { isoRequired, type DomainContext } from './_shared';
 import {
@@ -206,9 +208,62 @@ async function readableLinkedTasks(
   });
 }
 
+/** The parts of an event that can hold the name of a linked record. */
+interface LinkEvent {
+  readonly verb: string;
+  readonly before: unknown;
+  readonly after: unknown;
+  readonly meta: Record<string, unknown>;
+}
+
+const objectOf = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+
+/** The record a task was created from, as the bridge stores it on the event. */
+const createdFrom = (event: LinkEvent) =>
+  event.verb === 'task.created' ? objectOf(objectOf(event.meta.createdFrom).target) : {};
+
+function linkedTarget(event: LinkEvent): LinkTarget | null {
+  const source = createdFrom(event);
+  if (typeof source.type === 'string' && typeof source.id === 'string')
+    return { type: source.type, id: source.id };
+  if (event.verb !== 'task.link_added' && event.verb !== 'task.link_removed') return null;
+  const link = objectOf(event.after ?? event.before);
+  return typeof link.targetType === 'string' && typeof link.targetId === 'string'
+    ? { type: link.targetType, id: link.targetId }
+    : null;
+}
+
+/**
+ * "Linked Northwind renewal" names a CRM record only to people the CRM would show it to (F-195).
+ * Others read "linked CRM record". The record a task was created from follows the same rule.
+ */
+export async function readableCrmNames<T extends LinkEvent>(
+  ctx: DomainContext,
+  events: readonly T[],
+): Promise<T[]> {
+  const hidden = await hiddenCrmTargets(ctx, events.map(linkedTarget));
+  const renamed = (value: unknown) =>
+    value && typeof value === 'object' && 'title' in value ? { ...value, title: CRM_RECORD_NAME } : value;
+  return events.map((event) => {
+    if (!hidden(linkedTarget(event))) return event;
+    // The title of the created task itself is in `after` and stays.
+    if (event.verb === 'task.created')
+      return {
+        ...event,
+        meta: {
+          ...event.meta,
+          createdFrom: { ...objectOf(event.meta.createdFrom), target: renamed(createdFrom(event)) },
+        },
+      };
+    return { ...event, before: renamed(event.before), after: renamed(event.after) };
+  });
+}
+
 /** What a reader may see of each event: no hidden money, and no name of a record they cannot open. */
 async function readableActivity(ctx: DomainContext, items: readonly ActivityDTO[]): Promise<ActivityDTO[]> {
-  return readableLinkedTasks(ctx, await stripCopySource(ctx, await stripActivityMoney(ctx, items)));
+  const named = await stripCopySource(ctx, await stripActivityMoney(ctx, items));
+  return readableCrmNames(ctx, await readableLinkedTasks(ctx, named));
 }
 
 /** History stays in the original project when a task moves. Check both locations
