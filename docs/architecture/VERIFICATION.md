@@ -27,8 +27,10 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   each kind. The rows name more consumers (`TARGET.md`), which hold no code yet (`ENTITY_REGISTRY.md`). OR-134 is open.
 - **FB-01, FB-02.** #572. `standalone-fallbacks.db.test.ts` (Projects) runs the fallbacks in pull request CI. The other
   half of FB-01 (WMS reservations) and of FB-02 (approved Crew time) is not built. OR-116 stays open for them.
-- **AZ-03.** #522 and #656. Creating a program and adding a link now check the CRM record first. The saved names
-  (F-195, F-199) follow the answer to OR-126 of December 24, 2026 (show "CRM record"). The larger gap: Ledger still lists every CRM account without the board rule (OR-125).
+- **AZ-03.** #522, #656 and #694. Creating a program and adding a link check the CRM record first. Links, program
+  clients, history, notices, recipe history and the export of Projects show "CRM record" to a person who cannot open the
+  record (OR-126, F-195, F-199, F-200), held by `crm-link-visibility.db.test.ts`. The larger gap: Ledger still lists every
+  CRM account without the board rule (OR-125). OR-124 and the live retest are open too.
 - **AZ-22.** #490 and #654. `sensitive-paths.test.ts` and `sensitive-rule.db.test.ts`. A few role and kiosk PIN
   functions of Pulse and Ledger do not ask for a person themselves; only signed in screens call them today. The
   role editors of the earlier role model and the billing manager path skip the newer rules (OR-122, OR-123).
