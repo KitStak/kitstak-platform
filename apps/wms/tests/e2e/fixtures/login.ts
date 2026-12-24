@@ -19,11 +19,16 @@ export function parseRetryAfter(header: string | undefined): number {
   return Math.min(seconds, MAX_RETRY_WAIT_S);
 }
 
-export async function loginViaApi(request: APIRequestContext, role: Role): Promise<void> {
+/** `who`: a role's shared login, or the email of another person, with their password. */
+export async function loginViaApi(
+  request: APIRequestContext,
+  who: Role | { readonly email: string; readonly password: string },
+): Promise<void> {
   const baseUrl = e2eBaseUrl();
+  const login = typeof who === 'string' ? { email: ROLE_EMAILS[who], password: e2ePassword() } : who;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const response = await request.post(`${baseUrl}/api/auth/sign-in/email`, {
-      data: { email: ROLE_EMAILS[role], password: e2ePassword() },
+      data: { email: login.email, password: login.password },
       // Same-origin headers so Better Auth's trusted-origin check accepts the request.
       headers: { Origin: baseUrl, Referer: `${baseUrl}/login` },
     });
@@ -33,7 +38,7 @@ export async function loginViaApi(request: APIRequestContext, role: Role): Promi
       continue;
     }
     const body = await response.text();
-    throw new Error(`Login as ${role} failed: HTTP ${response.status()} ${body.slice(0, 300)}`);
+    throw new Error(`Login as ${login.email} failed: HTTP ${response.status()} ${body.slice(0, 300)}`);
   }
-  throw new Error(`Login as ${role} failed: rate limited after ${MAX_ATTEMPTS} attempts`);
+  throw new Error(`Login as ${login.email} failed: rate limited after ${MAX_ATTEMPTS} attempts`);
 }

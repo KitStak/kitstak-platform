@@ -67,7 +67,7 @@ export function CrmAccountPicker({
         <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
           {accounts.map((account) => {
             const here = Boolean(currentClientId) && account.linkedClientId === currentClientId;
-            const elsewhere = Boolean(account.linkedClientId) && !here;
+            const elsewhere = account.linked && !here;
             return (
               <li key={account.id}>
                 <button

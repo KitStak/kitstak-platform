@@ -11,6 +11,7 @@
  *  - Board members with role `viewer` cannot write.
  */
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { crmBoardAllowsWrite } from '@kitstak/db/crm-read';
 import { boardMembers, boards, dashboards, items, workspaceMembers, workspaces } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { isGuest, type ServiceContext } from './context';
@@ -63,8 +64,8 @@ function canSee(ctx: ServiceContext, row: BoardAccessRow): boolean {
 }
 
 function canWrite(ctx: ServiceContext, row: BoardAccessRow): boolean {
-  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all')) return true;
-  return row.boardRole !== 'viewer';
+  const admin = ctx.userId === null || adminMay(ctx, 'crm.boards.read_all');
+  return crmBoardAllowsWrite({ admin, boardRole: row.boardRole });
 }
 
 /**

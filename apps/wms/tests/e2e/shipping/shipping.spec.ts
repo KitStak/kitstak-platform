@@ -130,15 +130,12 @@ for (const role of ['viewer', 'operator'] as const) {
 
 test('viewer sees label actions disabled on /shipments', async ({ asRole }) => {
   const p = await asRole('viewer');
-  await p.goto('/shipments');
-  const first = p.getByRole('row').nth(1);
-  await expect(first).toBeVisible({ timeout: 120_000 });
-  await first.hover();
-  const kebab = first.getByRole('button', { name: /actions|more/i }).first();
-  test.skip(!(await kebab.count()), 'No row action menu');
+  // The page opens on the last 30 days. The demo labels end on 2026-11-05 (ANCHOR_MS in the seed).
+  await p.goto('/shipments?f.labelCreatedAt=date:custom:2026-10-07..2026-11-05');
+  const kebab = p.getByRole('row').nth(1).getByRole('button', { name: 'Row actions' });
+  await expect(kebab).toBeVisible({ timeout: 120_000 });
   await kebab.click();
-  for (const name of [/void label/i, /create return label/i, /create retailer/i, /short label/i]) {
-    const item = p.getByRole('menuitem', { name }).first();
-    if (await item.count()) await expect(item).toHaveAttribute('aria-disabled', 'true');
+  for (const name of [/^void label/i, /^create return label/i, /^create retailer/i, /short label/i]) {
+    await expect(p.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
   }
 });

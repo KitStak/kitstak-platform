@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
+import { crmRead } from './crm-read';
 import { queryFirst, type Executor } from './programs/executor';
 
 /**
  * Link a live, top-level CRM account to a live customer in the same workspace.
  * Caller owns authorization and transaction. Serialize competing writers on the
  * account before checking for an existing link. Ledger imports may never replace one.
+ * `beforeReplace` gets the customer a replaced link points to, under that lock, and throws to refuse.
  */
 export async function linkCrmCustomer(
   tx: Executor,
@@ -14,6 +16,7 @@ export async function linkCrmCustomer(
     itemId: string;
     customerId: string;
     mode: 'create' | 'replace';
+    beforeReplace?: (currentCustomerId: string) => void;
   },
 ): Promise<boolean> {
   const { orgId, boardId, itemId, customerId } = input;
@@ -33,6 +36,13 @@ export async function linkCrmCustomer(
   if (input.mode === 'create') {
     if (await queryFirst(tx, sql`select 1 from crm.customer_links where ${scope}`)) return false;
   } else {
+    if (input.beforeReplace) {
+      const current = await queryFirst<{ id: string }>(
+        tx,
+        sql`select core_customer_id::text as id from ${crmRead.customer_links(orgId)} l where item_id=${itemId}::uuid`,
+      );
+      if (current) input.beforeReplace(current.id);
+    }
     await tx.execute(sql`delete from crm.customer_links where ${scope}`);
   }
   await tx.execute(sql`insert into crm.customer_links(org_id,board_id,item_id,core_customer_id)
