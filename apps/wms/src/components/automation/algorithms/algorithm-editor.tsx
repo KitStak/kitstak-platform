@@ -39,7 +39,7 @@ import {
 } from '@/lib/grid-defs/integrations/algorithms';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -204,9 +204,9 @@ export function AlgorithmEditor({
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          title={detail.error?.status === 404 ? 'Algorithm not found' : "Couldn't load this algorithm"}
+          title={detail.error?.kind === 'not_found' ? 'Algorithm not found' : "Couldn't load this algorithm"}
           description={
-            detail.error?.status === 404
+            detail.error?.kind === 'not_found'
               ? "It may have been deleted, or it belongs to a warehouse you can't access."
               : detail.error?.message
           }
@@ -749,9 +749,10 @@ function EditorBody({
               </Button>
             </DisabledReason>
             <div className="flex gap-2">
-              <Button variant="secondary" className="flex-1" onClick={() => router.push(backHref)}>
+              {/* A link, so the page's unsaved changes guard asks before it leaves. */}
+              <Link href={backHref} className={cn(buttonVariants({ variant: 'secondary' }), 'flex-1')}>
                 Cancel
-              </Button>
+              </Link>
               {!isEdit && step === 'info' ? (
                 <Button variant="primary" className="flex-1" onClick={next} disabled={readOnly}>
                   Next

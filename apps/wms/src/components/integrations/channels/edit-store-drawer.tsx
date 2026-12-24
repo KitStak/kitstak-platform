@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { ChipInput } from '@/components/ui/chip-input';
 import { Combobox } from '@/components/ui/combobox';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NumberInput } from '@/components/ui/number-input';
@@ -892,9 +893,7 @@ function Body({
       ) : null}
 
       <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t border-border bg-surface px-1 pt-3">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
+        <DrawerCancel onCancel={onCancel} />
         <Button
           variant="primary"
           onClick={() => void save()}

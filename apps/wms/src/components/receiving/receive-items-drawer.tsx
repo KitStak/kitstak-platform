@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ChipInput } from '@/components/ui/chip-input';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { Form, FormField, FormGrid, useZodForm } from '@/components/ui/form';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -1067,9 +1068,7 @@ export function ReceiveItemsDrawer({
               ) : null}
             </span>
           ) : null}
-          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
-          </Button>
+          <DrawerCancel onCancel={() => onOpenChange(false)} disabled={busy} />
           <DisabledReason reason={busy ? null : blocked}>
             <Button
               type="submit"

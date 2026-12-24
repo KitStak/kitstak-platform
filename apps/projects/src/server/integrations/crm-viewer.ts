@@ -7,7 +7,13 @@ import 'server-only';
 import type { SQL } from 'drizzle-orm';
 import { domainAccess } from '@kitstak/capabilities';
 import type { CrmBoardViewer } from '@kitstak/db/crm-read';
-import { crmVisibleItems, loadCrmViewer, visibleCrmItems, visibleCrmLinks } from '@kitstak/db/crm-viewer';
+import {
+  CRM_RECORD_NAME,
+  crmVisibleItems,
+  isCrmLinkType,
+  loadCrmViewer,
+  visibleCrmItems,
+} from '@kitstak/db/crm-viewer';
 import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
 import type { IntegrationLinkDTO } from '@/lib/types';
 import { db } from '@/server/db';
@@ -38,38 +44,48 @@ export async function visibleCrmItemIds(
   return visibleCrmItems(executor, await crmViewer(ctx), itemIds);
 }
 
-const CRM_LINK_TYPES: ReadonlySet<string> = new Set(['crm_item', 'crm_deal', 'crm_account']);
-
-/**
- * The stored links, or events about them, this reader may be shown (F-195): a CRM record's kept name
- * goes only to people the CRM would show the record to. A failed look hides the CRM links and never
- * shows them.
- */
-export async function readableCrmLinks<T>(
-  ctx: DomainContext,
-  links: readonly T[],
-  target: (link: T) => { readonly type: string; readonly id: string } | null,
-): Promise<T[]> {
-  const crmItemId = (link: T) => {
-    const to = target(link);
-    return to && CRM_LINK_TYPES.has(to.type) ? to.id : null;
-  };
-  if (links.every((link) => crmItemId(link) === null)) return [...links];
-  try {
-    return await visibleCrmLinks(db, await crmViewer(ctx), links, crmItemId);
-  } catch (error) {
-    console.error('[crm] stored links could not be checked', error);
-    return links.filter((link) => crmItemId(link) === null);
-  }
+/** A record another record points at, as a link or a history event stores it. */
+export interface LinkTarget {
+  readonly type: string;
+  readonly id: string;
 }
 
-/** The rows of `pm.integration_links` this reader may be shown. */
+/**
+ * Which of these stored targets this reader must not see the details of (F-195). A link keeps a copy
+ * of the CRM record's name, stage and address; only people the CRM would show the record to see
+ * them. A person who reads every CRM board sees them all, also of a record that is gone. A failed
+ * look hides every CRM record and never shows one.
+ */
+export async function hiddenCrmTargets(
+  ctx: DomainContext,
+  targets: readonly (LinkTarget | null)[],
+): Promise<(target: LinkTarget | null) => boolean> {
+  const ids = targets.flatMap((target) => (target && isCrmLinkType(target.type) ? [target.id] : []));
+  if (ids.length === 0) return () => false;
+  let shown = new Set<string>();
+  try {
+    const viewer = await crmViewer(ctx);
+    if (viewer.readAll && viewer.items) return () => false;
+    shown = await visibleCrmItems(db, viewer, ids);
+  } catch (error) {
+    console.error('[crm] stored links could not be checked', error);
+  }
+  return (target) => target !== null && isCrmLinkType(target.type) && !shown.has(target.id.toLowerCase());
+}
+
+/** The rows of `pm.integration_links` as this reader may see them: a hidden CRM record has no details. */
 export async function readableLinkDTOs(
   ctx: DomainContext,
   rows: readonly IntegrationLink[],
 ): Promise<IntegrationLinkDTO[]> {
-  const shown = await readableCrmLinks(ctx, rows, (row) => ({ type: row.targetType, id: row.targetId }));
-  return shown.map(toIntegrationLinkDTO);
+  const targetOf = (row: IntegrationLink) => ({ type: row.targetType, id: row.targetId });
+  const hidden = await hiddenCrmTargets(ctx, rows.map(targetOf));
+  return rows.map((row) => {
+    const link = toIntegrationLinkDTO(row);
+    return hidden(targetOf(row))
+      ? { ...link, title: CRM_RECORD_NAME, status: null, url: null, meta: {} }
+      : link;
+  });
 }
 
 /**

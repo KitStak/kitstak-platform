@@ -29,6 +29,22 @@ You can also open a 360 page from links in the pipeline, lead conversion and oth
 | **Log activity**            | Opens the activity composer on this page                      |
 | **Send email** and **Call** | On contacts with an email or phone. Each has a copy button    |
 | **Open website**            | On accounts with a website                                    |
+| **See across apps**         | On accounts. Opens a panel with what each KitStak app knows   |
+
+## See an account across apps
+
+On an account, select **See across apps**. A panel opens with a tab for each app that knows the account:
+
+| Tab              | What it shows                                          |
+| ---------------- | ------------------------------------------------------ |
+| **Overview**     | The shared customer record the account is linked to    |
+| **Relationship** | The owner, contacts and deals in the CRM               |
+| **Warehouse**    | Open orders and units on hand of the linked WMS client |
+| **Projects**     | The linked projects you can open                       |
+| **Financials**   | The balance and open invoices in Ledger                |
+| **Profit**       | Revenue, cost and profit in Pulse for the last 90 days |
+
+You see a tab only when your organization has the app and your role in that app lets you see it. Each tab links to the full record. Close the panel with **Escape**.
 
 ## The activity timeline
 

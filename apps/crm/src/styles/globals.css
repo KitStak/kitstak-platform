@@ -4,6 +4,7 @@
 @source '../../../../packages/ui/src/logo';
 @source '../../../../packages/ui/src/spinner.tsx';
 @source '../../../../packages/ui/src/primitives';
+@source '../../../../packages/ui/src/parked-deliveries/index.tsx';
 
 /* Dark variant follows the resolved theme attribute (set before paint by the theme script). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -14,6 +15,14 @@
  */
 :root {
   --dash-data: var(--label-indigo);
+}
+
+/*
+ * The color of a progress bar here: the app's data color (indigo). Set on the bar, not on :root, so a view
+ * that sets its own --dash-data keeps it.
+ */
+.ks-progress {
+  --progress-fill: var(--dash-data);
 }
 
 /*

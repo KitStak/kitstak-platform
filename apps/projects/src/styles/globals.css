@@ -4,9 +4,18 @@
 @source '../../../../packages/ui/src/logo';
 @source '../../../../packages/ui/src/spinner.tsx';
 @source '../../../../packages/ui/src/primitives';
+@source '../../../../packages/ui/src/parked-deliveries/index.tsx';
 
 /* Dark variant follows the resolved theme attribute (set before paint by the theme script). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * The color of a progress bar here: the app's data color (violet). Set on the bar, not on :root, so a view
+ * that sets its own --dash-data keeps it.
+ */
+.ks-progress {
+  --progress-fill: var(--dash-data, var(--chart-4));
+}
 
 /*
  * Tailwind theme → design tokens. `inline` makes utilities read the token variables directly,

@@ -4,6 +4,7 @@
  * check), customer, description, owner, dates, time zone, what builds count, work days and the
  * monthly target. Fields fall back to the prefill until they are edited.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import Link from 'next/link';
 import type { TakenKeyDTO } from '@/lib/program-types';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -388,13 +389,13 @@ export function StepBasics({
                   <Input
                     aria-label="One"
                     value={b.customOne}
-                    onChange={(event) => patch({ customOne: event.target.value.slice(0, 24) })}
+                    onChange={(event) => patch({ customOne: cutText(event.target.value, 24) })}
                     placeholder="case"
                   />
                   <Input
                     aria-label="Many"
                     value={b.customMany}
-                    onChange={(event) => patch({ customMany: event.target.value.slice(0, 24) })}
+                    onChange={(event) => patch({ customMany: cutText(event.target.value, 24) })}
                     placeholder="cases"
                   />
                 </div>

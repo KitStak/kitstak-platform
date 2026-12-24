@@ -58,6 +58,7 @@ const records: Record<MatrixApp, Record<string, string>> = {
     missingFileId: uuid(17),
     missingPayrollId: uuid(18),
     missingBatchId: uuid(19),
+    missingAgencyId: uuid(23),
   },
   wms: { warehouseId: uuid(8), hiddenWarehouseId: uuid(9), missingRecordId: uuid(22) },
 };
@@ -173,6 +174,7 @@ function mockServers(
   app: MatrixApp,
   options: {
     state?: 'V' | 'L';
+    reportFault?: 'candidate';
     leakedData?: boolean;
     productionFault?: 'allow' | 'malformed' | 'baseline';
     archiveFault?: 'baseline' | 'candidate';
@@ -266,15 +268,28 @@ function mockServers(
       if (options.allowedWrite) return Response.json({ data: {} }, { status: 201 });
     } else expect(init.method).toBe('GET');
     const unprovisioned = app === 'wms' && email.startsWith('maya@');
-    if (app === 'projects' && options.state === 'V' && /^\/api\/v1\/programs\/[^/]+\/report$/.test(pathname))
+    // The pinned baseline refuses this download on a view only plan. Since F-156 it is a read.
+    if (
+      app === 'projects' &&
+      options.state === 'V' &&
+      port === (options.reportFault === 'candidate' ? '3742' : '3741') &&
+      /^\/api\/v1\/programs\/[^/]+\/report$/.test(pathname)
+    )
       return Response.json({ error: { code: 'NOT_ENTITLED' } }, { status: 402 });
-    // The pinned baseline has none of the routes added since. Its answer is the Next missing page.
+    // The pinned baseline has none of the routes added since. Its answer is the Next missing page,
+    // or the JSON of the CRM's catch-all handler.
     if (
       absentPaths.some((r) => r.app === app && r.path.test(pathname)) &&
       !(app === 'projects' && pathname === '/api/v1/programs/DUDE/production') &&
       (port === '3741' ? options.archiveFault !== 'baseline' : options.archiveFault === 'candidate')
-    )
+    ) {
+      if (app === 'crm')
+        return Response.json(
+          { ok: false, error: { code: 'NOT_FOUND', message: 'No such API endpoint' } },
+          { status: 404 },
+        );
       return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html' } });
+    }
     if (!unprovisioned && (options.state === 'L' || (options.state === 'V' && write))) {
       const crm = app === 'crm';
       const code = options.unexpectedError
@@ -493,10 +508,10 @@ function mockServers(
 it.each([
   ['wms', 1206, 6],
   ['portal', 16, 8],
-  ['crm', 593, 8],
+  ['crm', 601, 8],
   ['projects', 784, 8],
-  ['pulse', 684, 6],
-  ['crew', 177, 11],
+  ['pulse', 690, 6],
+  ['crew', 200, 11],
   ['ledger', 144, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
   const roles = mockServers(app);
@@ -811,7 +826,11 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
           state + '-' + app,
         ]);
         const file = app === 'projects' && r.route.startsWith('/api/v1/programs/:id/report?');
-        if (r.role === 'unprovisioned' || (state === 'V' && r.method === 'GET' && !file)) {
+        if (state === 'V' && file) {
+          expect(r).toMatchObject({ baselineExpected: 402, baselinePlanRefused: true });
+          expect(r.baseline).toMatchObject({ status: 402, code: 'NOT_ENTITLED', pass: true });
+        } else expect(r).not.toHaveProperty('baselinePlanRefused');
+        if (r.role === 'unprovisioned' || (state === 'V' && r.method === 'GET')) {
           expect([r.expected, r.expectedCode, r.expectedCrewRole]).toEqual([
             original.expected,
             original.expectedCode,
@@ -820,7 +839,7 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
         } else {
           expect(r.expected).toBe(402);
           expect(r.expectedCode).toBe(
-            state === 'V' && !file
+            state === 'V'
               ? 'plan.read_only'
               : app === 'crm'
                 ? 'entitlement.missing'
@@ -863,30 +882,38 @@ it.each([
   expect(JSON.stringify(report)).not.toMatch(/private|@/);
 });
 
+const kitstakCrew = ['supervisor', 'viewer', 'payroll'];
+const crewRoles = [
+  ...kitstakCrew,
+  'owner',
+  'northwind-supervisor',
+  'lead',
+  'member1',
+  'member2',
+  'synthetic-admin',
+  'org-viewer',
+  'none',
+];
+
 it.each([
   ['baseline', undefined],
   ['baseline', 'V'],
   ['baseline', 'L'],
   ['candidate', undefined],
   ['candidate', 'L'],
-] as const)('fails Crew archive drift %s on %s', async (archiveFault, state) => {
+] as const)('fails drift %s on %s for the Crew routes added since', async (archiveFault, state) => {
   mockServers('crew', { archiveFault, state });
   const report = await run('crew', undefined, state);
   const failed = report.results.filter((r) => !r.pass);
   expect(failed.map((r) => r.id.replace(/^[vl]\./, '')).sort()).toEqual(
     [
-      'lead',
-      'member1',
-      'member2',
-      'none',
-      'northwind-supervisor',
-      'org-viewer',
-      'owner',
-      'payroll',
-      'supervisor',
-      'synthetic-admin',
-      'viewer',
-    ].map((role) => 'crew.everything.' + role),
+      ...crewRoles.flatMap((role) => [
+        'crew.everything.' + role,
+        'crew.agency-panel.' + role + '.missingagencyid',
+        'crew.person-panel.' + role + (kitstakCrew.includes(role) ? '.visiblepersonid' : '.personid'),
+      ]),
+      'crew.person-panel.supervisor.hiddenpersonid',
+    ].sort(),
   );
 });
 
@@ -960,7 +987,25 @@ it('marks the Crew archive as absent on the pinned baseline and holds the candid
   expect(archive.map((r) => r.expected).sort()).toEqual([
     200, 200, 403, 403, 403, 404, 404, 404, 404, 404, 404,
   ]);
-  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(11);
+  // The archive and the two panels for eleven accounts, and the person outside the supervisor's sites.
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(34);
+});
+
+it('marks the Pulse client panel as absent on the pinned baseline and holds the candidate to each role', async () => {
+  mockServers('pulse');
+  const report = await run('pulse');
+  const panel = report.results.filter((r) => r.route === '/api/v1/clients/:id/panel');
+  expect(panel).toHaveLength(6);
+  for (const r of panel)
+    expect(r).toMatchObject({
+      pass: true,
+      baselineRouteAbsent: true,
+      baseline: { status: 404, code: null },
+      candidate: { status: r.expected, code: r.expectedCode },
+    });
+  // A person who sees money is told the client is not there; a supervisor and a person with no role are refused.
+  expect(panel.map((r) => r.expected).sort()).toEqual([403, 403, 404, 404, 404, 404]);
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(6);
 });
 
 it.each([
@@ -1006,4 +1051,12 @@ it.each([
   expect(
     report.results.filter((r) => !r.pass).every((r) => r.route === '/api/v1/programs/:id/production'),
   ).toBe(true);
+});
+
+it('fails when the candidate refuses the program report on a view only plan and the baseline does not', async () => {
+  mockServers('projects', { state: 'V', reportFault: 'candidate' });
+  const report = await run('projects', undefined, 'V');
+  expect(report.failed).toBe(8);
+  const failed = report.results.filter((r) => !r.pass);
+  expect(new Set(failed.map((r) => r.route))).toEqual(new Set(['/api/v1/programs/:id/report?format=csv']));
 });

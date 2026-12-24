@@ -594,6 +594,7 @@ function Body({
         : i < stepIndex || visited.has(s.key)
           ? 'complete'
           : 'upcoming',
+    current: s.key === phase,
     clickable: phase !== 'operation',
   }));
   const isLast = phase === 'other';

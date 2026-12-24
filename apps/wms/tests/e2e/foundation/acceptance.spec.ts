@@ -10,13 +10,13 @@
  * Runs against the shared app (E2E_BASE_URL, default http://localhost:3000) on a
  * freshly reset database: `npm run db:reset && npx playwright test --project=e2e tests/e2e/foundation`.
  */
-import { request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
-import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
+import { randomBytes } from 'node:crypto';
+import { type APIRequestContext, type Page } from '@playwright/test';
 import { ROUTE_PATTERNS, ROUTE_REGISTRY } from '../../../src/config/route-registry';
 import { LEGACY_TAB_REDIRECTS } from '../../../next.config';
 import { expect, test } from '../fixtures/auth';
 import { loginViaApi } from '../fixtures/login';
-import { ROLE_EMAILS, e2eBaseUrl } from '../fixtures/roles';
+import { e2eBaseUrl } from '../fixtures/roles';
 
 const SENTINEL_ID = '00000000-0000-4000-8000-000000000000';
 const DYNAMIC_SEGMENT = /\[[^\]/]+\]/g;
@@ -34,27 +34,39 @@ async function errorCode(res: Awaited<ReturnType<APIRequestContext['post']>>): P
 }
 
 /**
- * Flips users.is_active through the admin API (POST /api/users/bulk-status). The dev server owns
- * the database (local PGlite is single-process), so the spec never opens it directly.
+ * Adds a person to this company and returns their id. Deactivating someone removes their password
+ * for good and ends all their sessions, so it must never happen to a login other specs share.
  */
-async function setUserActive(email: string, active: boolean): Promise<void> {
-  const api = await playwrightRequest.newContext({ proxy: LOCAL_ONLY_PROXY, baseURL: baseUrl });
-  try {
-    await loginViaApi(api, 'admin');
-    const list = await api.get(`${baseUrl}/api/users?q=${encodeURIComponent(email)}&qm=eq`);
-    expect(list.ok()).toBe(true);
-    const rows = ((await list.json()) as { data: { id: string; email: string }[] }).data.filter(
-      (u) => u.email === email,
-    );
-    if (rows.length !== 1) throw new Error(`Expected one user with email ${email}, found ${rows.length}`);
-    const res = await api.post(`${baseUrl}/api/users/bulk-status`, {
-      data: { ids: [rows[0]?.id], isActive: active },
-      headers: sameOrigin,
-    });
-    expect(res.ok()).toBe(true);
-  } finally {
-    await api.dispose();
-  }
+async function addUser(
+  admin: APIRequestContext,
+  { email, password }: { readonly email: string; readonly password: string },
+): Promise<string> {
+  const idOf = async (path: string): Promise<string> => {
+    const res = await admin.get(`${baseUrl}${path}`);
+    expect(res.ok(), `${path} answered ${res.status()}`).toBe(true);
+    const [first] = ((await res.json()) as { data: { id: string }[] }).data;
+    if (!first) throw new Error(`${path} is empty`);
+    return first.id;
+  };
+  const res = await admin.post(`${baseUrl}/api/users`, {
+    headers: sameOrigin,
+    data: {
+      firstName: 'KS-TEST',
+      lastName: 'Deactivated',
+      email,
+      userType: 'Operation',
+      password,
+      confirmPassword: password,
+      sendWelcomeEmail: false,
+      isActive: true,
+      roleIds: [await idOf('/api/roles?ps=1')],
+      warehouseIds: [await idOf('/api/warehouses?ps=1')],
+      allClients: true,
+      clientIds: [],
+    },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  return ((await res.json()) as { data: { id: string } }).data.id;
 }
 
 test.describe('F8.2 every registered route resolves', () => {
@@ -75,6 +87,17 @@ test.describe('F8.2 every registered route resolves', () => {
       }
     });
   }
+});
+
+test('a missing order answers 404 and shows the not found screen in the app (F-191)', async ({
+  adminPage: page,
+}) => {
+  const res = await page.goto('/orders/does-not-exist');
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: "We couldn't find that record" })).toBeVisible();
+  await expect(page).toHaveURL(`${baseUrl}/orders/does-not-exist`);
+  await page.getByRole('link', { name: 'Back to Shipment orders' }).click();
+  await expect(page).toHaveURL(/\/orders(\?|$)/);
 });
 
 test.describe('F8.2 legacy ?tab= URLs redirect', () => {
@@ -136,22 +159,29 @@ test.describe('F8.3 access control', () => {
     expect(await errorCode(res)).toBe('CSRF');
   });
 
-  test('deactivating a user kills their open session on the next request', async ({ browser }) => {
-    const email = ROLE_EMAILS.operator;
+  test('deactivating a user kills their open session on the next request', async ({ adminPage, browser }) => {
+    const person = {
+      email: `ks-test-${Date.now().toString(36)}@example.test`,
+      password: `Kt-${randomBytes(12).toString('base64url')}9a`,
+    };
+    const id = await addUser(adminPage.request, person);
     const context = await browser.newContext();
     try {
-      await loginViaApi(context.request, 'operator');
+      await loginViaApi(context.request, person);
       expect((await context.request.get(`${baseUrl}/api/me`)).status()).toBe(200);
-      await setUserActive(email, false);
-      try {
-        const api = await context.request.get(`${baseUrl}/api/me`);
-        expect(api.status()).toBe(401);
-        const page = await context.newPage();
-        await page.goto('/dashboard');
-        await expect(page).toHaveURL(/\/login/);
-      } finally {
-        await setUserActive(email, true);
-      }
+      const off = await adminPage.request.post(`${baseUrl}/api/users/bulk-status`, {
+        data: { ids: [id], isActive: false },
+        headers: sameOrigin,
+      });
+      expect(off.ok(), await off.text()).toBe(true);
+      expect((await context.request.get(`${baseUrl}/api/me`)).status()).toBe(401);
+      // The browser asks for /login. That page forwards to the Portal, which may not be running.
+      const page = await context.newPage();
+      const toLogin = page.waitForRequest(
+        (r) => r.isNavigationRequest() && r.url().startsWith(`${baseUrl}/login`),
+      );
+      await page.goto('/dashboard').catch(() => undefined);
+      await toLogin;
     } finally {
       await context.close();
     }

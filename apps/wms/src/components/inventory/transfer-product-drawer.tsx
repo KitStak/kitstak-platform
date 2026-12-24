@@ -573,6 +573,7 @@ function BulkTransferForm({
         onCancel={onClose}
         pending={pending}
         blockedReason={blocked}
+        dirty={Object.keys(overrides).length > 0}
       />
     </Form>
   );

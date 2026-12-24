@@ -8,6 +8,7 @@ import {
   ViewOnlyGuard,
   ViewOnlyPage,
   WRITE_COMMAND,
+  WRITE_COMMAND_OPERATIONS,
   WRITE_LABEL,
   controlLabel,
   isWayOut,
@@ -88,6 +89,51 @@ describe('WRITE_COMMAND, for an app where a record name is itself a control', ()
   });
 });
 
+describe('WRITE_COMMAND_OPERATIONS, for Pulse, Crew, Ledger and the WMS (F-211)', () => {
+  const write = (label: string) => isWriteLabel(label, WRITE_COMMAND_OPERATIONS);
+
+  it('knows their write labels, with a count, a slash or brackets in them too', () => {
+    for (const label of [
+      'Add LP capacity',
+      'Bulk import/update',
+      'Assign/unassign user-client',
+      'Create retailer (UCC) label',
+      'Create 12 labels',
+      'Transfer 1,200 rows',
+      'Save labor rules',
+      'Import paid hours',
+      'Remove this break check',
+      'New recurring bill',
+      'Delete the jobs if not started',
+      'Edit',
+      '+ New order',
+    ])
+      expect(write(label), label).toBe(true);
+  });
+
+  it('never takes the name of a vendor, a client, a product or a rule for a write control', () => {
+    for (const label of [
+      'Transfer Logistics Inc',
+      'New Balance Athletics',
+      'New York warehouse',
+      'Create & Barrel Home',
+      'Assign Dallas orders to line 2',
+      'Import Specialists of Ohio',
+      'Edit-a-thon',
+    ]) {
+      expect(isWriteLabel(label, WRITE_LABEL), label).toBe(true);
+      expect(write(label), label).toBe(false);
+    }
+  });
+
+  it("still leaves a person's own view alone, and its words out of the CRM and Projects", () => {
+    for (const label of ['Add filter', 'Save view', 'Edit columns', 'Export'])
+      expect(write(label), label).toBe(false);
+    expect(isWriteLabel('Receive purchase orders', WRITE_COMMAND)).toBe(false);
+    expect(write('Receive purchase orders')).toBe(true);
+  });
+});
+
 describe('isWriteLabel', () => {
   const write = (label: string) => isWriteLabel(label, WRITE_LABEL, READ_LABEL);
 
@@ -140,6 +186,24 @@ describe('isWriteLabel', () => {
       'Pick a plan',
       '',
     ])
+      expect(write(label), label).toBe(false);
+  });
+
+  it('tells a group that is a record from a group in a filter (F-225)', () => {
+    for (const label of [
+      'Create product group',
+      'Create location group',
+      'New product group',
+      'Edit location group',
+      'New group',
+      'Add group above',
+      'Rename group',
+      'Duplicate this group',
+      'Delete group',
+    ])
+      for (const rule of [WRITE_LABEL, WRITE_COMMAND_OPERATIONS])
+        expect(isWriteLabel(label, rule), label).toBe(true);
+    for (const label of ['Add group', 'Remove group', 'Remove condition group', 'Edit group by'])
       expect(write(label), label).toBe(false);
   });
 

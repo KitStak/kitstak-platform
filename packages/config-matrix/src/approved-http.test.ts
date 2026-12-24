@@ -6,6 +6,9 @@ import {
   decisions,
   approvedHttp,
   approvedBaselineData,
+  missingRouteAnswer,
+  planReadSinceBaseline,
+  planReadsSinceBaseline,
   routeAbsentAtBaseline,
   supervisorHistory,
 } from '../scripts/approved-http';
@@ -120,16 +123,40 @@ it('requires meaningful T-10 payloads and rejects malformed and duplicated strea
   }
 });
 
+it.each(planReadsSinceBaseline)(
+  'lets $route differ only on the pinned revision and a view only plan',
+  (r) => {
+    const probe = { route: r.route, plan: 'V-' + r.app };
+    expect(r.added).toMatch(/^#\d+$/);
+    expect(planReadSinceBaseline(baseline, probe, r)).toBe(true);
+    expect(planReadSinceBaseline('abcdef0', probe, r)).toBe(false);
+    for (const plan of ['C-63', 'L-' + r.app, 'V-crm'])
+      expect(planReadSinceBaseline(baseline, { ...probe, plan }, r)).toBe(false);
+    expect(planReadSinceBaseline(baseline, { ...probe, route: 'other' }, r)).toBe(false);
+    for (const change of [
+      { app: 'crm' },
+      { path: '/api/other' },
+      { permission: 'other' },
+      { method: 'POST' },
+    ])
+      expect(planReadSinceBaseline(baseline, probe, { ...r, ...change })).toBe(false);
+  },
+);
+
 describe('routes absent on the pinned baseline', () => {
   it('lists each route once, with the pull request that added it', () => {
     expect(absentAtBaseline.map((r) => r.route)).toEqual([
+      'crm.account-panel',
       'projects.production',
       'crew.everything',
+      'crew.person-panel',
+      'crew.agency-panel',
       'projects.program-work-orders',
       'projects.program-work-order',
       'projects.program-lines',
       'projects.program-plan',
       'projects.export-zip',
+      'pulse.client-panel',
       'projects.customer-panel',
       'ledger.customer-panel',
       'ledger.vendor-panel',
@@ -152,6 +179,20 @@ describe('routes absent on the pinned baseline', () => {
     ])
       expect(routeAbsentAtBaseline(baseline, probe, { ...route, ...change }, r.fixture)).toBe(false);
     if (r.fixture) expect(routeAbsentAtBaseline(baseline, probe, route, 'OTHER')).toBe(false);
+  });
+
+  it('reads the missing route answer of the CRM catch-all handler, and the Next page elsewhere', async () => {
+    const page = () =>
+      new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    const json = (message: string, status = 404) =>
+      Response.json({ ok: false, error: { code: 'NOT_FOUND', message } }, { status });
+    const missing = 'No such API endpoint';
+    expect(await missingRouteAnswer('crm', json(missing))).toBe(true);
+    expect(await missingRouteAnswer('crm', json('Item not found'))).toBe(false);
+    expect(await missingRouteAnswer('crm', json(missing, 200))).toBe(false);
+    expect(await missingRouteAnswer('crm', page())).toBe(false);
+    expect(await missingRouteAnswer('projects', page())).toBe(true);
+    expect(await missingRouteAnswer('projects', json(missing))).toBe(false);
   });
 
   it('does not cover the Ledger archive, which the baseline has', () => {

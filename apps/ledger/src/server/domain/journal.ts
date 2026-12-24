@@ -13,6 +13,7 @@ import { isIsoDate } from '@/lib/dates';
 import type { JournalSourceType } from '@/lib/ledger-enums';
 import { requireRight } from './access';
 import { logActivity } from './activity';
+import { isPayable, seesPayables } from './payables-view';
 import { manualEntry } from './posting-rules';
 import { asDomainError, postEntry, reverseEntry } from './posting';
 import { assertMonthOpen } from './invoice-core';
@@ -49,6 +50,7 @@ export const listJournal = scoped(async function listJournal(
   } = {},
 ): Promise<readonly JournalListRow[]> {
   await requireRight(ctx, 'money:read');
+  const payables = await seesPayables(ctx);
   const from = filter.from && isIsoDate(filter.from) ? sql`and e.entry_date >= ${filter.from}::date` : sql``;
   const to = filter.to && isIsoDate(filter.to) ? sql`and e.entry_date <= ${filter.to}::date` : sql``;
   const source = filter.source ? sql`and e.source_type = ${filter.source}` : sql``;
@@ -78,19 +80,22 @@ export const listJournal = scoped(async function listJournal(
          where e.org_id = ${ctx.orgId}::uuid ${from} ${to} ${source} ${account}
          order by e.entry_date desc, e.posted_at desc limit ${Math.min(Math.max(filter.limit ?? 200, 1), 1000)}`,
   );
-  return result.rows.map((row) => ({
-    id: row.id,
-    number: row.number,
-    entryDate: row.entry_date,
-    sourceType: row.source_type,
-    sourceId: row.source_id,
-    sourceLabel: row.source_label,
-    memo: row.memo,
-    totalCents: row.total,
-    reversesNumber: row.reverses,
-    postedBy: row.posted_by,
-    postedAt: row.posted_at,
-  }));
+  return result.rows.map((row) => {
+    const hidden = !payables && isPayable(row.source_type);
+    return {
+      id: row.id,
+      number: row.number,
+      entryDate: row.entry_date,
+      sourceType: row.source_type,
+      sourceId: hidden || (!payables && row.source_type === 'opening') ? null : row.source_id,
+      sourceLabel: hidden ? null : row.source_label,
+      memo: hidden ? null : row.memo,
+      totalCents: row.total,
+      reversesNumber: row.reverses,
+      postedBy: row.posted_by,
+      postedAt: row.posted_at,
+    };
+  });
 });
 
 export interface JournalEntryDetail extends JournalListRow {
@@ -143,6 +148,8 @@ export const getJournalEntry = scoped(async function getJournalEntry(
   );
   const row = head.rows[0];
   if (!row) return null;
+  const payables = await seesPayables(ctx);
+  const hidden = !payables && isPayable(row.source_type);
   const [lines, reversedBy] = await Promise.all([
     db.execute<{
       line_no: number;
@@ -155,9 +162,10 @@ export const getJournalEntry = scoped(async function getJournalEntry(
       invoice_number: string | null;
       tax_rate_name: string | null;
       memo: string | null;
+      for_vendor: boolean;
     }>(
       sql`select l.line_no, l.account_id, a.number, a.name, l.debit_cents::text as debit, l.credit_cents::text as credit, c.name as customer_name,
-                 i.number as invoice_number, t.name as tax_rate_name, l.memo
+                 i.number as invoice_number, t.name as tax_rate_name, l.memo, l.vendor_id is not null as for_vendor
             from ledger.journal_lines l
             join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
             left join core.customers c on c.id = l.customer_id
@@ -175,9 +183,9 @@ export const getJournalEntry = scoped(async function getJournalEntry(
     number: row.number,
     entryDate: row.entry_date,
     sourceType: row.source_type,
-    sourceId: row.source_id,
-    sourceLabel: row.source_label,
-    memo: row.memo,
+    sourceId: hidden || (!payables && row.source_type === 'opening') ? null : row.source_id,
+    sourceLabel: hidden ? null : row.source_label,
+    memo: hidden ? null : row.memo,
     totalCents: total.toString(),
     reversesNumber: row.reverses,
     reversesId: row.reverses_id,
@@ -195,7 +203,7 @@ export const getJournalEntry = scoped(async function getJournalEntry(
       customerName: line.customer_name,
       invoiceNumber: line.invoice_number,
       taxRateName: line.tax_rate_name,
-      memo: line.memo,
+      memo: hidden || (!payables && line.for_vendor) ? null : line.memo,
     })),
   };
 });

@@ -54,6 +54,12 @@ export interface ViewOnlyGuardProps {
    * only hand marked controls count.
    */
   readonly writeLabel?: RegExp;
+  /**
+   * The rule for a control with no visible words (an icon button), read by its spoken name. Default:
+   * `writeLabel`. Pass `WRITE_LABEL` beside `WRITE_COMMAND_OPERATIONS`: "Edit North dock" on a pencil
+   * is a command, while the same words on a row can be the record's name.
+   */
+  readonly writeIconLabel?: RegExp;
   /** Labels that match `writeLabel` but only change what this person sees ("Add filter"). Never marked. */
   readonly readLabel?: RegExp;
   /**
@@ -86,9 +92,37 @@ const COMMAND_WORDS = [
   'tags task tasks team teams template time token update user users value values variant variants version',
   'webhook widget widgets wms workspace workspaces forever above below right left output api day off here today',
   'anywhere starter cell entry notification close step',
-]
-  .join(' ')
-  .replaceAll(' ', '|');
+].join(' ');
+
+/** The further words in the write controls of Pulse, Crew, Ledger and the WMS. See `WRITE_COMMAND_OPERATIONS`. */
+const OPERATIONS_WORDS = [
+  'add added address addresses agency algorithm algorithms all allocation anything anyway apply approvals',
+  'approve archive area at away back backorder backorders balance balances bill billing bills bol break',
+  'bring budget bulk cancel capacity carrier cart case certification charges check class classes client',
+  'clients clock codes company configuration connection consolidated content contract copy cost costs count',
+  'credit crew crm customer customers damage days default delete delivery disassemble discount down edit',
+  'end entries eod everything expense extra fee fees fill first found free gap general goals hour hours if',
+  'import info instead inv inventory invoices is it jobs kind kit labor late later ledger less level lines',
+  'list listing listings lists loading loc locations lock logo loop lp lps manifest manual many margin',
+  'matches merge method missing mistake mobile month my next not nothing notices now number numbers on-hand',
+  'once operation options order order(s) orders other out pace pack package packing paid parent parts pay',
+  'photos pick picked picking picking/job pin po portal preferences preset primary printout process product',
+  'production products profile progress promise punch purchase putaway quantity quickbooks rate rates',
+  'reason receipt receiving recount recurring reminder reminders repeating replenishment report resolution',
+  'retailer return returns review rma role salary sample sandbox save scenario screen seat security',
+  'selected sending sequence serial service services sheet shift shipment shipping shopping short shown',
+  'single site skill skills skip sku slip so sorting spot spots spreadsheet start started statement station',
+  'stock store take target tax templates terms them tier transfer trial type ucc unassign unit uom used',
+  'user-client user-role user-warehouse vas vendor vendors views wage warehouse warning wave week what when',
+  'whole without work workflow your zone',
+].join(' ');
+
+/** A label that is `WRITE_LABEL` and then only the given words. */
+const writeCommand = (words: string, between = '[\\s,&]+') =>
+  new RegExp(
+    `${WRITE_LABEL.source}(?:${between}(?:${words.replace(/[()]/g, '\\$&').replaceAll(' ', '|')})(?![\\w-]))*\\s*(?:/\\s*\\d+)?[.…?)]*$`,
+    'i',
+  );
 
 /**
  * `WRITE_LABEL`, held to labels made only of the interface's own words: "Add task", "New deal",
@@ -97,9 +131,17 @@ const COMMAND_WORDS = [
  * view only must still open it. A label this misses is not marked, and the server still refuses the
  * change.
  */
-export const WRITE_COMMAND = new RegExp(
-  `${WRITE_LABEL.source}(?:[\\s,&]+(?:${COMMAND_WORDS})(?![\\w-]))*\\s*(?:/\\s*\\d+)?[.…?]*$`,
-  'i',
+export const WRITE_COMMAND = writeCommand(COMMAND_WORDS);
+
+/**
+ * `WRITE_COMMAND` for Pulse, Crew, Ledger and the WMS, whose controls use many more words ("Add LP
+ * capacity", "Save labor rules") and counts ("Create 12 labels"). A vendor called "Transfer Logistics"
+ * or a wave rule called "Assign Dallas to line 2" still opens in view only. Kept apart from
+ * `WRITE_COMMAND`, so a task in Projects may use these words in its name.
+ */
+export const WRITE_COMMAND_OPERATIONS = writeCommand(
+  `${COMMAND_WORDS} ${OPERATIONS_WORDS} \\d[\\d,]*`,
+  '[\\s,&/()]+',
 );
 
 /**
@@ -107,9 +149,12 @@ export const WRITE_COMMAND = new RegExp(
  * columns, saved views, a new tab) and pages that only list things ("Import and export", "Import
  * details"). These keep working in view only. A whole part of a page can opt out the same way with
  * the `data-plan-read` attribute (a filter popover, a column chooser, a saved views menu).
+ *
+ * "Group" alone says nothing: "Create product group", "New group" and "Delete group" change records.
+ * Only the bare "Add group" and "Remove group" of a filter, and "group by", are a person's own view.
  */
 export const READ_LABEL =
-  /^(add|new|edit|save|remove|delete|update|create|rename|duplicate|restore)\b.*\b(filter|filters|column|columns|view|views|search|tab|window|condition|sort|group|layout|defaults)\b|^import (and|&) export\b|^import (details|history|log|results|batches)\b/i;
+  /^(add|new|edit|save|remove|delete|update|create|rename|duplicate|restore)\b.*\b(filter|filters|column|columns|view|views|search|tab|window|condition|sort|group by|layout|defaults)\b|^(add|remove) group$|^import (and|&) export\b|^import (details|history|log|results|batches)\b/i;
 
 /**
  * Controls that pick something and do not start a change, whatever their label says: a tab named
@@ -175,6 +220,17 @@ export function controlLabel(control: {
 export function isWriteLabel(label: string, writeLabel: RegExp, readLabel: RegExp = READ_LABEL): boolean {
   const text = label.replace(/^[+＋]\s*/, '').trim();
   return text !== '' && writeLabel.test(text) && !readLabel.test(text);
+}
+
+/** True when a control starts a change: its visible words by `writeLabel`, a bare icon by `writeIconLabel`. */
+function isWriteControl(
+  control: Element,
+  writeLabel: RegExp,
+  writeIconLabel: RegExp,
+  readLabel: RegExp,
+): boolean {
+  const icon = (control.textContent ?? '').trim() === '';
+  return isWriteLabel(controlLabel(control), icon ? writeIconLabel : writeLabel, readLabel);
 }
 
 /** The parts of a React fiber this file reads. React keeps one per element it renders. */
@@ -254,7 +310,12 @@ export function isSettled(control: Element): boolean {
  * Puts the mark on every control whose label starts a change, and takes it off when the label
  * stops matching. Returns how many matching controls could not be marked yet (hydration not done).
  */
-function markWriteControls(root: ParentNode, writeLabel: RegExp, readLabel: RegExp): number {
+function markWriteControls(
+  root: ParentNode,
+  writeLabel: RegExp,
+  writeIconLabel: RegExp,
+  readLabel: RegExp,
+): number {
   let waiting = 0;
   for (const control of root.querySelectorAll(CANDIDATES)) {
     // The view only dialog itself, a part of the page that opted out, the plan banner and every other
@@ -271,7 +332,7 @@ function markWriteControls(root: ParentNode, writeLabel: RegExp, readLabel: RegE
     if (control.hasAttribute(MARK) && !auto) continue;
     // A control that is switched off already looks held back, and cannot be pressed.
     const off = control.matches(':disabled, [aria-disabled="true"]') || control.matches(CHOICES);
-    const write = !off && isWriteLabel(controlLabel(control), writeLabel, readLabel);
+    const write = !off && isWriteControl(control, writeLabel, writeIconLabel, readLabel);
     if (write && !auto) {
       if (!isSettled(control)) {
         waiting += 1;
@@ -404,6 +465,7 @@ export function ViewOnlyGuard({
   writePaths,
   homeHref = '/',
   writeLabel,
+  writeIconLabel = writeLabel,
   readLabel,
   writePage = 'cover',
 }: ViewOnlyGuardProps): React.JSX.Element | null {
@@ -416,7 +478,7 @@ export function ViewOnlyGuard({
 
   // With `writeLabel`: mark every control whose label starts a change, now and as the page changes.
   React.useEffect(() => {
-    if (!active || !writeLabel) return;
+    if (!active || !writeLabel || !writeIconLabel) return;
     const reads = readLabel ?? READ_LABEL;
     let frame = 0;
     let retry = 0;
@@ -427,7 +489,7 @@ export function ViewOnlyGuard({
       // Controls that are still server HTML are marked a little later, once React has hydrated them
       // and committed that work. Hydration changes nothing in the page, so no observer reports it:
       // look again shortly, for up to 12 seconds after the page last changed.
-      if (markWriteControls(document, writeLabel, reads) > 0 && tries < 30) {
+      if (markWriteControls(document, writeLabel, writeIconLabel, reads) > 0 && tries < 30) {
         tries += 1;
         retry = window.setTimeout(schedule, 400);
       }
@@ -456,7 +518,7 @@ export function ViewOnlyGuard({
         control.removeAttribute(AUTO);
       }
     };
-  }, [active, writeLabel, readLabel]);
+  }, [active, writeLabel, writeIconLabel, readLabel]);
 
   // A press on anything that starts a change is caught before the app sees it.
   React.useEffect(() => {
@@ -472,13 +534,13 @@ export function ViewOnlyGuard({
       if (target.closest(PLAN_SURFACES) || leavesApp(target)) return false;
       if (target.closest('[data-plan-write]')) return true;
       // A control that appeared in this same frame may not carry the mark yet: read its label now.
-      if (writeLabel) {
+      if (writeLabel && writeIconLabel) {
         const control = target.closest(CANDIDATES);
         if (
           control &&
           !control.matches(CHOICES) &&
           !control.closest('[data-plan-read]') &&
-          isWriteLabel(controlLabel(control), writeLabel, reads)
+          isWriteControl(control, writeLabel, writeIconLabel, reads)
         )
           return true;
       }
@@ -507,7 +569,7 @@ export function ViewOnlyGuard({
       document.removeEventListener('auxclick', stop, true);
       document.removeEventListener('keydown', onKey, true);
     };
-  }, [active, writePaths, writeLabel, readLabel]);
+  }, [active, writePaths, writeLabel, writeIconLabel, readLabel]);
 
   React.useEffect(() => {
     const dialog = dialogRef.current;

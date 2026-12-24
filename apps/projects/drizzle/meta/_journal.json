@@ -141,6 +141,20 @@
       "when": 1797552090019,
       "tag": "0019_material_requirements",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798049227215,
+      "tag": "0020_core_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798049300000,
+      "tag": "0021_core_notifications",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,8 @@
  * refused) and a "Could not read" list, then import in one batch. Plan imports have Undo.
  */
 import { useRef, useState, type DragEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUnsavedChanges } from '@kitstak/ui/primitives/unsaved-changes';
 import { AlertTriangle, FileSpreadsheet, Lock, Upload } from 'lucide-react';
 import { formatQty, unitLabel } from '@kitstak/programs-engine';
 import {
@@ -63,6 +65,9 @@ export function ImportDialog({
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  // Pasted or edited rows, or a file that was read, and nothing imported yet.
+  const { guard, leave } = useUnsavedChanges(text.trim() !== '', router.push);
   const title = kind === 'output' ? 'Import output' : 'Import a plan';
   const columns = kind === 'output' ? 'date, SKU or variant, qty, scrap' : 'date, SKU or variant, qty';
 
@@ -157,189 +162,194 @@ export function ImportDialog({
     : [];
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="lg" className="max-h-[calc(100dvh-48px)]" data-testid="import-dialog">
-        <DialogHeader
-          title={title}
-          description={
-            kind === 'output'
-              ? 'Bring in past output from a spreadsheet. Builds are made for days and variants that have none.'
-              : 'Make planned builds from a spreadsheet.'
-          }
-          icon={<FileSpreadsheet aria-hidden className="size-5 text-icon" />}
-        />
-        <DialogBody className="flex flex-col gap-4 pb-4">
-          {!preview ? (
-            <>
-              <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setOver(true);
-                }}
-                onDragLeave={() => setOver(false)}
-                onDrop={onDrop}
-                className={cn(
-                  'flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors',
-                  over ? 'border-primary bg-primary-subtle' : 'border-border-default bg-sunken/50',
-                )}
-                data-testid="import-drop"
-              >
-                <Upload aria-hidden className="size-6 text-icon" />
-                <p className="text-sm font-medium text-fg">{fileName ? fileName : 'Drop a CSV file here'}</p>
-                <p className="text-xs text-fg-muted">
-                  Columns: {columns}. A header row helps but is not required.
-                </p>
-                <Button size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>
-                  Choose a file
-                </Button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".csv,text/csv,text/plain"
-                  className="hidden"
-                  onChange={(event) => event.target.files?.[0] && void read(event.target.files[0])}
-                />
-              </div>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-fg-secondary">Or paste the rows</span>
-                <Textarea
-                  rows={6}
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  placeholder={
-                    kind === 'output' ? '2026-11-24, GLOVE-S-BR, 100, 2' : '2026-12-01, GLOVE-S-BR, 100'
-                  }
-                  className="font-mono text-xs"
-                  data-testid="import-text"
-                />
-              </label>
-            </>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-2">
-                <Badge tone="success">
-                  {okRows.length} {okRows.length === 1 ? 'row' : 'rows'} ready
-                </Badge>
-                <Badge tone="neutral">{unitLabel(preview.totals.units, unit)}</Badge>
-                <Badge tone="info">
-                  {preview.totals.builds} {preview.totals.builds === 1 ? 'build' : 'builds'} made
-                </Badge>
-                {problems.length ? <Badge tone="warning">{problems.length} could not be read</Badge> : null}
-              </div>
-              {preview.refusedDays.length ? (
-                <div className="rounded-lg border border-border-subtle bg-sunken px-3 py-2 text-sm text-fg-secondary">
-                  <p className="flex items-center gap-1.5 font-medium text-fg">
-                    <Lock aria-hidden className="size-3.5" /> Closed days are refused
+    <>
+      <Dialog open onOpenChange={(open) => !open && leave(onClose)}>
+        <DialogContent size="lg" className="max-h-[calc(100dvh-48px)]" data-testid="import-dialog">
+          <DialogHeader
+            title={title}
+            description={
+              kind === 'output'
+                ? 'Bring in past output from a spreadsheet. Builds are made for days and variants that have none.'
+                : 'Make planned builds from a spreadsheet.'
+            }
+            icon={<FileSpreadsheet aria-hidden className="size-5 text-icon" />}
+          />
+          <DialogBody className="flex flex-col gap-4 pb-4">
+            {!preview ? (
+              <>
+                <div
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setOver(true);
+                  }}
+                  onDragLeave={() => setOver(false)}
+                  onDrop={onDrop}
+                  className={cn(
+                    'flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors',
+                    over ? 'border-primary bg-primary-subtle' : 'border-border-default bg-sunken/50',
+                  )}
+                  data-testid="import-drop"
+                >
+                  <Upload aria-hidden className="size-6 text-icon" />
+                  <p className="text-sm font-medium text-fg">
+                    {fileName ? fileName : 'Drop a CSV file here'}
                   </p>
-                  <ul className="mt-1 text-xs">
-                    {preview.refusedDays.map((day) => (
-                      <li key={day.date}>
-                        {dayLabel(day.date)}: {day.reason}
-                      </li>
-                    ))}
-                  </ul>
+                  <p className="text-xs text-fg-muted">
+                    Columns: {columns}. A header row helps but is not required.
+                  </p>
+                  <Button size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>
+                    Choose a file
+                  </Button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".csv,text/csv,text/plain"
+                    className="hidden"
+                    onChange={(event) => event.target.files?.[0] && void read(event.target.files[0])}
+                  />
                 </div>
-              ) : null}
-              <div className="max-h-72 overflow-auto rounded-lg border border-border-subtle">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-raised text-left text-2xs font-semibold tracking-wide text-fg-muted uppercase">
-                    <tr>
-                      <th className="px-3 py-2">Row</th>
-                      <th className="px-3 py-2">Day</th>
-                      <th className="px-3 py-2">Variant</th>
-                      <th className="px-3 py-2 text-right">Qty</th>
-                      {kind === 'output' ? <th className="px-3 py-2 text-right">Scrap</th> : null}
-                      <th className="px-3 py-2">What happens</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.rows.slice(0, 200).map((row) => (
-                      <tr
-                        key={`${row.line}-${row.variantId}-${row.date}`}
-                        className="border-t border-border-subtle"
-                      >
-                        <td className="px-3 py-1.5 text-fg-muted tabular-nums">{row.line}</td>
-                        <td className="px-3 py-1.5 whitespace-nowrap">{dayLabel(row.date)}</td>
-                        <td className="px-3 py-1.5">{row.variantName}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{formatQty(row.qty)}</td>
-                        {kind === 'output' ? (
-                          <td className="px-3 py-1.5 text-right tabular-nums">
-                            {row.scrapQty ? formatQty(row.scrapQty) : ''}
-                          </td>
-                        ) : null}
-                        <td
-                          className={cn(
-                            'px-3 py-1.5',
-                            row.action === 'refused' ? 'text-danger-text' : 'text-fg-secondary',
-                          )}
-                        >
-                          {row.note ?? ACTION_TEXT[row.action]}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {preview.rows.length > 200 ? (
-                  <p className="border-t border-border-subtle px-3 py-2 text-xs text-fg-muted">
-                    Showing the first 200 of {preview.rows.length} rows. Every row is imported.
-                  </p>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-fg-secondary">Or paste the rows</span>
+                  <Textarea
+                    rows={6}
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                    placeholder={
+                      kind === 'output' ? '2026-11-24, GLOVE-S-BR, 100, 2' : '2026-12-01, GLOVE-S-BR, 100'
+                    }
+                    className="font-mono text-xs"
+                    data-testid="import-text"
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  <Badge tone="success">
+                    {okRows.length} {okRows.length === 1 ? 'row' : 'rows'} ready
+                  </Badge>
+                  <Badge tone="neutral">{unitLabel(preview.totals.units, unit)}</Badge>
+                  <Badge tone="info">
+                    {preview.totals.builds} {preview.totals.builds === 1 ? 'build' : 'builds'} made
+                  </Badge>
+                  {problems.length ? <Badge tone="warning">{problems.length} could not be read</Badge> : null}
+                </div>
+                {preview.refusedDays.length ? (
+                  <div className="rounded-lg border border-border-subtle bg-sunken px-3 py-2 text-sm text-fg-secondary">
+                    <p className="flex items-center gap-1.5 font-medium text-fg">
+                      <Lock aria-hidden className="size-3.5" /> Closed days are refused
+                    </p>
+                    <ul className="mt-1 text-xs">
+                      {preview.refusedDays.map((day) => (
+                        <li key={day.date}>
+                          {dayLabel(day.date)}: {day.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : null}
-              </div>
-              {problems.length ? (
-                <div>
-                  <p className="mb-1 flex items-center gap-1.5 text-sm font-medium text-fg">
-                    <AlertTriangle aria-hidden className="size-4 text-warning" />
-                    Could not read
-                  </p>
-                  <ul
-                    className="max-h-40 overflow-auto rounded-lg border border-border-subtle text-sm"
-                    data-testid="import-problems"
-                  >
-                    {problems.map((problem, index) => (
-                      <li
-                        key={index}
-                        className="flex gap-3 border-b border-border-subtle px-3 py-1.5 last:border-b-0"
-                      >
-                        <span className="w-24 shrink-0 text-fg-muted">{problem.where}</span>
-                        <span className="text-fg-secondary">{problem.message}</span>
-                      </li>
-                    ))}
-                  </ul>
+                <div className="max-h-72 overflow-auto rounded-lg border border-border-subtle">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-raised text-left text-2xs font-semibold tracking-wide text-fg-muted uppercase">
+                      <tr>
+                        <th className="px-3 py-2">Row</th>
+                        <th className="px-3 py-2">Day</th>
+                        <th className="px-3 py-2">Variant</th>
+                        <th className="px-3 py-2 text-right">Qty</th>
+                        {kind === 'output' ? <th className="px-3 py-2 text-right">Scrap</th> : null}
+                        <th className="px-3 py-2">What happens</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.rows.slice(0, 200).map((row) => (
+                        <tr
+                          key={`${row.line}-${row.variantId}-${row.date}`}
+                          className="border-t border-border-subtle"
+                        >
+                          <td className="px-3 py-1.5 text-fg-muted tabular-nums">{row.line}</td>
+                          <td className="px-3 py-1.5 whitespace-nowrap">{dayLabel(row.date)}</td>
+                          <td className="px-3 py-1.5">{row.variantName}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{formatQty(row.qty)}</td>
+                          {kind === 'output' ? (
+                            <td className="px-3 py-1.5 text-right tabular-nums">
+                              {row.scrapQty ? formatQty(row.scrapQty) : ''}
+                            </td>
+                          ) : null}
+                          <td
+                            className={cn(
+                              'px-3 py-1.5',
+                              row.action === 'refused' ? 'text-danger-text' : 'text-fg-secondary',
+                            )}
+                          >
+                            {row.note ?? ACTION_TEXT[row.action]}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {preview.rows.length > 200 ? (
+                    <p className="border-t border-border-subtle px-3 py-2 text-xs text-fg-muted">
+                      Showing the first 200 of {preview.rows.length} rows. Every row is imported.
+                    </p>
+                  ) : null}
                 </div>
-              ) : null}
-            </>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          {preview ? (
-            <Button variant="ghost" className="mr-auto" onClick={() => setPreview(null)}>
-              Back
+                {problems.length ? (
+                  <div>
+                    <p className="mb-1 flex items-center gap-1.5 text-sm font-medium text-fg">
+                      <AlertTriangle aria-hidden className="size-4 text-warning" />
+                      Could not read
+                    </p>
+                    <ul
+                      className="max-h-40 overflow-auto rounded-lg border border-border-subtle text-sm"
+                      data-testid="import-problems"
+                    >
+                      {problems.map((problem, index) => (
+                        <li
+                          key={index}
+                          className="flex gap-3 border-b border-border-subtle px-3 py-1.5 last:border-b-0"
+                        >
+                          <span className="w-24 shrink-0 text-fg-muted">{problem.where}</span>
+                          <span className="text-fg-secondary">{problem.message}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            {preview ? (
+              <Button variant="ghost" className="mr-auto" onClick={() => setPreview(null)}>
+                Back
+              </Button>
+            ) : null}
+            <Button variant="ghost" onClick={() => leave(onClose)}>
+              Cancel
             </Button>
-          ) : null}
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          {preview ? (
-            <Button
-              onClick={() => void commit()}
-              loading={busy}
-              disabled={okRows.length === 0}
-              data-testid="import-commit"
-            >
-              Import {okRows.length.toLocaleString('en-US')} {okRows.length === 1 ? 'row' : 'rows'}
-            </Button>
-          ) : (
-            <Button
-              onClick={() => void check()}
-              loading={busy}
-              disabled={!text.trim()}
-              data-testid="import-preview"
-            >
-              Check the file
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            {preview ? (
+              <Button
+                onClick={() => void commit()}
+                loading={busy}
+                disabled={okRows.length === 0}
+                data-testid="import-commit"
+              >
+                Import {okRows.length.toLocaleString('en-US')} {okRows.length === 1 ? 'row' : 'rows'}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => void check()}
+                loading={busy}
+                disabled={!text.trim()}
+                data-testid="import-preview"
+              >
+                Check the file
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {guard}
+    </>
   );
 }

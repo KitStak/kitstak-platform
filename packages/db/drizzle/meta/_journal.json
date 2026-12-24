@@ -519,6 +519,13 @@
       "when": 1798592400000,
       "tag": "0071_master_delete_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0072_crm_notifications",
+      "breakpoints": true
     }
   ]
 }

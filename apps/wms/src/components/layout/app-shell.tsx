@@ -6,7 +6,13 @@ import { usePathname } from 'next/navigation';
 import { AppSwitcher, type AppSwitcherPlanBadge } from '@kitstak/ui/app-switcher';
 import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 import { PlanBanner, type PlanBannerNotice } from '@kitstak/ui/plan-banner';
-import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import {
+  ViewOnlyGuard,
+  ViewOnlyPage,
+  WRITE_COMMAND_OPERATIONS,
+  WRITE_LABEL,
+  isWritePath,
+} from '@kitstak/ui/view-only';
 import { WMS_WRITE_PATHS } from './write-paths';
 import { PRODUCT_NAME } from '@/config/brand';
 import { BrandLogo, BrandMark } from './brand-logo';
@@ -111,7 +117,7 @@ export function useShellPlan(): ShellPlan | null {
  * View only is told before a form opens (docs/billing/SPEC.md 9.4). The WMS has hundreds of create
  * and edit buttons, so they are not marked one by one: the guard marks every button, link and menu
  * row whose label starts a change ("Create client", "Add client", "Bulk import/update", "Edit",
- * "Delete": see `WRITE_LABEL`). A press on one opens one small dialog with the banner's words and
+ * "Delete": see `WRITE_COMMAND_OPERATIONS`). A press on one opens one small dialog with the banner's words and
  * button, and the buttons are dimmed. Links to the screens above are caught the same way.
  */
 function PlanViewOnly({ plan }: { readonly plan?: ShellPlan }) {
@@ -122,7 +128,8 @@ function PlanViewOnly({ plan }: { readonly plan?: ShellPlan }) {
       notice={plan?.notice ?? null}
       pathname={pathname ?? '/'}
       writePaths={WMS_WRITE_PATHS}
-      writeLabel={WRITE_LABEL}
+      writeLabel={WRITE_COMMAND_OPERATIONS}
+      writeIconLabel={WRITE_LABEL}
       writePage="inline"
       homeHref="/"
     />

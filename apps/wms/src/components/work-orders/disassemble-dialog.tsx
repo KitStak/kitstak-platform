@@ -17,6 +17,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { DatePicker } from '@/components/ui/date-picker';
+import { DrawerCancel, useDrawerDirty } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import {
   DropdownMenu,
@@ -192,6 +193,9 @@ function Steps({
   /** Component attributes to prefill (kitting consumption); still editable. */
   readonly attrSeed?: AttrSeed;
 }) {
+  // Typed or picked by the person, not seeded from the kit.
+  const [touched, setTouched] = React.useState(false);
+  useDrawerDirty(touched);
   const [step, setStep] = React.useState<Step>('select');
   const [pickedBucket, setBucketId] = React.useState<string | null>(null);
   const [qty, setQty] = React.useState<number | null>(1);
@@ -337,12 +341,14 @@ function Steps({
       key: 'select',
       label: 'Select kit',
       status: step === 'select' ? 'active' : 'complete',
+      current: step === 'select',
       clickable: true,
     },
     {
       key: 'summary',
       label: 'Summary',
       status: step === 'summary' ? 'active' : Object.keys(attrErrors).length ? 'attention' : 'upcoming',
+      current: step === 'summary',
       clickable: true,
     },
   ];
@@ -418,6 +424,7 @@ function Steps({
                       id="sourceInventoryId"
                       value={bucketId}
                       onChange={(v) => {
+                        setTouched(true);
                         setBucketId(v);
                         clear('sourceInventoryId');
                       }}
@@ -449,6 +456,7 @@ function Steps({
                     id="qty"
                     value={qty}
                     onChange={(v) => {
+                      setTouched(true);
                       setQty(v);
                       clear('qty');
                     }}
@@ -470,6 +478,7 @@ function Steps({
                     value={targetId}
                     selectedLabel={targetLabel}
                     onChange={(v, o) => {
+                      setTouched(true);
                       setTargetId(v);
                       setTargetLabel(o?.label);
                       clear('targetLocationId');
@@ -484,6 +493,7 @@ function Steps({
                     disabled={!warehouseId}
                     value={targetLp}
                     onChange={(v, o) => {
+                      setTouched(true);
                       setTargetLp(v);
                       setTargetLpLabel(o?.label);
                     }}
@@ -513,6 +523,7 @@ function Steps({
                 {comps.map((c) => {
                   const a = attrs[c.productId] ?? EMPTY_ATTR;
                   const set = (patch: Partial<Attr>) => {
+                    setTouched(true);
                     setAttrs((s) => ({
                       ...s,
                       [c.productId]: { ...(s[c.productId] ?? EMPTY_ATTR), ...patch },
@@ -676,9 +687,7 @@ function Steps({
         </div>
       </div>
       <Footer>
-        <Button type="button" variant="ghost" className="mr-auto" onClick={onClose} disabled={saving}>
-          Cancel
-        </Button>
+        <DrawerCancel variant="ghost" className="mr-auto" onCancel={onClose} disabled={saving} />
         {step === 'summary' ? (
           <Button type="button" variant="secondary" onClick={() => setStep('select')} disabled={saving}>
             Back
@@ -730,6 +739,8 @@ function StockBody({
   const ctxWarehouses = me.data?.data.contextOptions.warehouses ?? [];
   const defaultWarehouse =
     me.data?.data.context.warehouseId ?? (ctxWarehouses.length === 1 ? (ctxWarehouses[0]?.id ?? null) : null);
+  const [touched, setTouched] = React.useState(false);
+  useDrawerDirty(touched);
   const [pickedWarehouse, setWarehouseId] = React.useState<string | null | undefined>(prefill?.warehouseId);
   const warehouseId = pickedWarehouse === undefined ? defaultWarehouse : pickedWarehouse;
   const [clientId, setClientId] = React.useState<string | null>(prefill?.clientId ?? null);
@@ -819,6 +830,7 @@ function StockBody({
               id="warehouseId"
               value={warehouseId}
               onChange={(v) => {
+                setTouched(true);
                 setWarehouseId(v);
                 setClientId(null);
                 setKitId(null);
@@ -834,6 +846,7 @@ function StockBody({
               value={clientId}
               disabled={!warehouseId}
               onChange={(v) => {
+                setTouched(true);
                 setClientId(v);
                 setKitId(null);
                 clear('clientId');
@@ -857,6 +870,7 @@ function StockBody({
               }
               placeholder="Search and select the kit"
               onChange={(v) => {
+                setTouched(true);
                 setKitId(v);
                 clear('kitProductId');
               }}

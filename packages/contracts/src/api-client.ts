@@ -26,6 +26,26 @@ export abstract class ApiStatusError extends Error {
   get recovery(): ApiErrorRecovery {
     return apiErrorRecovery(this.kind);
   }
+
+  /**
+   * True when the same request may work a moment later: it never arrived, the app was busy (429) or
+   * the app failed (5xx). Narrower than `recovery`: an answer with a status no app sends, such as a
+   * 410 from something in between, is not asked again.
+   */
+  get temporary(): boolean {
+    return this.status === 0 || this.status === 429 || this.status >= 500;
+  }
+}
+
+const MAX_QUERY_RETRIES = 2;
+
+/**
+ * The `retry` rule of the query clients of the CRM, Projects, Pulse, Crew and Ledger: twice, and only
+ * for a failure that can pass. An error that is not an answer of the API is tried again too.
+ */
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (failureCount >= MAX_QUERY_RETRIES) return false;
+  return error instanceof ApiStatusError ? error.temporary : true;
 }
 
 export class ApiClientError extends ApiStatusError {

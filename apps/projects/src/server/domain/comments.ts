@@ -1,5 +1,6 @@
 /** Task comments: markdown body with @mentions, threaded replies, emoji reactions. */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { attachments, comments, tasks, type Comment } from '@/server/db/schema';
@@ -123,7 +124,7 @@ export async function addComment(ctx: DomainContext, input: AddCommentInput): Pr
     await addWatchers(tx, ctx, task.id, [authorId, ...mentions]);
     const key = taskKey(project.key, task.number);
     const url = `${routes.task(project.key, task.number)}#comment-${inserted.id}`;
-    const preview = plainMentions(body).slice(0, 280);
+    const preview = cutText(plainMentions(body), 280);
     if (mentions.length) {
       await notify(tx, ctx, {
         recipients: mentions,
@@ -152,7 +153,7 @@ export async function addComment(ctx: DomainContext, input: AddCommentInput): Pr
       entityId: inserted.id,
       projectId: project.id,
       taskId: task.id,
-      after: { preview: preview.slice(0, 140) },
+      after: { preview: cutText(preview, 140) },
     });
     await tx.update(tasks).set({ updatedAt: new Date() }).where(eq(tasks.id, task.id));
     return inserted;
@@ -209,7 +210,7 @@ export async function editComment(ctx: DomainContext, commentId: string, body: s
           recipients: newMentions,
           kind: 'mention',
           title: `${ctx.userName} mentioned you on ${taskKey(project.key, task.number)}: ${task.title}`,
-          body: plainMentions(text).slice(0, 280),
+          body: cutText(plainMentions(text), 280),
           url: `${routes.task(project.key, task.number)}#comment-${commentId}`,
           projectId: current.projectId,
           taskId: current.taskId,

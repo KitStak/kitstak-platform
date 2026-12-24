@@ -16,17 +16,20 @@ import 'server-only';
 import { and, asc, eq, getTableColumns, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { implicitProjectReach, projectFieldVisible } from '@kitstak/pm-bridge/permissions';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import { member, organization, user } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 import * as pm from '@/server/db/schema';
 import { forbidden } from '@/server/errors';
+import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
+import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
+import { hiddenCrmTargets } from '@/server/integrations/crm-viewer';
 import { csvFile, csvLine } from '@/lib/csv';
 import { parseOrgRole } from '@/lib/permissions';
 import { taskKey } from '@/lib/task-key';
-import { buildZip } from '@/lib/zip';
 import type { DomainContext } from './_shared';
 import { visibleProjectIds, visibleProjectsWhere, visibleTaskIds } from './access';
-import { logActivity, readableActivityMeta, visibleActivity } from './activity';
+import { logActivity, readableActivityMeta, readableCrmNames, visibleActivity } from './activity';
 import { orgAllows } from './authz';
 import { visibleGoalsWhere } from './goals';
 import { seesMoneyFor } from './programs/access';
@@ -35,6 +38,10 @@ import { visibleDashboards } from './views';
 
 /** Rows read per query. Every file is read in pages by its key, never in one unbounded query. */
 export const EXPORT_PAGE_SIZE = 1000;
+/** Plain ZIP holds 4 GB per file and per archive: stop well before, for one file and for the whole. */
+export const EXPORT_MAX_BYTES = 3_500_000_000;
+/** The route may run for 300 seconds: stop reading at 240 so the archive always closes properly. */
+export const EXPORT_MAX_MS = 240_000;
 
 export const EXPORT_FORBIDDEN_MESSAGE =
   'Only an owner or admin who can see every project can export everything. Ask an owner of your organization.';
@@ -69,7 +76,9 @@ async function readPages(
   where: SQL | undefined,
   cursor: readonly PgColumn[],
   onPage: (rows: Row[]) => Promise<void> | void,
-): Promise<void> {
+  /** Asked after a full page, before the next is read. False stops the walk with rows left. */
+  goOn: () => boolean = () => true,
+): Promise<boolean> {
   const cursorKeys = cursor.map((column) => keyOf(columns, column));
   let after: unknown[] | null = null;
   for (;;) {
@@ -86,7 +95,8 @@ async function readPages(
       .orderBy(...cursor.map((column) => asc(column)))
       .limit(EXPORT_PAGE_SIZE)) as Row[];
     if (rows.length > 0) await onPage(rows);
-    if (rows.length < EXPORT_PAGE_SIZE) return;
+    if (rows.length < EXPORT_PAGE_SIZE) return true;
+    if (!goOn()) return false;
     const last = rows[rows.length - 1] as Row;
     after = cursorKeys.map((key) => last[key]);
   }
@@ -158,20 +168,27 @@ interface FileSpec {
   /** Database column names to leave out, on top of `org_id` and `deleted_at`. */
   readonly omit?: readonly string[];
   readonly extras?: readonly Extra[];
-  /** Changes a row before it is written (the same trimming the app does on read). */
-  readonly rewrite?: (row: Row) => Row;
+  /** Changes a page of rows before it is written (the same trimming the app does on read). */
+  readonly rewrite?: (rows: readonly Row[]) => Promise<Row[]> | Row[];
 }
 
 const ALWAYS_OMIT: readonly string[] = ['org_id', 'deleted_at'];
 
-interface BuiltFile {
+/** Takes the lines of one page of rows, without line ends. */
+type Emit = (lines: readonly string[]) => Promise<void>;
+
+/**
+ * One file of the archive: its header and a walk that hands over the lines page by page, so no
+ * file sits in memory (F-138). The walk answers false when `goOn` stopped it with rows left.
+ */
+interface PlannedFile {
   readonly name: string;
   readonly about: string;
-  readonly rows: number;
-  readonly data: string;
+  readonly header: readonly string[];
+  readonly write: (emit: Emit, goOn: () => boolean) => Promise<boolean>;
 }
 
-async function buildFile(spec: FileSpec): Promise<BuiltFile> {
+function planFile(spec: FileSpec): PlannedFile {
   const all = getTableColumns(spec.table) as Record<string, PgColumn>;
   const cursor = spec.cursor ?? [all.id as PgColumn];
   const omit = new Set([...ALWAYS_OMIT, ...(spec.omit ?? [])]);
@@ -181,17 +198,31 @@ async function buildFile(spec: FileSpec): Promise<BuiltFile> {
   const keys = Object.keys(columns).filter((key) => !omit.has((columns[key] as PgColumn).name));
   const extras = spec.extras ?? [];
   const header = [...keys.map((key) => (columns[key] as PgColumn).name), ...extras.flatMap((e) => e.headers)];
-  const lines: string[] = [];
-  await readPages(spec.table, columns, spec.where, cursor, async (page) => {
-    const rows = spec.rewrite ? page.map(spec.rewrite) : page;
-    const more = await Promise.all(extras.map((extra) => extra.cells(rows)));
-    rows.forEach((row, index) => {
-      lines.push(
-        csvLine([...keys.map((key) => row[key]), ...more.flatMap((cells) => cells[index] as unknown[])]),
-      );
-    });
-  });
-  return { name: spec.name, about: spec.about, rows: lines.length, data: csvFile(header, lines) };
+  return {
+    name: spec.name,
+    about: spec.about,
+    header,
+    write: (emit, goOn) =>
+      readPages(
+        spec.table,
+        columns,
+        spec.where,
+        cursor,
+        async (page) => {
+          const rows = spec.rewrite ? await spec.rewrite(page) : page;
+          const more = await Promise.all(extras.map((extra) => extra.cells(rows)));
+          await emit(
+            rows.map((row, index) =>
+              csvLine([
+                ...keys.map((key) => row[key]),
+                ...more.flatMap((cells) => cells[index] as unknown[]),
+              ]),
+            ),
+          );
+        },
+        goOn,
+      ),
+  };
 }
 
 /** Members of the organization, a page at a time, each with the name and email of the person. */
@@ -199,9 +230,10 @@ async function eachMemberPage(
   ctx: DomainContext,
   onPage: (
     people: { readonly id: string; readonly name: string; readonly email: string; readonly role: string }[],
-  ) => void,
-): Promise<void> {
-  await readPages(
+  ) => Promise<void> | void,
+  goOn: () => boolean = () => true,
+): Promise<boolean> {
+  return readPages(
     member,
     { memberId: member.id, userId: member.userId, role: member.role },
     eq(member.organizationId, ctx.orgId),
@@ -217,13 +249,14 @@ async function eachMemberPage(
           ),
         );
       const byId = new Map(found.map((person) => [person.id, person]));
-      onPage(
+      await onPage(
         rows.flatMap((row) => {
           const person = byId.get(row.userId as string);
           return person ? [{ ...person, role: row.role as string }] : [];
         }),
       );
     },
+    goOn,
   );
 }
 
@@ -452,6 +485,17 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
       extras: [projectKey('projectId')],
     },
     {
+      name: 'material_requirements.csv',
+      about: 'The material list of each project: what it needs, how much, by when and its status.',
+      table: pm.materialRequirements,
+      where: and(
+        org(pm.materialRequirements.orgId),
+        isNull(pm.materialRequirements.deletedAt),
+        inProjects(pm.materialRequirements.projectId),
+      ),
+      extras: [projectKey('projectId'), person('createdBy', 'created_by')],
+    },
+    {
       name: 'labels.csv',
       about: 'Labels. An empty project means the label is for the whole workspace.',
       table: pm.labels,
@@ -475,7 +519,8 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
       table: pm.tasks,
       where: and(org(pm.tasks.orgId), isNull(pm.tasks.deletedAt), inProjects(pm.tasks.projectId)),
       omit: ['search'],
-      rewrite: (row) => ({ ...row, customFields: liveFieldValues(row.customFields, look) }),
+      rewrite: (rows) =>
+        rows.map((row) => ({ ...row, customFields: liveFieldValues(row.customFields, look) })),
       extras: [
         {
           headers: ['task_key', 'project_key', 'status_name', 'status_category'],
@@ -698,6 +743,16 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
         inProjectsOrNone(pm.integrationLinks.projectId),
         or(isNull(pm.integrationLinks.taskId), inTasks(pm.integrationLinks.taskId)),
       ),
+      // Every link stays in the file. The details of a CRM record follow the CRM's own rule (F-200).
+      rewrite: async (rows) => {
+        const targetOf = (row: Row) => ({ type: row.targetType as string, id: row.targetId as string });
+        const hidden = await hiddenCrmTargets(ctx, rows.map(targetOf));
+        return rows.map((row) =>
+          hidden(targetOf(row))
+            ? { ...row, cachedTitle: CRM_RECORD_NAME, cachedStatus: null, cachedUrl: null, meta: {} }
+            : row,
+        );
+      },
       extras: [projectKey('projectId'), taskRef('taskId')],
     },
     {
@@ -705,10 +760,17 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
       about: 'The history of changes: who did what and when.',
       table: pm.activity,
       where: and(org(pm.activity.orgId), activityWhere),
-      rewrite: (row) => ({
-        ...row,
-        meta: readableActivityMeta(row.verb as string, (row.meta ?? {}) as Record<string, unknown>),
-      }),
+      rewrite: (rows) =>
+        readableCrmNames(
+          ctx,
+          rows.map((row) => ({
+            ...row,
+            verb: row.verb as string,
+            before: row.before,
+            after: row.after,
+            meta: readableActivityMeta(row.verb as string, (row.meta ?? {}) as Record<string, unknown>),
+          })),
+        ),
       extras: [projectKey('projectId'), person('actorId', 'actor')],
     },
     {
@@ -865,17 +927,22 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
 }
 
 /** `people.csv`: names, emails and org roles only. Never a password, a session or a token. */
-async function peopleFile(ctx: DomainContext): Promise<BuiltFile> {
-  const lines: string[] = [];
-  await eachMemberPage(ctx, (page) => {
-    for (const person of page)
-      lines.push(csvLine([person.id, person.name, person.email, parseOrgRole(person.role) ?? 'inactive']));
-  });
+function peopleFile(ctx: DomainContext): PlannedFile {
   return {
     name: 'people.csv',
     about: 'People in your organization: name, email and organization role.',
-    rows: lines.length,
-    data: csvFile(['user_id', 'name', 'email', 'org_role'], lines),
+    header: ['user_id', 'name', 'email', 'org_role'],
+    write: (emit, goOn) =>
+      eachMemberPage(
+        ctx,
+        (page) =>
+          emit(
+            page.map((person) =>
+              csvLine([person.id, person.name, person.email, parseOrgRole(person.role) ?? 'inactive']),
+            ),
+          ),
+        goOn,
+      ),
   };
 }
 
@@ -892,65 +959,107 @@ function fieldValue(field: FieldInfo | undefined, value: unknown, look: Lookups)
 }
 
 /** `task_custom_field_values.csv`: one row per filled in custom field of a task. */
-async function customFieldValuesFile(ctx: DomainContext, look: Lookups): Promise<BuiltFile> {
-  const lines: string[] = [];
-  await readPages(
-    pm.tasks,
-    {
-      id: pm.tasks.id,
-      projectId: pm.tasks.projectId,
-      number: pm.tasks.number,
-      customFields: pm.tasks.customFields,
-    },
-    and(
-      eq(pm.tasks.orgId, ctx.orgId),
-      isNull(pm.tasks.deletedAt),
-      inArray(pm.tasks.projectId, visibleProjectIds(ctx)),
-      sql`${pm.tasks.customFields} <> '{}'::jsonb`,
-    ),
-    [pm.tasks.id],
-    (rows) => {
-      for (const row of rows) {
-        const key = look.projects.get(row.projectId as string);
-        for (const [fieldId, value] of Object.entries(liveFieldValues(row.customFields, look))) {
-          if (value === null || value === undefined || value === '') continue;
-          const field = look.fields.get(fieldId);
-          lines.push(
-            csvLine([
-              row.id,
-              key ? taskKey(key, row.number as number) : null,
-              fieldId,
-              field?.name ?? null,
-              field?.type ?? null,
-              fieldValue(field, value, look),
-            ]),
-          );
+function customFieldValuesFile(ctx: DomainContext, look: Lookups): PlannedFile {
+  const read = (emit: Emit, goOn: () => boolean): Promise<boolean> =>
+    readPages(
+      pm.tasks,
+      {
+        id: pm.tasks.id,
+        projectId: pm.tasks.projectId,
+        number: pm.tasks.number,
+        customFields: pm.tasks.customFields,
+      },
+      and(
+        eq(pm.tasks.orgId, ctx.orgId),
+        isNull(pm.tasks.deletedAt),
+        inArray(pm.tasks.projectId, visibleProjectIds(ctx)),
+        sql`${pm.tasks.customFields} <> '{}'::jsonb`,
+      ),
+      [pm.tasks.id],
+      async (rows) => {
+        const lines: string[] = [];
+        for (const row of rows) {
+          const key = look.projects.get(row.projectId as string);
+          for (const [fieldId, value] of Object.entries(liveFieldValues(row.customFields, look))) {
+            if (value === null || value === undefined || value === '') continue;
+            const field = look.fields.get(fieldId);
+            lines.push(
+              csvLine([
+                row.id,
+                key ? taskKey(key, row.number as number) : null,
+                fieldId,
+                field?.name ?? null,
+                field?.type ?? null,
+                fieldValue(field, value, look),
+              ]),
+            );
+          }
         }
-      }
-    },
-  );
+        await emit(lines);
+      },
+      goOn,
+    );
   return {
     name: 'task_custom_field_values.csv',
     about: 'Custom field values of tasks, one row per value.',
-    rows: lines.length,
-    data: csvFile(['task_id', 'task_key', 'field_id', 'field_name', 'field_type', 'value'], lines),
+    header: ['task_id', 'task_key', 'field_id', 'field_name', 'field_type', 'value'],
+    write: read,
   };
 }
 
 const CRLF = String.fromCharCode(13) + String.fromCharCode(10);
 
-/** README.txt: what the ZIP holds and what it leaves out, in plain words. */
+/** How the reading of one file went. */
+export interface ReadmeFile {
+  readonly name: string;
+  readonly about: string;
+  readonly rows: number;
+  /**
+   * `cut`: a limit was reached with rows left. `skipped`: a limit was reached before this file.
+   * `failed`: reading it stopped with an error, so rows are missing.
+   */
+  readonly state: 'complete' | 'cut' | 'skipped' | 'failed';
+}
+
+function readmeFileLine(file: ReadmeFile, width: number): string {
+  const rows = `${file.rows} ${file.rows === 1 ? 'row' : 'rows'}`;
+  const name = file.name.padEnd(width);
+  if (file.state === 'skipped') return `  ${name}  NOT EXPORTED. ${file.about}`;
+  if (file.state === 'failed') return `  ${name}  ${failedFileText(file.rows)}. ${file.about}`;
+  if (file.state === 'cut') return `  ${name}  CUT SHORT after ${rows}. ${file.about}`;
+  return `  ${name}  ${rows}. ${file.about}`;
+}
+
+/**
+ * README.txt, the last entry of the ZIP: what it holds, whether every file is complete, and what
+ * it leaves out, in plain words.
+ */
 export function exportReadme(input: {
   readonly orgName: string;
   readonly exportedAt: Date;
-  readonly files: readonly { readonly name: string; readonly about: string; readonly rows: number }[];
+  readonly files: readonly ReadmeFile[];
 }): string {
   const width = Math.max(...input.files.map((file) => file.name.length), 0);
+  const failed = input.files.some((file) => file.state === 'failed');
+  const limited = input.files.some((file) => file.state === 'cut' || file.state === 'skipped');
   const lines = [
     'KitStak Projects: export of everything',
     '',
     `Organization: ${input.orgName}`,
     `Exported: ${input.exportedAt.toISOString()} (UTC)`,
+    '',
+    ...(failed || limited ? ['THIS EXPORT IS NOT COMPLETE.'] : []),
+    ...(failed ? EXPORT_ERROR_LINES : []),
+    ...(limited
+      ? [
+          'One download holds at most 3.5 GB and reads for at most 4 minutes. This organization holds',
+          'more than that, so the files marked "CUT SHORT" below miss their last rows and the files',
+          'marked "NOT EXPORTED" are not in this ZIP. Ask KitStak support for a full export.',
+        ]
+      : []),
+    failed || limited
+      ? 'Every other file is complete.'
+      : 'This export is complete: every file holds all of its rows.',
     '',
     'Each file is a CSV table (UTF-8, comma separated, first line is the column names).',
     'Open them in a spreadsheet or load them into another tool. Times are in UTC.',
@@ -960,10 +1069,7 @@ export function exportReadme(input: {
     'A cell that a spreadsheet could read as a formula starts with one apostrophe.',
     '',
     'Files',
-    ...input.files.map(
-      (file) =>
-        `  ${file.name.padEnd(width)}  ${file.rows} ${file.rows === 1 ? 'row' : 'rows'}. ${file.about}`,
-    ),
+    ...input.files.map((file) => readmeFileLine(file, width)),
     '',
     'Not in this export',
     '  The contents of uploaded files. attachments.csv lists their names and sizes.',
@@ -980,41 +1086,114 @@ export function exportReadme(input: {
 
 export interface EverythingExport {
   readonly fileName: string;
-  readonly body: Uint8Array;
-  /** Names of the files in the ZIP, README.txt first. */
+  /** The archive, produced while it is read. */
+  readonly body: ReadableStream<Uint8Array>;
+  /** Names of the files of the ZIP, in order. README.txt is the last. */
   readonly files: readonly string[];
 }
 
-/** Every record of the organization this person can see, as one ZIP of CSV files. */
-export async function exportEverything(ctx: DomainContext): Promise<EverythingExport> {
+export interface ExportEverythingOptions {
+  /** Tests pass short limits. */
+  readonly maxMs?: number;
+  readonly maxBytes?: number;
+}
+
+const encoder = new TextEncoder();
+
+/**
+ * Every record of the organization this person can see, as one ZIP of CSV files.
+ *
+ * The ZIP is a stream (F-138): each page of rows is written to the archive as it is read, so no
+ * file and no archive sits in memory, and the answer is not held to the 4.5 MB a serverless
+ * function may send as one buffer. The access check, the lookups and the activity entry all happen
+ * before the first byte, so a refusal is still a plain 403 and an export is on record even when
+ * the download is cancelled.
+ */
+export async function exportEverything(
+  ctx: DomainContext,
+  options: ExportEverythingOptions = {},
+): Promise<EverythingExport> {
   if (!(await mayExportEverything(ctx))) throw forbidden(EXPORT_FORBIDDEN_MESSAGE);
+  // The limit counts from here: what is read before the first byte takes time too.
+  const deadline = Date.now() + (options.maxMs ?? EXPORT_MAX_MS);
+  const maxBytes = options.maxBytes ?? EXPORT_MAX_BYTES;
   const exportedAt = new Date();
   const look = await loadLookups(ctx);
-  const built: BuiltFile[] = [await peopleFile(ctx)];
+  const planned: PlannedFile[] = [peopleFile(ctx)];
   for (const spec of fileSpecs(ctx, look, await visibleActivity(ctx))) {
-    built.push(await buildFile(spec));
+    planned.push(planFile(spec));
     // The values file belongs right after the tasks it describes.
-    if (spec.name === 'tasks.csv') built.push(await customFieldValuesFile(ctx, look));
+    if (spec.name === 'tasks.csv') planned.push(customFieldValuesFile(ctx, look));
   }
   const [org] = await db
     .select({ name: organization.name })
     .from(organization)
     .where(eq(organization.id, ctx.orgId));
-  const readme = exportReadme({ orgName: org?.name ?? ctx.orgSlug, exportedAt, files: built });
-  const entries = [
-    { name: 'README.txt', data: readme },
-    ...built.map((file) => ({ name: file.name, data: file.data })),
-  ];
-  const files = entries.map((entry) => entry.name);
+  const orgName = org?.name ?? ctx.orgSlug;
+  const files = [...planned.map((file) => file.name), 'README.txt'];
+  // Before the stream starts: the row count is not known yet, and it is in README.txt.
   await logActivity(db, ctx, {
     verb: 'export.run',
     entityType: 'export',
-    meta: { stream: 'everything', files, rows: built.reduce((sum, file) => sum + file.rows, 0) },
+    meta: { stream: 'everything', files },
+  });
+
+  const writeArchive = async (sink: ZipSink): Promise<void> => {
+    const zip = new ZipStream(sink, exportedAt);
+    const done: ReadmeFile[] = [];
+    let exhausted = false;
+    for (const file of planned) {
+      if (exhausted) {
+        done.push({ name: file.name, about: file.about, rows: 0, state: 'skipped' });
+        continue;
+      }
+      let rows = 0;
+      let whole = true;
+      const failure = await zip.tryFile(file.name, async (push) => {
+        let fileBytes = 0;
+        const write = async (text: string): Promise<void> => {
+          const bytes = encoder.encode(text);
+          fileBytes += bytes.length;
+          await push(bytes);
+        };
+        // The byte order mark and the header row, exactly as `csvFile` starts a file.
+        await write(csvFile(file.header, []));
+        whole = await file.write(
+          async (lines) => {
+            if (lines.length === 0) return;
+            await write(`${lines.join(CRLF)}${CRLF}`);
+            rows += lines.length;
+          },
+          () => Date.now() <= deadline && fileBytes <= maxBytes && zip.bytesWritten <= maxBytes,
+        );
+      });
+      if (failure)
+        console.error('[projects] export everything: a file could not be read', {
+          orgId: ctx.orgId,
+          file: file.name,
+          error: failure.error,
+        });
+      done.push({
+        name: file.name,
+        about: file.about,
+        rows,
+        state: failure ? 'failed' : whole ? 'complete' : 'cut',
+      });
+      if (!whole || Date.now() > deadline || zip.bytesWritten > maxBytes) exhausted = true;
+    }
+    // The last entry, because it reports how the reading went.
+    await zip.text('README.txt', exportReadme({ orgName, exportedAt, files: done }));
+    await zip.end(done.every((file) => file.state === 'complete'));
+  };
+
+  const body = streamFromSink(async (sink) => {
+    try {
+      await writeArchive(sink);
+    } catch (error) {
+      console.error('[projects] export everything stopped', { orgId: ctx.orgId, error });
+      throw error;
+    }
   });
   const slug = ctx.orgSlug.replace(/[^a-z0-9-]+/gi, '-').replace(/^-+|-+$/g, '') || 'workspace';
-  return {
-    fileName: `projects-${slug}-${exportedAt.toISOString().slice(0, 10)}.zip`,
-    body: buildZip(entries, exportedAt),
-    files,
-  };
+  return { fileName: `projects-${slug}-${exportedAt.toISOString().slice(0, 10)}.zip`, body, files };
 }

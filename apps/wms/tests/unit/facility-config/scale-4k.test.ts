@@ -12,11 +12,13 @@ import { buildXlsx, inferColumns } from '@/server/exports/xlsx';
 import { EXPORT_PAGE_SIZE } from '@/server/exports/runner';
 import { parseGridQuery } from '@/server/query/grid-query';
 import { createWorld, type World } from '../foundation/domain/fixtures';
+import { scaledBudgetMs } from '../perf-budget';
 
 let w: World;
 let auth: AuthContext;
 const zones: string[] = [];
 const COUNT = 4_800;
+const BUDGET_MS = scaledBudgetMs(2_000); // see perf-budget.ts (PERF_BUDGET_SCALE)
 
 beforeAll(async () => {
   w = await createWorld();
@@ -94,7 +96,7 @@ describe(`locations at scale (${COUNT.toLocaleString('en-US')} rows)`, () => {
       const r = await timed(async () => await listLocations(w.db, auth, { ...q(''), page, pageSize: 50 }));
       expect(r.value.total).toBeGreaterThanOrEqual(COUNT);
       expect(r.value.rows.length).toBeGreaterThan(0);
-      expect(r.ms).toBeLessThan(2_000);
+      expect(r.ms).toBeLessThan(BUDGET_MS);
     }
   });
   it('zone strip, filters, sort and search stay fast', async () => {
@@ -102,12 +104,12 @@ describe(`locations at scale (${COUNT.toLocaleString('en-US')} rows)`, () => {
     expect(strip.value.filter((z) => z.zone.startsWith('S')).map((z) => z.binCount)).toEqual([
       1200, 1200, 1200, 1200,
     ]);
-    expect(strip.ms).toBeLessThan(2_000);
+    expect(strip.ms).toBeLessThan(BUDGET_MS);
     const byZone = await timed(
       async () => await listLocations(w.db, auth, q(`f.locationZoneId=in:${zones[2]}&ps=50`)),
     );
     expect(byZone.value.total).toBe(1200);
-    expect(byZone.ms).toBeLessThan(2_000);
+    expect(byZone.ms).toBeLessThan(BUDGET_MS);
     const occupied = await timed(
       async () =>
         await listLocations(
@@ -117,10 +119,10 @@ describe(`locations at scale (${COUNT.toLocaleString('en-US')} rows)`, () => {
         ),
     );
     expect(occupied.value.rows[0]?.walkingPathPriority).toBe(COUNT - 1);
-    expect(occupied.ms).toBeLessThan(2_000);
+    expect(occupied.ms).toBeLessThan(BUDGET_MS);
     const search = await timed(async () => await listLocations(w.db, auth, q('q=S3-H-1&qm=sw&ps=50')));
     expect(search.value.total).toBe(200); // racks 10-19 × 4 levels × 5 positions
-    expect(search.ms).toBeLessThan(2_000);
+    expect(search.ms).toBeLessThan(BUDGET_MS);
   });
   it('Excel export of every location (provider pages + workbook) stays under 2 s', async () => {
     const t = performance.now();
@@ -135,6 +137,6 @@ describe(`locations at scale (${COUNT.toLocaleString('en-US')} rows)`, () => {
     const ms = performance.now() - t;
     expect(rows.length).toBeGreaterThanOrEqual(COUNT);
     expect(buf.byteLength).toBeGreaterThan(10_000);
-    expect(ms).toBeLessThan(2_000);
+    expect(ms).toBeLessThan(BUDGET_MS);
   });
 });

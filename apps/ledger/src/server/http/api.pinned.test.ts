@@ -216,7 +216,7 @@ describe('Ledger apiRoute', () => {
       body: { error: { code: 'VALIDATION', message: 'Send the request as JSON.' } },
       headers: JSON_ONLY,
     });
-    for (const type of [undefined, 'text/plain', 'multipart/form-data']) {
+    for (const type of [undefined, 'text/plain', 'application/jsonp', 'multipart/form-data']) {
       const other = await route(call('POST', type ? { 'content-type': type } : {}), NO_ROUTE);
       expect(other.status, String(type)).toBe(422);
     }
@@ -240,10 +240,6 @@ describe('Ledger apiRoute', () => {
     expect((await route(write(), NO_ROUTE)).status).toBe(200);
     const charset = call('POST', { 'content-type': 'Application/JSON; charset=utf-8' }, '{}');
     expect((await route(charset, NO_ROUTE)).status).toBe(200);
-    // The content type is matched by its start only.
-    expect((await route(call('POST', { 'content-type': 'application/jsonp' }, '{}'), NO_ROUTE)).status).toBe(
-      200,
-    );
     expect((await route(call('GET', { origin: 'https://evil.example' }), NO_ROUTE)).status).toBe(200);
   });
 
@@ -507,7 +503,7 @@ describe('Ledger apiFileRoute', () => {
 });
 
 describe('Ledger apiUploadRoute', () => {
-  it('checks the form upload and the origin, then session, plan gate as a write, the form, then role, right, setup and handler in scope', async () => {
+  it('checks the form upload and the origin, then session, plan gate as a write, role, right and setup, then the form and the handler in scope', async () => {
     const handler = vi.fn(async () => (steps.push('handler'), { saved: true }));
     const request = upload({ origin: APP });
     const response = await apiUploadRoute(handler, { permission: ['bill:enter'] })(request, {
@@ -560,7 +556,7 @@ describe('Ledger apiUploadRoute', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('reads the form after the plan gate and before the org scope and the role check', async () => {
+  it('reads the form after the role check, so the body of a refused person is never read', async () => {
     const handler = vi.fn();
     const route = apiUploadRoute(handler, { permission: 'role' });
     const broken = call('POST', { 'content-type': 'multipart/form-data; boundary=x' }, 'not a form');
@@ -569,19 +565,26 @@ describe('Ledger apiUploadRoute', () => {
       body: { error: { code: 'VALIDATION', message: 'The file did not arrive. Try again.' } },
       headers: JSON_ONLY,
     });
-    expect(steps).toEqual(['context', 'plan']);
-    expect(ledgerAccessFor).not.toHaveBeenCalled();
+    expect(steps).toEqual(['context', 'plan', SCOPE, 'access', 'setup']);
     expect(handler).not.toHaveBeenCalled();
 
-    // A person with no role is refused after the body was read.
+    // A person with no role is refused before the body is read.
     steps.length = 0;
     ledgerAccessFor.mockImplementationOnce(async () => (steps.push('access'), { ...ACCESS, rights: [] }));
     const request = upload();
     const refused = await route(request, NO_ROUTE);
     expect(await answer(refused)).toEqual({ status: 403, body: NO_ACCESS, headers: JSON_ONLY });
-    expect(request.bodyUsed).toBe(true);
+    expect(request.bodyUsed).toBe(false);
     expect(steps).toEqual(['context', 'plan', SCOPE, 'access', 'audit']);
     expect(auditDenied).toHaveBeenCalledWith(CONTEXT);
+
+    // A role without the right is refused the same way.
+    ledgerAllows.mockReturnValueOnce(false);
+    const other = upload();
+    const denied = await apiUploadRoute(handler, { permission: ['bill:enter'] })(other, NO_ROUTE);
+    expect(denied.status).toBe(403);
+    expect(other.bodyUsed).toBe(false);
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('answers 401 and 402 without an audit row or reading the body, and logs an unknown error', async () => {
@@ -682,5 +685,82 @@ describe('csvResponse', () => {
     expect(named('--jobs--')).toBe('attachment; filename="jobs"');
     expect(named('')).toBe('attachment; filename="export.csv"');
     expect(named('///')).toBe('attachment; filename="export.csv"');
+  });
+});
+
+const { fileResponse } = await import('./api');
+
+/**
+ * The answer of `fileResponse`, whole: the status, every header (a new or a missing one fails) and
+ * the exact bytes, for each kind of file name and body. `apiFileRoute` answers with it as it is.
+ */
+describe('Ledger file answers, byte for byte', () => {
+  const whole = async (response: Response) => ({
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    bytes: [...new Uint8Array(await response.arrayBuffer())],
+  });
+  const streamOf = (...chunks: number[][]) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new Uint8Array(chunk));
+        controller.close();
+      },
+    });
+  const PDF = [37, 80, 68, 70, 0, 255, 239, 187, 191];
+  const UNSAFE = 'r\u00e9sum\u00e9 "final" \u{1F600}/..\\a;b\r\nX: 1';
+  const fileOf = (fileName: string, more: Record<string, unknown> = {}) => ({
+    fileName,
+    contentType: 'application/pdf',
+    body: new Uint8Array(PDF),
+    ...more,
+  });
+  const send = (fileName: string, more: Record<string, unknown> = {}, headers?: Record<string, string>) =>
+    whole(fileResponse(fileOf(fileName, more), headers));
+  const answer = (
+    name: string,
+    more: { kind?: string; bytes?: number[]; extra?: Record<string, string> } = {},
+  ) => ({
+    status: 200,
+    headers: {
+      'cache-control': 'no-store',
+      'content-disposition': `${more.kind ?? 'attachment'}; filename="${name}"`,
+      'content-type': 'application/pdf',
+      'x-content-type-options': 'nosniff',
+      ...more.extra,
+    },
+    bytes: more.bytes ?? PDF,
+  });
+
+  it('sends bytes and a stream as they are, with these four headers', async () => {
+    expect(await send('invoice-INV_1001.pdf')).toEqual(answer('invoice-INV_1001.pdf'));
+    const slice = new Uint8Array([9, 37, 80, 9]).subarray(1, 3);
+    expect(await send('a.pdf', { body: slice })).toEqual(answer('a.pdf', { bytes: [37, 80] }));
+    expect(await send('a.pdf', { body: streamOf([1, 2], [3]) })).toEqual(
+      answer('a.pdf', { bytes: [1, 2, 3] }),
+    );
+  });
+
+  it('turns runs of unsafe characters into one dash, trims the ends and falls back to export.csv', async () => {
+    expect(await send(' invoice INV  1001 ')).toEqual(answer('invoice-INV-1001'));
+    expect(await send(UNSAFE)).toEqual(answer('r-sum-final-..-a-b-X-1'));
+    expect(await send('--a--.pdf')).toEqual(answer('a--.pdf'));
+    expect(await send('')).toEqual(answer('export.csv'));
+  });
+
+  it('is an attachment unless the file says inline', async () => {
+    expect(await send('a.pdf', { inline: false })).toEqual(answer('a.pdf'));
+    expect(await send('a.pdf', { inline: true })).toEqual(answer('a.pdf', { kind: 'inline' }));
+  });
+
+  it("adds the caller's headers last, so one of the same name replaces the fixed header", async () => {
+    expect(await send('a.pdf', {}, { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'private' })).toEqual(
+      answer('a.pdf', { extra: { 'x-robots-tag': 'noindex', 'cache-control': 'private' } }),
+    );
+  });
+
+  it('answers apiFileRoute the same way', async () => {
+    const route = apiFileRoute(async () => fileOf('a b.pdf', { inline: true }), { permission: 'role' });
+    expect(await whole(await route(call(), NO_ROUTE))).toEqual(answer('a-b.pdf', { kind: 'inline' }));
   });
 });

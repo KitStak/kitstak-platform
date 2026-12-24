@@ -324,7 +324,7 @@ describe('helpers', () => {
 
   it('summarizes usage with warning and danger thresholds and a forecast', () => {
     expect(summarizeUsage({ used: 100, allowance: 1000, dayOfMonth: 10, daysInMonth: 30 })).toMatchObject({
-      tone: 'data',
+      tone: 'primary',
       forecast: 300,
       forecastOver: false,
     });

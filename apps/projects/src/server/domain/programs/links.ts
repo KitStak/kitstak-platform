@@ -8,6 +8,7 @@
 import 'server-only';
 import { pulseReportLevel } from './pulse-report';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import {
   listLinkedIds,
@@ -24,7 +25,7 @@ import { db, type Executor } from '@/server/db';
 import { builds, integrationLinks, programVariants, projects, tasks } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
 import { conflict, invalid, notFound } from '@/server/errors';
-import { readableCrmLinks } from '@/server/integrations/crm-viewer';
+import { hiddenCrmTargets } from '@/server/integrations/crm-viewer';
 import { linkHref } from '@/server/integrations/link-url';
 import type {
   IsoMonth,
@@ -252,16 +253,11 @@ export async function listRecordLinksFor(
       kind: ref.type === 'pm_program' ? 'program' : 'project',
     });
   const edges = await listRecordLinks(shared(executor), ctx.orgId, ref);
-  // The kept name of a CRM record goes only to people the CRM would show it to (F-195).
-  const linked = await readableCrmLinks(
-    ctx,
-    edges.map((edge) => fromEdge(edge, ref)),
-    (item) => item,
-  );
+  const linked = edges.map((edge) => fromEdge(edge, ref));
   const { titles: pm, hidden } = await pmTitles(executor, ctx, linked);
   const items = linked.filter((item) => !hidden.has(refKey(item)));
   // Legacy project and task links.
-  const legacyRows = await executor
+  const legacy = await executor
     .select()
     .from(integrationLinks)
     .where(
@@ -272,10 +268,6 @@ export async function listRecordLinksFor(
           : and(eq(integrationLinks.projectId, ref.id), isNull(integrationLinks.taskId)),
       ),
     );
-  const legacy = await readableCrmLinks(ctx, legacyRows, (row) => ({
-    type: row.targetType,
-    id: row.targetId,
-  }));
   // Pulse mirrors (`pulse.job_links`) that point at the record.
   let mirrors: { id: string; job_id: string; created_at: string | null }[] = [];
   try {
@@ -381,7 +373,11 @@ export async function listRecordLinksFor(
       createdAt: mirror.created_at,
     });
   }
-  return out;
+  // The kept details of a CRM record go only to people the CRM would show it to (F-195).
+  const crmHidden = await hiddenCrmTargets(ctx, out);
+  return out.map((link) =>
+    crmHidden(link) ? { ...link, title: CRM_RECORD_NAME, status: null, url: null } : link,
+  );
 }
 
 /** `action` on the Projects record behind a ref. A task or build answers to `taskAction`. */

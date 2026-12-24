@@ -6,7 +6,7 @@
  */
 import 'server-only';
 import { projectFieldVisible, projectOrgRole } from '@kitstak/pm-bridge/permissions';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import {
   programSettings,
@@ -148,7 +148,9 @@ export async function seesMoneyFor(
     .from(projects)
     .innerJoin(programSettings, eq(programSettings.programId, projects.id))
     .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, ids), eq(projects.kind, 'program')));
-  if (ctx.actorKind !== 'user' || ctx.orgRole === 'owner' || ctx.orgRole === 'admin') {
+  // The Projects role, not the raw organization role, which an actor built outside a session still has.
+  const orgRole = projectOrgRole(ctx.assignments, ctx.orgRole);
+  if (ctx.actorKind !== 'user' || orgRole === 'owner' || orgRole === 'admin') {
     for (const row of rows)
       if (ctx.actorKind !== 'user' || projectFieldVisible(ctx.assignments, row.id)) out.add(row.id);
     return out;
@@ -162,6 +164,35 @@ export async function seesMoneyFor(
     if (seesMoney(ctx, row, row, roleOf.get(row.id) ?? null)) out.add(row.id);
   }
   return out;
+}
+
+/**
+ * Whether the actor may see the prices saved in a program template (F-193). The rule is the one of
+ * the program it was saved from, as it stands now. With that program deleted, only people who see
+ * money on every program do.
+ */
+export async function templateMoneyFor(
+  ctx: DomainContext,
+  sourceIds: readonly (string | null)[],
+): Promise<(sourceId: string | null) => boolean> {
+  const ids = [...new Set(sourceIds.filter((id): id is string => id !== null))];
+  const live = ids.length
+    ? await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, ids), isNull(projects.deletedAt)))
+    : [];
+  const liveIds = new Set(live.map((row) => row.id));
+  const seen = await seesMoneyFor(ctx, [...liveIds]);
+  const everywhere =
+    ctx.actorKind !== 'user' ||
+    (projectFieldVisible(ctx.assignments, '') &&
+      canReadMoney({
+        orgRole: projectOrgRole(ctx.assignments, ctx.orgRole),
+        memberRole: null,
+        moneyMinRole: 'owner',
+      }));
+  return (id) => (id !== null && liveIds.has(id) ? seen.has(id) : everywhere);
 }
 
 /** The ids among these that are projects this person can open, in lower case (F-167). */

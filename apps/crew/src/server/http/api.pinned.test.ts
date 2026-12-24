@@ -362,6 +362,8 @@ describe('Crew apiUploadRoute', () => {
     expect((args.form as FormData).get('note')).toBe('front of the card');
   });
 
+  // Crew's own rule, kept on purpose (OR-129): Crew takes every write, an upload included, from a
+  // trusted sibling. Ledger takes uploads from its own pages only.
   it('answers null for no data, and lets a trusted sibling upload', async () => {
     const response = await apiUploadRoute(async () => undefined, { permission: 'membership' })(
       upload({ origin: SIBLING }),
@@ -478,6 +480,8 @@ describe('Crew apiFileRoute', () => {
     expect(response.headers.get('content-disposition')).toBe('inline; filename="forklift card _Ada_.pdf"');
   });
 
+  // Crew's own rule, kept on purpose (OR-129): a card a person may not see answers like a card that
+  // does not exist, so the answer never says that the file is there. Ledger answers 403, audited.
   it('answers a refused permission as a missing file, 404, with no audit row', async () => {
     requirePermission.mockRejectedValueOnce(new DomainError('FORBIDDEN', 'Not yours.'));
     const handler = vi.fn();
@@ -565,6 +569,97 @@ describe('Crew assertSafeOrigin, errorResponse and readJson', () => {
     await expect(readJson(call('POST', {}, '{'))).rejects.toMatchObject({
       code: 'VALIDATION',
       message: 'The request body must be valid JSON.',
+    });
+  });
+});
+
+/**
+ * The file answers of `csvRoute` and `apiFileRoute`, whole: the status, every header (a new or a
+ * missing one fails) and the exact bytes, for each kind of file name and body.
+ */
+describe('Crew file answers, byte for byte', () => {
+  const whole = async (response: Response) => ({
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    bytes: [...new Uint8Array(await response.arrayBuffer())],
+  });
+  const streamOf = (...chunks: number[][]) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new Uint8Array(chunk));
+        controller.close();
+      },
+    });
+  const PDF = [37, 80, 68, 70, 0, 255, 239, 187, 191];
+  const UNSAFE = 'r\u00e9sum\u00e9 "final" \u{1F600}/..\\a;b\r\nX: 1';
+
+  describe('csvRoute', () => {
+    const CSV = 'name,hours\r\n"Zo\u00eb, A",8\r\n';
+    const send = async (fileName: string, csv = CSV) =>
+      whole(await csvRoute(async () => ({ fileName, csv }), { permission: 'membership' })(call(), NO_ROUTE));
+    const answer = (name: string, bytes = [...new TextEncoder().encode(CSV)]) => ({
+      status: 200,
+      headers: {
+        'cache-control': 'no-store',
+        'content-disposition': `attachment; filename="${name}"`,
+        'content-type': 'text/csv; charset=utf-8',
+        'x-content-type-options': 'nosniff',
+      },
+      bytes,
+    });
+
+    it('sends the CSV text as it is, and adds no byte order mark', async () => {
+      expect(await send('time-cards_2026.05.csv')).toEqual(answer('time-cards_2026.05.csv'));
+      expect(await send('a.csv', '')).toEqual(answer('a.csv', []));
+      expect(await send('a.csv', '\uFEFFa')).toEqual(answer('a.csv', [0xef, 0xbb, 0xbf, 97]));
+    });
+
+    it('turns each unsafe character into one underscore and has no fallback name', async () => {
+      expect(await send(' time cards  May ')).toEqual(answer('_time_cards__May_'));
+      expect(await send(UNSAFE)).toEqual(answer('r_sum___final_____.._a_b__X__1'));
+      expect(await send('--a--.csv')).toEqual(answer('--a--.csv'));
+      expect(await send('')).toEqual(answer(''));
+    });
+  });
+
+  describe('apiFileRoute', () => {
+    const send = async (fileName: string, more: Record<string, unknown> = {}) =>
+      whole(
+        await apiFileRoute(
+          async () => ({ fileName, contentType: 'application/pdf', body: new Uint8Array(PDF), ...more }),
+          { permission: 'membership' },
+        )(call(), NO_ROUTE),
+      );
+    const answer = (name: string, more: { kind?: string; bytes?: number[] } = {}) => ({
+      status: 200,
+      headers: {
+        'cache-control': 'no-store',
+        'content-disposition': `${more.kind ?? 'attachment'}; filename="${name}"`,
+        'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+        'content-type': 'application/pdf',
+        'x-content-type-options': 'nosniff',
+      },
+      bytes: more.bytes ?? PDF,
+    });
+
+    it('sends bytes and a stream as they are, with these five headers', async () => {
+      expect(await send('card_2026.05.pdf')).toEqual(answer('card_2026.05.pdf'));
+      const slice = new Uint8Array([9, 37, 80, 9]).subarray(1, 3);
+      expect(await send('a.pdf', { body: slice })).toEqual(answer('a.pdf', { bytes: [37, 80] }));
+      expect(await send('a.pdf', { body: streamOf([1, 2], [3]) })).toEqual(
+        answer('a.pdf', { bytes: [1, 2, 3] }),
+      );
+    });
+
+    it('keeps spaces, turns each other unsafe character into one underscore, and has no fallback name', async () => {
+      expect(await send(' card  May ')).toEqual(answer(' card  May '));
+      expect(await send(UNSAFE)).toEqual(answer('r_sum_ _final_ ___.._a_b__X_ 1'));
+      expect(await send('')).toEqual(answer(''));
+    });
+
+    it('is an attachment unless the handler says inline', async () => {
+      expect(await send('a.pdf', { inline: false })).toEqual(answer('a.pdf'));
+      expect(await send('a.pdf', { inline: true })).toEqual(answer('a.pdf', { kind: 'inline' }));
     });
   });
 });

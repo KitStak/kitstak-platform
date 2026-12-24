@@ -42,6 +42,13 @@
     "why": "Picks who is told when the site has no supervisor. Deciding the request asks crewAllows."
   },
   {
+    "file": "apps/crew/src/server/domain/deciders.ts",
+    "compares": ".role === 'crew.supervisor'",
+    "count": 1,
+    "kind": "recipient",
+    "why": "Picks who is told about a time off request on Core roles: the supervisors of the site first. All of them hold crew.time_off.decide."
+  },
+  {
     "file": "apps/crew/src/server/domain/home.ts",
     "compares": ".role === 'lead'",
     "count": 2,

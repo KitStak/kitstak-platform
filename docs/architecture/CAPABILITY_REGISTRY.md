@@ -801,10 +801,12 @@ What the copies cannot do, and one table can:
 - `subject` names what the notification is about. A newer one for the same reader, app and subject puts the older
   one away in the same statement (Crew's rule, made general).
 - Functions: `addNotifications`, `listNotifications`, `countUnreadNotifications`, `markNotificationsRead`,
-  `archiveNotifications`, `purgeReadNotifications`, `removeAppNotifications`. Every statement names the organization and the app; every read or
+  `archiveNotifications`, `purgeReadNotifications`, `removeAppNotifications`, and for an app that filters by its own
+  records `countNotificationsByKind`, `settledNotifications`, `hasReadNotifications`, `changeNotificationsRead`, `markNotificationsUnread` and
+  `restoreNotifications`. Every statement names the organization and the app; every read or
   change of a list also names the reader. Ids, the link and the batch size are checked before a statement runs.
 - **Tenancy.** The table has row level security on, nothing granted to PUBLIC and one policy of its own, a restrictive one: a role under row level security reaches only rows of an organization its session is scoped to (`notification_items_org`), whatever an app's policy allows. `removeAppNotifications` is for a person deleting an app's data, never for an entitlement that ends (ADR-022). A guarded
-  app (Pulse, Crew, Ledger, Projects) gets its rows in its own runner: `GRANT` to its role and one policy,
+  app (Pulse, Crew, Ledger, Projects, CRM) gets its rows in its own runner: `GRANT` to its role and one policy,
   `app = '<app>' AND org_id = current_setting('<app>.org_id')`. So an app role can never read or write another
   app's or another organization's rows, even with a bug in the calling code. The restricted service logins of T-06
   get nothing more: `deploy/tenant-guards/runtime.sql` registers the table and gives it no shared grant or policy,
@@ -826,30 +828,29 @@ table and do not show until the code is forward again; nothing is lost.
 | 1     | Crew     | `params->>'subject'` becomes `subject`. The tidy step for decided requests stays in Crew and uses the service to list and put away                                                                                                                                          |
 | 2     | Ledger   | No archive today; rows arrive unarchived. The 90 day sweep becomes `purgeReadNotifications`. The org purge list drops the table                                                                                                                                             |
 | 3     | Pulse    | `alert_id` and `job_id` move into `params` as `_alertId` and `_jobId`; the mute switch stays in `pulse.user_prefs`. Deleting sample jobs and their alerts removes the notifications about them with `removeLinkedNotifications`, which replaces the old foreign key cascade |
-| 4     | Projects | Stored `title` and `body` go into `params` under a `stored` kind family so old rows read the same; record ids go into `params`                                                                                                                                              |
-| 5     | CRM      | Backfill cannot run in the CRM runner (RD-4): it goes in a core migration after the CRM code writes both. Realtime and the email digest read the core table                                                                                                                 |
+| 4     | Projects | Stored `title` and `body` go into `params` so old rows read the same, with the record ids. `pm.notifications` stays as the record behind each row                                                                                                                           |
+| 5     | CRM      | Where the CRM runner goes before the core runner, a core migration copies the rows. `crm.notifications` stays as the record behind each row; the email digest asks the service what was read                                                                                |
 | 6     | WMS      | One table per warehouse schema, text ids and no `org_id`: needs the tenant registry to map schema to organization, and a data fix, not a migration (RD-4)                                                                                                                   |
 
-**Where the moves stand.** Crew, Ledger and Pulse are on the service (one PR each, stacked on the service PR). Their
-old tables stay for one release with a copy forward trigger, and are dropped in a later one (RD-4). Three apps are
-left, and each needs a decision the first three did not:
+**Where the moves stand.** Crew, Ledger, Pulse, Projects and the CRM are on the service (one PR each). The old tables
+of the first three stay for one release with a copy forward trigger, and are dropped in a later one (RD-4). What is
+particular about the last three:
 
-- **Projects.** The inbox is not a plain list. Every read joins the notification to what the reader may still see
-  (`notification-visibility.ts`: the project, the task, the comment and the goal link, each checked against
-  `pm.projects`, `pm.tasks` and `pm.comments`), the tab counts use the same joins, and `pm.notifications` has
-  foreign keys that remove a row with its project, task or comment. Three more writers read the table in SQL: the
-  due reminders (one per task, person and day), the automation reminders, and the email digest, which paces itself
-  with the `emailed_at` column. The service lists by organization, app and reader only, and domain code may not
-  name a `core` table (R-5), so the join cannot be written in Projects today. What is needed first: a service read
-  that takes the visible record ids as a filter on `params` (or a `pm` view over the app's own rows, if the
-  boundary rule is to allow one), a place for `emailed_at` (a `pm` side table keyed by notification id), and
-  `removeLinkedNotifications` calls where projects, tasks and comments are deleted. Then the move is the same
-  shape as Pulse: grant and policy for `pm_app`, copy forward trigger, backfill keeping ids, in the reserved
-  Projects migration `0020_core_notifications`.
-- **CRM.** As in row 5. CRM is not a guarded app, so its rows are reached through the shared scope
-  (`core.org_id`), which the organization lock on the table already accepts; the grant goes to the CRM login in
-  the guard runner, not in a CRM migration.
-- **WMS.** As in row 6. It is a data fix per warehouse schema, reviewed and run as `deploy/data-fixes/` asks, and
+- **Projects** (Projects migration `0021_core_notifications`) keeps `pm.notifications` for good, as the record of what
+  a notification is about: its project, task and comment, which decide who may still see it, and how far its email
+  got. The notification itself, with its words and its read and put away state, is the service's row with the same id.
+  Reads pass the visible ids to the service as a subquery over `pm` tables (`within`), which only ever narrows, so
+  the boundary rule holds (R-5). A trigger removes the service's row with the record, also when a project, task or
+  comment goes. A row written straight to `pm.notifications` by `@kitstak/pm-bridge` is copied to the service by a
+  trigger that runs as its owner, so the CRM and WMS logins get no right to the core table. `title`, `body`,
+  `read_at` and `archived_at` of `pm.notifications` stay for one release and are dropped after the bridge writes
+  through the service.
+- **CRM** (CRM migration `0014_core_notifications`, core migration `0072_crm_notifications`) keeps `crm.notifications`
+  for good in the same way: its board, item and update, and how far its email got. The service's row has the words
+  (`payload` as `params`) and the read state. `crm_app` gets its grant and policy in the CRM migration, or in the guard
+  runner where the role or the core table comes later. The rows that exist are copied by CRM `0014`, or by core `0072`
+  where the CRM runner went before the core runner. `payload` and `read_at` of `crm.notifications` stay for one release.
+- **WMS** is not on it yet. As in row 6: a data fix per warehouse schema, reviewed and run as `deploy/data-fixes/` asks, and
   needs production access for the run.
 
 ### 8.2 Documents (CORE-16, ME-12)
@@ -954,6 +955,30 @@ each record of a list has), `labelDocument` (one label on one file), `copyDocume
 invoice), `purgeRecordDocuments` (the files of the sample data) and `removeAppDocuments` (one app's files of a
 workspace that is purged). `ledger.attachments` stays for one release with a trigger that copies forward what the
 earlier release writes, changes and deletes.
+
+Projects is on the service too (Projects migration `0020_core_documents`), in a different shape from the plan above.
+The file (bytes, checksum, detected type) is in the service as app `projects`, owned by its task or its project.
+`pm.attachments` stays as the Projects record of what the file is attached to, under the same id. The reason is who
+reads it: Portal counts the documents of an organization from that table through the shared login
+(`packages/db/src/native-catalog.ts`), and the shared login must never reach `core.document_files`. Task moves,
+comment files, the export and the catalog link read the record and did not change. What did change:
+
+- Bytes are never written to `pm.attachments` or to the public Blob store again. A file already in the public store
+  is read from there by the server, after the access check, until the owner step brings it in (F-217).
+- The type is read from the bytes. Projects keeps every kind of file, so the service gained `UNKNOWN_TYPE`: a policy
+  that lists it also keeps bytes the service does not know, always as a download. It also learned AVIF, MP4,
+  QuickTime, WebM, MP3, M4A and WAV.
+- The guard role `pm_app` is made after the Projects migrations, so the guard runner makes its grant and policy as
+  well as the migration (OR-139).
+- A row deleted for good takes its file with it by trigger, because a `core` table cannot cascade from `pm`.
+
+The CRM is on the service for new files (CRM migration `0013_core_documents`), in the same shape: `crm.files` is the
+record of what a file is attached to, and the file is in the service as app `crm` under the same id, owned by its item.
+
+- A file uploaded before the move keeps its `storage_key` and is read from the CRM's object store. Copying those
+  objects into the service needs production and stays an owner step.
+- A trigger (`files_one_home`) holds that a file has a `storage_key` or a row in the service, never both or neither.
+- `crm.assets` (organization logos and profile photos) stays outside: those are not attachments of a record.
 
 ### 8.3 Workflow engine (CORE-15)
 

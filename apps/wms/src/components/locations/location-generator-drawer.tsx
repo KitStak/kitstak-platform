@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { FieldLabel, Form, FormGrid, FormSection, useZodForm } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/spinner';
@@ -579,9 +580,7 @@ export function LocationGeneratorDrawer({
               : (limitError ??
                 (rangesStarted ? 'Fix the highlighted ranges' : 'Fill the aisle and rack ranges'))}
           </p>
-          <Button variant="ghost" onClick={close}>
-            Cancel
-          </Button>
+          <DrawerCancel variant="ghost" onCancel={close} />
           <DisabledReason
             reason={!form.formState.isSubmitting && (!valid || blocked) ? (blockedReason ?? null) : null}
           >

@@ -49,7 +49,7 @@ Tables: `spaces, projects (key, task_seq, status, health, crm_customer_id, crm_i
 project_members, statuses, sections, milestones, labels (project_id null = workspace), custom_fields,
 tasks (number, position, parent_task_id, custom_fields jsonb, recurrence, generated tsvector search),
 task_labels, task_dependencies (blocking → blocked), watchers, comments (markdown + mentions uuid[] + reactions),
-attachments (db bytea or blob), activity (append-only, trigger-enforced), time_entries (one running timer per user),
+attachments (the record; the file is in `@kitstak/documents` under the same id), activity (append-only, trigger-enforced), time_entries (one running timer per user),
 notifications, goals, goal_key_results, goal_projects, saved_views, dashboards, automations, automation_runs,
 templates, forms, form_submissions, integration_links, user_prefs, favorites, recents`. RLS enabled on all.
 

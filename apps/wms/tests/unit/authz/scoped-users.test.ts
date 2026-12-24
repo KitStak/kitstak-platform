@@ -9,6 +9,9 @@ import * as schema from '@/server/db/schema';
 import { assertInScope, getScope, narrowScope, type Scope } from '@/server/auth/scope';
 import { EMPTY_GRID_QUERY } from '@/server/query/grid-query';
 import { findOrderRow, getOrderDetail, listOrders, ordersByIds } from '@/server/repositories/orders';
+import { getPurchaseOrder, listPurchaseOrders } from '@/server/repositories/purchase-orders';
+import { getReceipt, listReceipts } from '@/server/repositories/receipts';
+import type { AuthContext } from '@/server/auth/context';
 import { createOrder, createOrderBodySchema } from '@/server/repositories/orders-commands';
 import { createWorld, orderInput, type World } from '../foundation/domain/fixtures';
 
@@ -141,5 +144,72 @@ describe('S-3: a WMS client user for one client', () => {
     const scope = await getScope(w.db, await person('viewer', false, [w.warehouseId], []));
     expect(scope.clientIds).toEqual([]);
     expect(await listed(scope)).toEqual([]);
+  });
+});
+
+describe('S-1 and S-3 on inbound: purchase orders and receipts', () => {
+  let masterId = 0;
+  const inbound = async (key: string, warehouseId: string, clientId: string) => {
+    const po = (
+      await w.db
+        .insert(schema.purchaseOrders)
+        .values({
+          code: `PO-${key}`,
+          warehouseId,
+          clientId,
+          vendorName: 'Vendor',
+          status: 'Pending',
+          totalQuantity: 1,
+          purchasePrice: 1,
+        })
+        .returning()
+    )[0]!.id;
+    const receipt = (
+      await w.db
+        .insert(schema.receipts)
+        .values({
+          masterId: ++masterId,
+          type: 'Purchase Order',
+          warehouseId,
+          clientId,
+          productId: w.productId,
+          packType: 'Unit',
+          quantity: 1,
+          uomQuantity: 1,
+          locationId: w.loc.receiving,
+          receivedBy: w.userId,
+        })
+        .returning()
+    )[0]!.id;
+    return { po, receipt };
+  };
+  const seen = async (scope: Scope) => {
+    const auth = { viewScope: scope } as AuthContext;
+    const query = { ...EMPTY_GRID_QUERY, pageSize: 50 };
+    return {
+      pos: (await listPurchaseOrders(w.db, auth, query)).rows.map((row) => row.id).sort(),
+      receipts: (await listReceipts(w.db, auth, query)).rows.map((row) => row.id).sort(),
+    };
+  };
+  const missing = { code: 'NOT_FOUND' };
+
+  it('a person linked to MLT1 lists only MLT1 and reads a KS2 record as missing', async () => {
+    const mlt1 = await inbound('MLT1', w.warehouseId, w.clientId);
+    const far = await inbound('KS2', ks2, w.clientId);
+    const scope = await getScope(w.db, await person('operator', true, [w.warehouseId]));
+    expect(await seen(scope)).toEqual({ pos: [mlt1.po], receipts: [mlt1.receipt] });
+    await expect(getPurchaseOrder(w.db, scope, far.po)).rejects.toMatchObject(missing);
+    await expect(getReceipt(w.db, scope, far.receipt)).rejects.toMatchObject(missing);
+    expect((await getPurchaseOrder(w.db, scope, mlt1.po)).id).toBe(mlt1.po);
+    expect((await getReceipt(w.db, scope, mlt1.receipt)).id).toBe(mlt1.receipt);
+  });
+
+  it('a client user lists only their client and reads the record of another client as missing', async () => {
+    const mine = await inbound('ACME', w.warehouseId, w.clientId);
+    const theirs = await inbound('BETA', w.warehouseId, w.otherClientId);
+    const scope = await getScope(w.db, await person('viewer', false, [w.warehouseId], [w.clientId]));
+    expect(await seen(scope)).toEqual({ pos: [mine.po], receipts: [mine.receipt] });
+    await expect(getPurchaseOrder(w.db, scope, theirs.po)).rejects.toMatchObject(missing);
+    await expect(getReceipt(w.db, scope, theirs.receipt)).rejects.toMatchObject(missing);
   });
 });

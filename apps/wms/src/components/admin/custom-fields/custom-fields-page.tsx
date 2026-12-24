@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChipInput } from '@/components/ui/chip-input';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -95,9 +96,7 @@ function EditDrawer({ row, onClose }: { readonly row: DefRow | null; readonly on
       }
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
+          <DrawerCancel onCancel={onClose} />
           <DisabledReason reason={saving ? null : (error ?? (dirty ? null : 'No changes to save'))}>
             <Button
               variant="primary"

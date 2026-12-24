@@ -1,15 +1,20 @@
 /**
- * F-195: a stored link keeps a copy of the CRM record's name, stage and address. Projects shows that
- * copy only to people the CRM would show the record to, wherever the link is read.
+ * F-195, F-199 and F-200 (OR-126): a stored link keeps a copy of the CRM record's name, stage and
+ * address. Everyone who can open the task or project sees that the link is there. Only people the
+ * CRM would show the record to see the copy; others read "CRM record", wherever the link is read.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { linkRecords } from '@kitstak/db/record-links';
 import { createTaskFromExternal } from '@kitstak/pm-bridge';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+import { unzip } from '@/test/unzip';
 import { db } from '@/server/db';
 import type { DomainContext } from './_shared';
+import { drainIntegrationEvents } from '@/server/integrations/events';
 import { listProjectActivity, listTaskActivity } from './activity';
+import { createAutomation } from './automations';
+import { exportEverything } from './export-everything';
 import { addLink, listLinks, listProjectTaskLinks, refreshLinks, removeLink } from './links';
 import { shared } from './programs/_program';
 import { createFixtureProgram } from './programs/fixture';
@@ -65,8 +70,42 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
     projectHistory: (await listProjectActivity(ctx, projectId)).items,
     taskHistory: (await listTaskActivity(ctx, taskId)).items,
   });
-  const targets = (links: readonly { targetId: string }[]) => links.map((link) => link.targetId).sort();
-  const ids = (links: readonly { id: string }[]) => links.map((link) => link.id).sort();
+  /** The files of the export of everything, as this person downloads them. */
+  const exported = async (ctx: DomainContext) =>
+    unzip(new Uint8Array(await new Response((await exportEverything({ ...ctx })).body).arrayBuffer()));
+  type Shown = {
+    readonly id: string;
+    readonly targetId?: string;
+    readonly title: string | null;
+    readonly status: string | null;
+    readonly url: string | null;
+  };
+  /** Each linked record once, with the name this reader is given for it. */
+  const names = (links: readonly Shown[]) =>
+    Object.fromEntries(links.map((link) => [link.targetId ?? link.id, link.title]));
+  /** The links that show nothing but that they are there. */
+  const bare = (links: readonly Shown[]) => [
+    ...new Set(
+      links
+        .filter((link) => link.title === 'CRM record' && link.status === null && link.url === null)
+        .map((link) => link.targetId ?? link.id),
+    ),
+  ];
+  const all = () => ({
+    [crm.hidden]: `${SECRET} deal`,
+    [crm.hiddenAccount]: `${SECRET} account`,
+    [crm.open]: 'Spring order',
+  });
+  const some = () => ({ ...all(), [crm.hidden]: 'CRM record', [crm.hiddenAccount]: 'CRM record' });
+  const none = () => ({ ...some(), [crm.open]: 'CRM record' });
+  const linksOf = (seen: Awaited<ReturnType<typeof reads>>): readonly (readonly Shown[])[] => [
+    seen.project,
+    seen.task,
+    seen.board,
+    seen.page,
+    seen.projectPanel,
+    seen.panel,
+  ];
 
   beforeAll(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
@@ -151,32 +190,31 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
   it.each([
     ['the owner', () => owner],
     ['a member of the private boards', () => onBoard],
-  ])('shows every link to %s', async (_who, who) => {
-    const all = Object.values(crm).sort();
+  ])('names every linked record to %s', async (_who, who) => {
     const seen = await reads({ ...who() });
-    for (const list of [seen.project, seen.task, seen.board, seen.page]) {
-      const once = [...new Set(targets(list))];
-      expect(once).toEqual(all);
-    }
-    expect(ids(seen.projectPanel)).toEqual(all);
-    expect(ids(seen.panel)).toEqual(all);
+    for (const list of linksOf(seen)) expect(names(list)).toEqual(all());
+    expect(seen.panel.every((link) => link.status === 'Won' && link.url)).toBe(true);
     expect(seen.program.crmAccount?.title).toBe(`${SECRET} account`);
     for (const history of [seen.projectHistory, seen.taskHistory])
       expect(JSON.stringify(history)).toContain(`${SECRET} deal`);
   });
 
-  it('shows a person who is on neither board only the link they could open in the CRM', async () => {
+  it('keeps the links and hides the names from a person who is on neither board', async () => {
     const seen = await reads(member);
-    for (const list of [seen.project, seen.task, seen.board, seen.page])
-      expect(targets(list)).toEqual([crm.open]);
-    expect(ids(seen.projectPanel)).toEqual([crm.open]);
-    expect(ids(seen.panel)).toEqual([crm.open]);
-    expect(seen.program).toMatchObject({ crmDeal: { id: crm.open }, crmAccount: null });
+    for (const list of linksOf(seen)) {
+      expect(names(list)).toEqual(some());
+      expect(bare(list).sort()).toEqual([crm.hidden, crm.hiddenAccount].sort());
+    }
+    expect(seen.program.crmAccount).toMatchObject({ id: crm.hiddenAccount, title: 'CRM record' });
+    expect(seen.program.count).toBe(3);
     expect(JSON.stringify(seen)).not.toContain(SECRET);
     // The history keeps the event, and still names the record they can open.
     const linked = seen.taskHistory.filter((event) => event.verb === 'task.link_added');
-    expect(linked).toHaveLength(3);
-    expect(JSON.stringify(linked)).toContain('Spring order');
+    expect(linked.map((event) => (event.after as { title: string }).title).sort()).toEqual([
+      'CRM record',
+      'CRM record',
+      'Spring order',
+    ]);
   });
 
   it('names the client of a program, and the record a task came from, by the same rule', async () => {
@@ -195,17 +233,20 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
     }
     const seen = await read(member);
     expect(seen).toMatchObject({
-      listed: { ...named, name: 'CRM account' },
-      opened: { ...named, name: 'CRM account' },
+      listed: { ...named, name: 'CRM record' },
+      opened: { ...named, name: 'CRM record' },
       created: {
         after: { title: 'Prepare the papers' },
-        meta: { createdFrom: { source: 'crm', target: { type: 'crm_item', id: crm.hidden } } },
+        meta: {
+          createdFrom: { source: 'crm', target: { type: 'crm_item', id: crm.hidden, title: 'CRM record' } },
+        },
       },
     });
     expect(JSON.stringify(seen)).not.toContain(SECRET);
   });
 
   it('holds for a custom CRM role: read all alone opens no board, a board membership does', async () => {
+    const full = await exported(owner);
     vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crm');
     try {
       const custom = async (label: string, permissions: string[]) => {
@@ -235,37 +276,119 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
       ]);
       const boardsOnly = await custom('Board names only', ['crm.boards.read']);
       // Only custom roles read as a guest: a board has to name the person, as in the CRM.
-      expect(targets((await reads(reader)).project)).toEqual([]);
+      expect(names((await reads(reader)).project)).toEqual(none());
       await org.query('insert into crm.board_members(org_id,board_id,user_id) values($1,$2,$3)', [
         org.orgId,
         boards.open,
         reader.userId,
       ]);
       const added = await reads({ ...reader });
-      expect(targets(added.project)).toEqual([crm.open]);
-      expect(ids(added.panel)).toEqual([crm.open]);
+      for (const list of linksOf(added)) expect(names(list)).toEqual(some());
       expect(JSON.stringify(added)).not.toContain(SECRET);
-      const none = await reads(boardsOnly);
-      expect([...none.project, ...none.task, ...none.page, ...none.panel, ...none.projectPanel]).toEqual([]);
-      expect(JSON.stringify(none)).not.toMatch(/Quiet takeover|Spring order/);
+      const noItems = await reads(boardsOnly);
+      for (const list of linksOf(noItems)) expect(names(list)).toEqual(none());
+      expect(JSON.stringify(noItems)).not.toMatch(/Quiet takeover|Spring order/);
+
+      // F-200: the export of everything keeps every row and goes by the same rule.
+      const admin = await org.member('admin', 'Projects admin');
+      const role = randomUUID();
+      await org.query("insert into core.roles(id,org_id,app,label) values($1,$2,'crm','Board names')", [
+        role,
+        org.orgId,
+      ]);
+      await org.query("insert into core.role_permissions(role_id,permission) values($1,'crm.boards.read')", [
+        role,
+      ]);
+      await org.query("insert into core.member_roles(org_id,user_id,app,role_id) values($1,$2,'crm',$3)", [
+        org.orgId,
+        admin.userId,
+        role,
+      ]);
+      const limited = await exported(admin);
+      for (const file of ['record_links.csv', 'activity.csv']) {
+        expect(full.get(file)).toContain(`${SECRET} deal`);
+        expect(limited.get(file)).not.toMatch(/Quiet takeover|Spring order/);
+        expect(limited.get(file)).toContain('CRM record');
+        expect(limited.get(file)?.split('\n').length).toBeGreaterThanOrEqual(
+          full.get(file)?.split('\n').length ?? 0,
+        );
+      }
     } finally {
       vi.stubEnv('KITSTAK_CORE_ROLE_APPS', '');
     }
   });
 
-  it('gives a refresh by that person the same links, and leaves the hidden ones as they were', async () => {
-    expect(targets(await refreshLinks({ ...member }, { taskId }))).toEqual([crm.open]);
-    expect(targets(await listLinks({ ...owner }, { taskId }))).toEqual(Object.values(crm).sort());
+  it('lets that person refresh without a rule taking the hidden stage for a new one', async () => {
+    await org.query(
+      "update pm.integration_links set cached_status = 'Quiet stage' where org_id = $1 and target_id = $2",
+      [org.orgId, crm.hidden],
+    );
+    expect(names(await refreshLinks({ ...member }, { taskId }))).toEqual(some());
+    const kept = await org.query<{ cached_title: string; cached_status: string }>(
+      'select cached_title, cached_status from pm.integration_links where org_id = $1 and task_id = $2 and target_id = $3',
+      [org.orgId, taskId, crm.hidden],
+    );
+    expect(kept).toEqual([{ cached_title: `${SECRET} deal`, cached_status: 'Quiet stage' }]);
+    expect(JSON.stringify(await reads(member))).not.toMatch(/Quiet/);
   });
 
   it('keeps automations reading for the organization', async () => {
     const job: DomainContext = { ...member, actorKind: 'automation' };
-    expect(targets(await listLinks(job, { taskId }))).toEqual(Object.values(crm).sort());
+    expect(names(await listLinks(job, { taskId }))).toEqual(all());
   });
 
-  it('hides the link and its name once the record is gone, except from people who read every board', async () => {
+  it('writes notices and rule texts that do not name the CRM record (F-199)', async () => {
+    const told = async () =>
+      (
+        await org.query<{ title: string; body: string | null }>(
+          'select title, body from pm.notifications where org_id = $1 and user_id = $2 order by created_at',
+          [org.orgId, member.userId],
+        )
+      ).map((note) => `${note.title} / ${note.body}`);
+    const made = await createTaskFromExternal(
+      db,
+      { orgId: org.orgId, userId: owner.userId },
+      {
+        source: 'crm',
+        projectId,
+        title: 'Send the offer',
+        assigneeId: member.userId,
+        link: { type: 'crm_item', id: crm.hidden, title: `${SECRET} deal`, status: 'Proposal' },
+      },
+      { projectsUrl: 'http://localhost' },
+    );
+    expect(await told()).toEqual([expect.stringContaining('From CRM: CRM record')]);
+
+    await createAutomation(owner, {
+      projectId,
+      name: 'Stage note',
+      trigger: { type: 'crm_stage_changed' },
+      conditions: [],
+      actions: [
+        { type: 'notify', target: 'assignee', message: '{record} is at {stage}' },
+        { type: 'add_comment', body: 'Check {record}' },
+      ],
+    });
+    await org.query(
+      `insert into pm.integration_events (org_id, source, kind, target_type, target_id, title, before_status, after_status)
+       values ($1, 'crm', 'record_status_changed', 'crm_item', $2, $3, 'Proposal', 'Won')`,
+      [org.orgId, crm.hidden, `${SECRET} deal`],
+    );
+    await drainIntegrationEvents(owner, { force: true });
+    const notes = await told();
+    expect(notes.some((note) => note.startsWith('CRM record moved to Won'))).toBe(true);
+    expect(notes.some((note) => note.startsWith('CRM record is at Won'))).toBe(true);
+    const comments = await org.query<{ body: string }>('select body from pm.comments where task_id = $1', [
+      made.task.id,
+    ]);
+    expect(JSON.stringify(comments)).toContain('Check CRM record');
+    expect(JSON.stringify([notes, comments])).not.toContain(SECRET);
+  });
+
+  it('hides the name once the record is gone, except from people who read every board', async () => {
     const [link] = (await listLinks({ ...owner }, { taskId })).filter((row) => row.targetId === crm.hidden);
-    await removeLink(owner, link!.id);
+    // A person who may change the task can take a link away without seeing what it names.
+    await removeLink(member, link!.id);
     const removed = async (ctx: DomainContext) =>
       JSON.stringify(
         (await listTaskActivity({ ...ctx }, taskId)).items.filter(
@@ -274,8 +397,9 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
       );
     expect(await removed(owner)).toContain(SECRET);
     expect(await removed(member)).not.toContain(SECRET);
+    expect(await removed(member)).toContain('CRM record');
     await org.query('update crm.items set deleted_at = now() where id = $1', [crm.open]);
-    expect(await listLinks({ ...member }, { taskId })).toEqual([]);
-    expect(targets(await listLinks({ ...owner }, { taskId }))).toContain(crm.open);
+    expect(names(await listLinks({ ...member }, { taskId }))[crm.open]).toBe('CRM record');
+    expect(names(await listLinks({ ...owner }, { taskId }))[crm.open]).toBe('Spring order');
   });
 });

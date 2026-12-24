@@ -11,6 +11,7 @@ import {
   resetRateLimits,
   sql,
   trialAccount,
+  whenReady,
 } from './support';
 
 /**
@@ -123,7 +124,7 @@ test.describe('round 5: joining a team needs no password', () => {
     await resetRateLimits();
     const asked = new Date();
     await matePage.goto('/login');
-    await matePage.getByLabel('Work email').fill(mate.email);
+    await (await whenReady(matePage.getByLabel('Work email'))).fill(mate.email);
     await matePage.getByTestId('login-email-code').click();
     await expect(matePage.getByTestId('login-code-form')).toBeVisible();
     await matePage.getByTestId('login-code').fill(await newestCode(mate.email, 'sign_in', asked));

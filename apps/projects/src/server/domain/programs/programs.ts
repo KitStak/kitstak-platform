@@ -8,6 +8,7 @@ import 'server-only';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { workOrderRequestsEnabled } from '../../integrations/work-order-access';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
+import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import { customers } from '@kitstak/db/schema';
 import { listRecordLinks, RecordLinkError, unlinkRecords } from '@kitstak/db/record-links';
 import { addDays, monthOf } from '@kitstak/programs-engine/calendar';
@@ -42,7 +43,7 @@ import { logActivity } from '../activity';
 import { assertOwnerGrant } from '../owner-grant';
 import { getPeople } from '../people';
 import { assertCrmRecordVisible, crmRecordPrefill } from '@/server/integrations/crm';
-import { readableCrmLinks } from '@/server/integrations/crm-viewer';
+import { hiddenCrmTargets } from '@/server/integrations/crm-viewer';
 import { insertProject, listProjectMembers, takenProjectKeys } from '../projects';
 import {
   calendarFor,
@@ -61,6 +62,7 @@ import { assertOpen, programLocks } from './locks';
 import { programJobId } from './postings';
 import { cardOverview, insertVersion, pendingRateChanges, type ResolvedLine } from './price-cards';
 import { generateForSchedule, insertSchedule } from './schedules';
+import { moneyRoleOfSource } from './templates';
 import { programMonthStats } from './stats';
 import { insertAttributes, insertVariants, type VariantRowInput } from './variants';
 import { storeRecordLink } from './record-link-store';
@@ -214,9 +216,9 @@ async function listItems(
     const account = accountEdge?.to.type === 'crm_account' ? accountEdge.to : accountEdge?.from;
     // The account's kept name goes only to people the CRM would show the account to (F-195).
     const accountName =
-      account && accountEdge?.cachedTitle && (await readableCrmLinks(ctx, [account], (to) => to)).length > 0
-        ? accountEdge.cachedTitle
-        : 'CRM account';
+      account && (await hiddenCrmTargets(ctx, [account]))(account)
+        ? CRM_RECORD_NAME
+        : (accountEdge?.cachedTitle ?? 'CRM account');
     const day = dayBy.get(row.id);
     const override = (row.settings as { healthOverride?: boolean } | null)?.healthOverride === true;
     const owner = row.ownerId ? owners.get(row.ownerId) : undefined;
@@ -520,6 +522,7 @@ export async function createProgram(
       throw invalid('The CRM account could not be checked. Refresh before saving.');
     customerId = account.customer?.id ?? null;
   }
+  const moneyMinRole = await moneyRoleOfSource(ctx, payload.start);
   const created = await db.transaction(async (tx) => {
     const project = await insertProject(tx, ctx, {
       kind: 'program',
@@ -543,6 +546,7 @@ export async function createProgram(
         extraDaysOff: basics.calendar.extraDaysOff,
         extraWorkDays: basics.calendar.extraWorkDays,
         monthlyTargetCents: basics.monthlyTargetCents ? BigInt(basics.monthlyTargetCents) : null,
+        ...(moneyMinRole ? { moneyMinRole } : {}),
       },
     }).catch((error) => {
       if (

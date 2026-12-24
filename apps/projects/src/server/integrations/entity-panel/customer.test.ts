@@ -174,9 +174,12 @@ describe('customer panel in Projects', () => {
 
   it('a role without the permission does not get the section or the action', async () => {
     const viewer = role('wms', 'wms.viewer');
-    state.wms = [{ ...viewer, permissions: viewer.permissions.filter((p) => p !== 'wms.customers.view') }];
+    state.wms = [{ ...viewer, permissions: viewer.permissions.filter((p) => p !== 'wms.clients.view') }];
     expect(await idsOf()).not.toContain('wms.customer.warehouse');
+    // The ship to customers list is another screen: its right does not open the client.
     state.wms = [{ ...viewer, permissions: ['wms.customers.view'] }];
+    expect(await idsOf()).not.toContain('wms.customer.warehouse');
+    state.wms = [{ ...viewer, permissions: ['wms.clients.view'] }];
     expect(await section('wms.customer.warehouse')).toMatchObject({ access: 'full', actions: [] });
     state.crm = [{ ...role('crm', 'crm.viewer'), permissions: ['crm.boards.read'] }];
     expect(await idsOf()).not.toContain('crm.customer.relationship');
@@ -194,13 +197,13 @@ describe('customer panel in Projects', () => {
       orders: ['w1', 'w2'],
       receipts: ['w1', 'w2'],
     });
-    state.wms = [custom(['wms.customers.view'])];
+    state.wms = [custom(['wms.clients.view'])];
     await section('wms.customer.warehouse');
     expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
       orders: [],
       receipts: [],
     });
-    state.wms = [custom(['wms.customers.view', 'wms.purchase_orders.view'])];
+    state.wms = [custom(['wms.clients.view', 'wms.purchase_orders.view'])];
     await section('wms.customer.warehouse');
     expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
       orders: [],
@@ -213,7 +216,7 @@ describe('customer panel in Projects', () => {
       {
         app: 'wms',
         role: 'custom',
-        permissions: ['wms.customers.view', 'wms.shipment_orders.view'],
+        permissions: ['wms.clients.view', 'wms.shipment_orders.view'],
         scopes: { client: [CLIENT] },
       },
     ];
@@ -229,7 +232,7 @@ describe('customer panel in Projects', () => {
     const scoped = (client: string): RoleAssignment => ({
       app: 'wms',
       role: 'custom',
-      permissions: ['wms.customers.view'],
+      permissions: ['wms.clients.view'],
       scopes: { warehouse: 'all', client: [client] },
     });
     state.wms = [scoped('client-2')];

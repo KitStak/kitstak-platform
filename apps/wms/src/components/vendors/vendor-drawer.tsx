@@ -13,6 +13,7 @@ import { Building2 } from 'lucide-react';
 import { ClientSelect } from '@/components/shared/entity-pickers';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { Form, FormField, FormGrid, FormSection, useZodForm, type ZodForm } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -267,7 +268,7 @@ export function VendorDrawer({
       <Callout
         variant="error"
         title={
-          isApiError(detail.error) && detail.error.status === 404
+          isApiError(detail.error) && detail.error.kind === 'not_found'
             ? 'Vendor not found'
             : "Couldn't load the vendor"
         }
@@ -310,9 +311,7 @@ export function VendorDrawer({
       description={editing ? vendor?.displayName : undefined}
       footer={
         <>
-          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
-          </Button>
+          <DrawerCancel onCancel={() => onOpenChange(false)} disabled={busy} />
           <Button
             type="submit"
             form={formId}

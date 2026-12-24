@@ -118,7 +118,7 @@ jobs:
   #   each of its 4 projects). It needs a sign in whose workspace has no Crew (E2E_LOCKED_EMAIL), and
   #   the Crew seed grants Crew to every seeded workspace. The screens job checks Crew's locked frame.
   e2e:
-    name: e2e (${{ matrix.app }})
+    name: e2e (${{ matrix.app }}${{ matrix.part && format(', {0}', matrix.part) }})
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
@@ -143,6 +143,26 @@ jobs:
             url: http://localhost:3100
             timeout: 40
             open_plan: '1'
+          # `e2e` leaves out the dead click crawler, a project of its own (`audit:dead-clicks`).
+          - app: wms
+            url: http://localhost:3000
+            timeout: 40
+            grant: wms
+          # Two jobs, because the specs that open another app need five `next dev` servers and one
+          # machine cannot hold those and the rest of the suite. Its config says which specs go where.
+          - app: portal
+            url: http://localhost:3300
+            timeout: 40
+            part: portal
+          - app: portal
+            url: http://localhost:3300
+            timeout: 40
+            part: apps
+          # Serves five production builds: the Ledger twice, the WMS, the Portal and the CRM.
+          - app: ledger
+            url: http://localhost:3700
+            timeout: 60
+            grant: wms pulse
     services:
       postgres:
         image: postgres:16
@@ -171,6 +191,7 @@ jobs:
       NEXT_PUBLIC_CREW_URL: http://localhost:3800
       NEXT_PUBLIC_LEDGER_URL: http://localhost:3700
       ENTITLEMENTS_DEV_ALLOW_ALL: ${{ matrix.open_plan || '0' }}
+      E2E_PART: ${{ matrix.part }}
       # The CRM's suite would start its own embedded Postgres; the job has one.
       ENSURE_DEV_SKIP_DB: '1'
     steps:
@@ -198,7 +219,19 @@ jobs:
       # A real grant keeps the plan gate on, the way it runs in production.
       - name: Give the demo workspace the app
         if: matrix.grant
-        run: pnpm --silent --filter @kitstak/entitlements grant grant kitstak ${{ matrix.grant }}
+        run: |
+          for app in ${{ matrix.grant }}; do
+            pnpm --silent --filter @kitstak/entitlements grant grant kitstak "$app"
+          done
+      # Two more workspaces: one that has only Ledger, and one that has the CRM and no Ledger. The
+      # suite's own setup grants and revokes Ledger itself.
+      - name: Prepare the other workspaces of the Ledger suite
+        if: matrix.app == 'ledger'
+        env:
+          ENTITLEMENTS_DEV_ALLOW_ALL: '1'
+        run: |
+          pnpm --silent --filter kitstak-ledger db:seed ledger-only >/dev/null 2>&1
+          pnpm --silent --filter @kitstak/entitlements grant grant northwind-robotics crm
       - name: Install Playwright Chromium
         run: pnpm --filter kitstak-${{ matrix.app }} exec playwright install --only-shell chromium
       # The suite's config builds and serves the app (the CRM's starts `next dev`). No traces: they
@@ -212,7 +245,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-${{ matrix.app }}
+          name: e2e-${{ matrix.app }}${{ matrix.part && format('-{0}', matrix.part) }}
           path: e2e-report/
           if-no-files-found: warn
           retention-days: 30

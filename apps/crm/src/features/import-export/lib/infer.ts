@@ -1,6 +1,7 @@
 /**
  * Header-row detection and per-column type inference from file contents.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import {
   detectDateOrder,
   isBooleanWord,
@@ -61,7 +62,7 @@ export function buildHeaders(rows: readonly (readonly string[])[], headerRow: nu
   const header = headerRow >= 0 ? (rows[headerRow] ?? []) : [];
   const seen = new Map<string, number>();
   return Array.from({ length: width }, (_, index) => {
-    const base = header[index]?.trim().replace(/\s+/g, ' ').slice(0, 120) || `Column ${index + 1}`;
+    const base = cutText(header[index]?.trim().replace(/\s+/g, ' ') ?? '', 120) || `Column ${index + 1}`;
     const count = seen.get(base.toLowerCase()) ?? 0;
     seen.set(base.toLowerCase(), count + 1);
     return count === 0 ? base : `${base} (${count + 1})`;

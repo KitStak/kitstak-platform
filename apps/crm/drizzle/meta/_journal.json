@@ -92,6 +92,20 @@
       "when": 1798210000000,
       "tag": "0012_quote_customer_name",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798320000000,
+      "tag": "0013_core_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798330000000,
+      "tag": "0014_core_notifications",
+      "breakpoints": true
     }
   ]
 }

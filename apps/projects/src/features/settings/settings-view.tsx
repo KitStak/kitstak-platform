@@ -56,6 +56,7 @@ export function SettingsView({
   integrationSummary,
   canExportEverything = false,
   planCard = null,
+  parked = null,
 }: {
   readonly spaces: SpaceDTO[];
   readonly notificationPrefs: Partial<Record<NotificationKind, boolean>>;
@@ -65,6 +66,8 @@ export function SettingsView({
   readonly canExportEverything?: boolean;
   /** The "Plan and payment" row, rendered on the server from `@kitstak/billing`. */
   readonly planCard?: ReactNode;
+  /** Updates that did not arrive, rendered on the server for people who manage the workspace. */
+  readonly parked?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname() ?? '/settings';
@@ -133,7 +136,9 @@ export function SettingsView({
               <WorkspaceSection spaces={spaces} canExportEverything={canExportEverything} />
             </div>
           ) : null}
-          {section === 'integrations' ? <IntegrationsSection summary={integrationSummary} /> : null}
+          {section === 'integrations' ? (
+            <IntegrationsSection summary={integrationSummary} parked={parked} />
+          ) : null}
           {section === 'shortcuts' ? <ShortcutsSection /> : null}
         </section>
       </div>

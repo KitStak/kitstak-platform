@@ -2,7 +2,7 @@
  * @kitstak/pulse-bridge: how Portal, CRM, WMS and Projects read KitStak Pulse through the
  * shared database.
  *
- *   Reads    getOrgSummary · getOverheadSummary · getJobsForRecord · getJobSummaries · getClientProfit ·
+ *   Reads    getOrgSummary · getOverheadSummary · getJobsForRecord · getJobSummaries · getClientProfit · getClientRecords ·
  *            listJobsNeedingAttention · getAttentionCount · getSetupSignals
  *   Access   resolvePulseAccess (the one rule for "who is this person in Pulse")
  *   Crew     listLaborClasses · getLoadedRate · getTargetPace · listFloorJobs · getIndirectShare (docs/crew/SPEC.md 8.2)
@@ -39,11 +39,13 @@ export {
   getJobsForRecord,
   getJobSummaries,
   getClientProfit,
+  getClientRecords,
   listJobsNeedingAttention,
   getAttentionCount,
   getSetupSignals,
   lastDays,
   thisMonth,
+  type PulseClientRecords,
 } from './read';
 export { emitBridgeEvent } from './events';
 export {

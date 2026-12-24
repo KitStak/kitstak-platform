@@ -13,6 +13,7 @@ import { LocationPicker } from '@/components/shared/entity-pickers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DisabledReason } from '@/components/ui/tooltip';
+import { DrawerCancel } from '@/components/ui/drawer-cancel';
 import { Drawer } from '@/components/ui/drawer';
 import { Form, FormField, FormGrid, FormSection, useZodForm } from '@/components/ui/form';
 import { useApiQuery } from '@/lib/query-client';
@@ -334,9 +335,7 @@ export function LineEditorDrawer({
           </Button>
         ) : (
           <>
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
+            <DrawerCancel onCancel={() => onOpenChange(false)} />
             <DisabledReason reason={invalid}>
               <Button type="submit" form={formId} variant="primary" disabled={Boolean(invalid)}>
                 Apply

@@ -4,8 +4,10 @@
  * watchers and notifications as the Projects domain layer. Automations for the new task run
  * in Projects when it drains the `task_created` event this writes (core.event_outbox).
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { publishSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
+import { CRM_RECORD_NAME, isCrmLinkType } from '@kitstak/db/crm-viewer';
 import { rankAfter } from '@kitstak/db/rank';
 import { BridgeError, projectViewer, projectAccess } from './access';
 import { isUuid, pmAvailability, query, queryOne, storedLinkPath, type BridgeExecutor } from './executor';
@@ -258,11 +260,13 @@ export async function createTaskFromExternal(
       );
       if (!muted?.muted) {
         const key = `${project.key}-${number}`;
+        // The assignee may not be able to open the CRM record, so the notice does not name it (F-199).
+        const from = isCrmLinkType(input.link.type) ? CRM_RECORD_NAME : input.link.title;
         await tx.execute(
           sql`insert into pm.notifications (org_id, user_id, actor_id, kind, project_id, task_id, title, body, url)
               values (${actor.orgId}::uuid, ${assigneeId}::uuid, ${actor.userId}::uuid, 'assigned', ${project.id}::uuid, ${task.id}::uuid,
                       ${`${name} assigned you ${key}: ${title}`.slice(0, 300)},
-                      ${`From ${SOURCE_LABEL[input.source]}: ${input.link.title}`.slice(0, 1000)},
+                      ${`From ${SOURCE_LABEL[input.source]}: ${from}`.slice(0, 1000)},
                       ${`/p/${project.key}/${number}`})`,
         );
       }
@@ -277,7 +281,7 @@ export async function createTaskFromExternal(
         source: input.source,
         targetType: input.link.type,
         targetId: input.link.id,
-        title: input.link.title.slice(0, 300),
+        title: cutText(input.link.title, 300),
         after: input.link.status ?? null,
         url: input.link.url ?? null,
       },

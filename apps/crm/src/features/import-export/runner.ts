@@ -6,6 +6,7 @@
  * a transient failure can resume from the last completed batch (same batch id, so Undo still
  * covers everything).
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import type { QueryClient } from '@tanstack/react-query';
 import { toast as sonner } from 'sonner';
 import { ApiClientError } from '@/lib/api';
@@ -148,7 +149,7 @@ export function buildPrepare(args: StartImportArgs, batchId: string): PrepareImp
         name: destination.name.trim(),
         kind: destination.kind,
         privacy: 'main',
-        ...(nameHeader ? { nameColumnTitle: nameHeader.slice(0, 255) } : {}),
+        ...(nameHeader ? { nameColumnTitle: cutText(nameHeader, 255) } : {}),
         groupTitle: `Imported ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`,
       },
       newColumns,
@@ -160,7 +161,7 @@ export function buildPrepare(args: StartImportArgs, batchId: string): PrepareImp
         draft.mappings
           .filter((mapping) => mapping.target.kind === 'existing')
           .map((mapping) => [
-            (args.headers[mapping.sourceIndex] ?? '').toLowerCase().slice(0, 200),
+            cutText((args.headers[mapping.sourceIndex] ?? '').toLowerCase(), 200),
             (mapping.target as { columnKey: string }).columnKey,
           ]),
       )
@@ -203,12 +204,7 @@ function finishToast(run: ImportRun, navigate: (href: string) => void): void {
 /** Statuses worth retrying: network blips, 5xx, rate limits. */
 function isTransient(error: unknown): boolean {
   if (!(error instanceof ApiClientError)) return false;
-  return (
-    error.code === 'NETWORK_ERROR' ||
-    error.code === 'RATE_LIMITED' ||
-    error.status === 429 ||
-    error.status >= 500
-  );
+  return error.temporary || error.code === 'RATE_LIMITED';
 }
 
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
@@ -276,7 +272,7 @@ export async function sendWithRetry<T>(
       if (base === undefined || !isTransient(error)) throw error;
       if (isOffline()) throw new RunInterrupted('offline');
       const limited =
-        error instanceof ApiClientError && (error.code === 'RATE_LIMITED' || error.status === 429);
+        error instanceof ApiClientError && (error.code === 'RATE_LIMITED' || error.kind === 'rate_limited');
       const wanted = (limited ? base * 2 : base) + Math.round(Math.random() * 400);
       const delay = Math.min(wanted, maxWaitMs - waited);
       if (delay <= 0 && wanted > 0) throw error;
@@ -444,7 +440,7 @@ async function execute(batchId: string): Promise<void> {
           batchId,
           boardId: prepared.board.id,
           groupId: prepared.groupId,
-          fileName: job.fileName.slice(0, 255),
+          fileName: cutText(job.fileName, 255),
           dedupe: job.dedupe,
           createMissingLinks: true,
           rows: [...chunk],

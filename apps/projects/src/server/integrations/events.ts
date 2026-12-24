@@ -32,6 +32,7 @@
  */
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { CRM_RECORD_NAME, isCrmLinkType } from '@kitstak/db/crm-viewer';
 import { deliverSignal, deliverWorkflow, pendingSignalOrgs } from '@kitstak/events';
 import { routes } from '@/lib/routes';
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -251,7 +252,7 @@ async function statusChange(ctx: DomainContext, event: StatusChange): Promise<No
   return notes;
 }
 
-/** "Acme renewal (CRM deal) moved to Won" for the assignees of open linked tasks. */
+/** "CRM record moved to Won" or "SO-1042 moved to Shipped" for the assignees of open linked tasks. */
 async function assigneeNotes(event: StatusChange, taskIds: readonly string[]): Promise<NotifyInput[]> {
   if (taskIds.length === 0 || !event.afterStatus) return [];
   const rows = await db
@@ -276,7 +277,8 @@ async function assigneeNotes(event: StatusChange, taskIds: readonly string[]): P
       ),
     );
   const label = INTEGRATION_TARGET_LABELS[event.targetType as IntegrationTargetType] ?? 'Linked record';
-  const name = event.title ?? label;
+  // One text for every assignee, who may not all be able to open the CRM record (F-199).
+  const name = isCrmLinkType(event.targetType ?? '') ? CRM_RECORD_NAME : (event.title ?? label);
   return rows
     .filter((row) => row.assigneeId !== event.actorId)
     .map((row) => {

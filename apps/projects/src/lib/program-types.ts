@@ -819,6 +819,8 @@ export interface ProgramTemplateDTO {
   readonly name: string;
   readonly description: string | null;
   readonly payload: ProgramTemplatePayload;
+  /** The prices were left out of `payload` because this person may not see them. */
+  readonly moneyHidden: boolean;
   readonly updatedAt: string;
 }
 

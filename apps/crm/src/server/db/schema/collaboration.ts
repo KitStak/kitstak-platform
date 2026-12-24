@@ -107,8 +107,11 @@ export const files = crmSchema.table(
     name: text('name').notNull(),
     mime: text('mime').notNull(),
     size: bigint('size', { mode: 'number' }).notNull(),
-    /** Opaque key in the storage backend (local `.data/uploads` in dev). Never a user path. */
-    storageKey: text('storage_key').notNull().unique(),
+    /**
+     * Opaque key in the object store, for a file uploaded before 0013. Null: the file is the row with
+     * the same id in the documents service. Always one of the two (trigger `files_one_home`).
+     */
+    storageKey: text('storage_key').unique(),
     /** Hex SHA-256 of the content. */
     checksum: text('checksum'),
     ...timestamps(),
@@ -147,6 +150,11 @@ export const activityLog = crmSchema.table(
   ],
 );
 
+/**
+ * What a notification is about and how far its email got. What a person sees, its words and read
+ * state, is the row with the same id in the shared service (`@kitstak/notifications`, CORE-17):
+ * `payload` and `readAt` here are only kept for the release before drizzle/0014.
+ */
 export const notifications = crmSchema.table(
   'notifications',
   {

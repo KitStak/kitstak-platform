@@ -59,8 +59,16 @@ export function approvedHttp(
 }
 
 // Routes added after the pinned T-10 revision. That checkout has no handler for them, so its
-// answer is the Next missing page. The candidate still has to meet the role and plan expectation.
+// answer is the one of `missingRouteAnswer`. The candidate still has to meet the role and plan expectation.
 export const absentAtBaseline = [
+  {
+    app: 'crm',
+    route: 'crm.account-panel',
+    path: '/api/v1/crm/accounts/:id/panel',
+    permission: 'item:read',
+    fixture: undefined,
+    added: '#605',
+  },
   {
     app: 'projects',
     route: 'projects.production',
@@ -76,6 +84,22 @@ export const absentAtBaseline = [
     permission: 'export:run',
     fixture: undefined,
     added: '#480',
+  },
+  {
+    app: 'crew',
+    route: 'crew.person-panel',
+    path: '/api/v1/people/:id/panel',
+    permission: 'crew:read',
+    fixture: undefined,
+    added: '#562',
+  },
+  {
+    app: 'crew',
+    route: 'crew.agency-panel',
+    path: '/api/v1/agencies/:id/panel',
+    permission: 'person:manage',
+    fixture: undefined,
+    added: '#562',
   },
   {
     app: 'projects',
@@ -118,6 +142,14 @@ export const absentAtBaseline = [
     added: '#494',
   },
   {
+    app: 'pulse',
+    route: 'pulse.client-panel',
+    path: '/api/v1/clients/:id/panel',
+    permission: 'money:read',
+    fixture: undefined,
+    added: '#589',
+  },
+  {
     app: 'projects',
     route: 'projects.customer-panel',
     path: '/api/v1/customers/:id/panel',
@@ -151,6 +183,27 @@ export const absentAtBaseline = [
   },
 ] as const;
 
+/**
+ * How the pinned checkout answers a route it does not have: the CRM has a catch-all handler that
+ * says so in JSON, every other app here sends the Next missing page. A CRM 404 about a record has
+ * another message, so a route that does exist there never passes for a missing one.
+ */
+export async function missingRouteAnswer(app: string, response: Response): Promise<boolean> {
+  const type = response.headers.get('content-type') ?? '';
+  if (app !== 'crm') {
+    await response.body?.cancel();
+    return response.status === 404 && /^text\/html(?:;|$)/i.test(type);
+  }
+  const body: unknown = await response.json().catch(() => null);
+  const error = row(body) && body.ok === false && row(body.error) ? body.error : null;
+  return (
+    response.status === 404 &&
+    /^application\/json(?:;|$)/i.test(type) &&
+    error?.code === 'NOT_FOUND' &&
+    error.message === 'No such API endpoint'
+  );
+}
+
 export function routeAbsentAtBaseline(
   revision: string,
   probe: { route: string },
@@ -165,6 +218,36 @@ export function routeAbsentAtBaseline(
       route.permission === r.permission &&
       probe.route === r.route &&
       (r.fixture === undefined || fixtureId === r.fixture),
+  );
+}
+
+// Reads that the pinned revision refused on a view only plan and that count as a read since. In
+// that one plan state the baseline must still answer 402, and the candidate must answer as it does
+// on the full plan.
+export const planReadsSinceBaseline = [
+  {
+    app: 'projects',
+    route: 'projects.program-report',
+    path: '/api/v1/programs/:id/report?format=csv',
+    permission: 'project:read',
+    // F-156: a Program download is a read.
+    added: '#576',
+  },
+] as const;
+
+export function planReadSinceBaseline(
+  revision: string,
+  probe: { route: string; plan: string },
+  route: { app: string; path: string; permission: string; method?: string },
+) {
+  if (revision !== 'b1093c0fbf4731b1dcad539c50e1f2ad026d983b' || route.method !== undefined) return false;
+  return planReadsSinceBaseline.some(
+    (r) =>
+      probe.plan === 'V-' + r.app &&
+      probe.route === r.route &&
+      route.app === r.app &&
+      route.path === r.path &&
+      route.permission === r.permission,
   );
 }
 

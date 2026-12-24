@@ -19,7 +19,12 @@
  */
 import 'server-only';
 import { createRouteErrorResponse, createRouteRunner } from '@kitstak/auth/route-runner';
-import { csvResponse, safeFileName, successBody } from '@kitstak/auth/route-responses';
+import {
+  csvResponse,
+  fileResponse as sharedFileResponse,
+  successBody,
+  type FileAnswer,
+} from '@kitstak/auth/route-responses';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { ledgerAccessFor } from '@/server/domain/access';
@@ -35,6 +40,7 @@ import {
   corsHeaders as trustedCorsHeaders,
   isAllowedOrigin,
   isSafeMethod,
+  sendsJson,
 } from '@kitstak/auth/request-guards';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import type { LedgerRight } from '@/lib/permissions';
@@ -64,9 +70,7 @@ function corsHeaders(request: Request, enabled: boolean): Record<string, string>
 /** CSRF guard: writes must come from this app or a trusted sibling origin, as JSON. */
 function assertSafeOrigin(request: Request): void {
   if (isSafeMethod(request.method)) return;
-  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
-    throw new DomainError('VALIDATION', 'Send the request as JSON.');
-  }
+  if (!sendsJson(request)) throw new DomainError('VALIDATION', 'Send the request as JSON.');
   if (!isAllowedOrigin(request, trustedOrigins)) throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
@@ -160,26 +164,9 @@ export const readJson = jsonReader((message) => new DomainError('VALIDATION', me
 export { boolParam } from '@kitstak/auth/request-guards';
 export { csvResponse, withMeta } from '@kitstak/auth/route-responses';
 
-export interface FileAnswer {
-  readonly fileName: string;
-  readonly contentType: string;
-  readonly body: Uint8Array;
-  /** Show in the browser (a PDF preview) instead of saving. */
-  readonly inline?: boolean;
-}
-
 /** A file answer (a PDF), never cached, with a safe file name. */
 export function fileResponse(file: FileAnswer, headers: Record<string, string> = {}): NextResponse {
-  return new NextResponse(Buffer.from(file.body), {
-    status: 200,
-    headers: {
-      'Content-Type': file.contentType,
-      'Content-Disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${safeFileName(file.fileName)}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      ...headers,
-    },
-  });
+  return sharedFileResponse(file, { headers });
 }
 
 /** A file download route (an invoice PDF): the same session, plan gate and rights checks as `apiRoute`. */
@@ -208,7 +195,7 @@ function assertSafeUpload(request: Request): void {
   if (!isAllowedOrigin(request)) throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
-/** The uploaded form. Read after the plan gate and before the org scope and the role check. */
+/** The uploaded form. Read after the role and right check, so a refused person's body is never read. */
 async function uploadedForm(request: Request): Promise<FormData> {
   try {
     return await request.formData();
@@ -232,8 +219,8 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
       guard: assertSafeUpload,
       write: () => true,
       authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
-      prepare: () => uploadedForm(request),
-      handler: (args, access, form) => handler({ ...args, access, form }),
+      // Not in `prepare`, which runs before Ledger's role check. The scope holds no connection open.
+      handler: async (args, access) => handler({ ...args, access, form: await uploadedForm(request) }),
       respond: (data): NextResponse => NextResponse.json({ data: data ?? null }),
       fail: (error) => errorResponse(error),
     });
