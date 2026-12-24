@@ -44,28 +44,8 @@ export const GET = fileRoute<{ file: string }>(
       hideMoney: searchParams.get('money') === '0' || flag(searchParams, 'noMoney'),
     };
     if (file === 'everything.zip') {
-      const files = await exportEverything(ctx, filters);
-      const note = [
-        'KitStak Pulse export',
-        `Workspace: ${ctx.orgSlug}`,
-        `Made: ${new Date().toISOString()}`,
-        filters.from || filters.to
-          ? `Dates: ${filters.from ?? 'the start'} to ${filters.to ?? 'today'}`
-          : 'Dates: everything',
-        '',
-        'Each file has the same columns as its import template, so you can fix a file and import it back.',
-        ...files.map(
-          (entry) => `${entry.fileName}: ${entry.rowCount} rows${entry.cut ? ' (cut at 200,000 rows)' : ''}`,
-        ),
-        files.length === 0 ? 'There were no rows to export.' : '',
-      ].join('\r\n');
-      return zipResponse(
-        exportFileName('everything', ctx.orgSlug, filters.from, filters.to).replace(/\.csv$/, '.zip'),
-        [
-          { name: 'READ ME.txt', content: note },
-          ...files.map((entry) => ({ name: entry.fileName, content: entry.csv })),
-        ],
-      );
+      const zip = await exportEverything(ctx, filters);
+      return zipResponse(zip.fileName, zip.body);
     }
     if (file === 'audit.csv') {
       const rows: string[][] = [];

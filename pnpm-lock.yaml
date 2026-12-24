@@ -1120,6 +1120,9 @@ importers:
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../../packages/entitlements
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events

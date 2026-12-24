@@ -47,6 +47,7 @@ import {
   setMemberRole,
   updateSettings,
 } from './test-exports';
+import { readZipStream } from '@/test/read-zip';
 import * as domain from './test-exports';
 import { ruleSentence } from '@/features/alerts/rule-kinds';
 import { STREAM_IDS } from '@/lib/streams';
@@ -750,10 +751,13 @@ describe.skipIf(!ready)('pulse domain (database)', () => {
           for (const header of headersOf(file.csv))
             if (moneyHeader.test(header)) leaks.push(`${stream}.csv has the column ${header}`);
         }
-        for (const file of await domain.exportEverything(who, {})) {
-          for (const header of headersOf(file.csv))
-            if (moneyHeader.test(header))
-              leaks.push(`everything.zip ${file.fileName} has the column ${header}`);
+        const { files } = await readZipStream((await domain.exportEverything(who, {})).body);
+        expect(files.size).toBeGreaterThan(5);
+        expect([...files.keys()].some((name) => name.includes('labor'))).toBe(false);
+        for (const [name, text] of files) {
+          if (!name.endsWith('.csv')) continue;
+          for (const header of headersOf(text))
+            if (moneyHeader.test(header)) leaks.push(`everything.zip ${name} has the column ${header}`);
         }
       }
       // The check itself works: the same files for the owner do carry those columns.

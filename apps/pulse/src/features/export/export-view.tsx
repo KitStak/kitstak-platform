@@ -6,7 +6,7 @@
  */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarRange, Download, FileArchive, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { CalendarRange, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { Button, IsoDatePicker, Select, Skeleton, Switch } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { Panel } from '@/components/layout/page';
@@ -21,6 +21,7 @@ import { useClients, useJobTypes, useSites } from '@/lib/hooks/use-data';
 import { addMonths, endOfMonth, startOfMonth } from '@/lib/profit/calendar';
 import { routes } from '@/lib/routes';
 import { STREAMS, STREAM_GROUP_LABELS, type StreamGroup, type StreamId } from '@/lib/streams';
+import { ExportEverythingLink } from './export-everything-link';
 
 const GROUPS: readonly StreamGroup[] = ['setup', 'daily', 'money'];
 const ANY = '__any__';
@@ -272,20 +273,16 @@ export function ExportView({
                 </Button>
               ) : null}
             </div>
-            <a
+            <ExportEverythingLink
               href={badRange ? undefined : fileLinks.exportEverything(filters)}
-              aria-disabled={badRange}
-              download
-              data-testid="export-everything"
               className={cn(
                 linkClass,
                 'h-9 border-transparent bg-primary px-4 text-primary-fg hover:border-transparent hover:bg-primary-hover',
                 badRange && 'pointer-events-none opacity-50',
               )}
             >
-              <FileArchive aria-hidden className="size-4" />
               Download everything (zip)
-            </a>
+            </ExportEverythingLink>
           </div>
         </div>
       </Panel>
