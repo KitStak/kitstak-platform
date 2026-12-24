@@ -1,8 +1,21 @@
 /**
- * File attachments (item files, update attachments, files columns). Bytes live in the object
- * store (`@/server/storage`) keyed by opaque ids — user-supplied names never reach storage.
+ * File attachments (item files, update attachments, files columns). The file itself is kept by the
+ * shared documents service, `@kitstak/documents`, as app `crm`. `crm.files` is the CRM record of what
+ * it is attached to, under the same id, written in the same transaction, and it decides who may read
+ * the file. A file uploaded before CRM 0013 has a `storageKey` and is read from the object store.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { cutText } from '@kitstak/contracts/cut-text';
+import {
+  DocumentRefusedError,
+  MAX_DOCUMENT_BYTES,
+  UNKNOWN_TYPE,
+  downloadHeaders,
+  readDocument,
+  removeDocuments,
+  storeDocument,
+  type DocumentOwner,
+  type DocumentRecord,
+} from '@kitstak/documents';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { files, updates } from '@/server/db/schema';
 import { env } from '@/server/env';
@@ -37,16 +50,25 @@ const ALLOWED_MIME = new Set([
   'video/mp4',
   'audio/mpeg',
 ]);
-/** Types that are safe to render inline in the browser. SVG/HTML are never inline. */
-const INLINE_MIME = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/pdf',
-  'video/mp4',
-  'audio/mpeg',
+/** Office files from before 2007. The service cannot tell them from their bytes, so they are always a download. */
+const OLD_OFFICE_MIME = new Set([
+  'application/msword',
+  'application/vnd.ms-excel',
+  'application/vnd.ms-powerpoint',
 ]);
+/** What the bytes may turn out to be. Phones send QuickTime and M4A files under the MP4 and MP3 names. */
+const STORED_TYPES = [
+  ...[...ALLOWED_MIME].filter((mime) => !OLD_OFFICE_MIME.has(mime)),
+  'video/quicktime',
+  'audio/mp4',
+  UNKNOWN_TYPE,
+];
+/** The service's policy, plus what a picture or video opened in its own tab needs to draw itself. */
+const VIEW_POLICY =
+  "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox";
+
+const filesOf = (ctx: ServiceContext): DocumentOwner => ({ orgId: ctx.orgId, app: 'crm' });
+const recordOf = (itemId: string): DocumentRecord => ({ ownerType: 'item', ownerId: itemId });
 
 const SIGNATURES: Record<string, (bytes: Uint8Array) => boolean> = {
   'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
@@ -88,10 +110,7 @@ export function storagePath(storageKey: string): string {
 /** Strip path separators and control characters from a display file name. */
 export function sanitizeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? 'file';
-  const cleaned = base
-    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '')
-    .trim()
-    .slice(0, 200);
+  const cleaned = cutText(base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '').trim(), 200);
   return cleaned.length > 0 ? cleaned : 'file';
 }
 
@@ -140,27 +159,33 @@ export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promi
     size: bytes.byteLength,
     bytes,
   });
-  const storageKey = `${ctx.orgId}/${randomUUID()}`;
-  assertStorageKey(storageKey);
-  await objectStore().put(storageKey, bytes, mime);
   try {
     return await inTransaction(ctx, async (tx) => {
-      // Read again and locked: the item may have moved to another board while the content was stored.
+      // Read again and locked: the item may have moved to another board while the file was read.
       const { board } = await requireItem(tx, item.id, 'write', { forUpdate: true });
+      const file = await storeDocument(tx.db, filesOf(tx), {
+        purpose: 'attachment',
+        record: recordOf(item.id),
+        name: sanitizeFileName(input.file.name),
+        bytes,
+        declaredType: mime,
+        uploadedBy: tx.userId,
+        policy: { maxBytes: Math.min(env.MAX_UPLOAD_BYTES, MAX_DOCUMENT_BYTES), types: STORED_TYPES },
+      });
       const [row] = await tx.db
         .insert(files)
         .values({
+          id: file.id,
           orgId: tx.orgId,
           boardId: board.id,
           itemId: item.id,
           updateId: input.updateId ?? null,
           columnKey: input.columnKey ?? null,
           uploadedBy: tx.userId,
-          name: sanitizeFileName(input.file.name),
-          mime,
-          size: bytes.byteLength,
-          storageKey,
-          checksum: createHash('sha256').update(bytes).digest('hex'),
+          name: file.name,
+          mime: OLD_OFFICE_MIME.has(mime) ? mime : file.contentType,
+          size: file.sizeBytes,
+          checksum: file.sha256,
         })
         .returning();
       if (!row) throw new Error('File insert returned no row');
@@ -180,8 +205,17 @@ export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promi
       return toFileDto(row);
     });
   } catch (error) {
-    await objectStore().delete(storageKey);
-    throw error;
+    if (!(error instanceof DocumentRefusedError)) throw error;
+    if (error.reason === 'too_large') throw new PayloadTooLargeError(MAX_DOCUMENT_BYTES);
+    throw new ValidationError([
+      {
+        path: 'file',
+        message:
+          error.reason === 'name'
+            ? 'Give the file a name and try again'
+            : 'The file content does not match its type',
+      },
+    ]);
   }
 }
 
@@ -223,6 +257,24 @@ async function requireFile(ctx: ServiceContext, fileId: string): Promise<FileRow
   return row;
 }
 
+interface FileContent {
+  readonly name: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly bytes: Uint8Array;
+}
+
+async function readStored(ctx: ServiceContext, row: FileRow): Promise<FileContent | null> {
+  return row.itemId ? readDocument(ctx.db, filesOf(ctx), row.id, recordOf(row.itemId)) : null;
+}
+
+/** A file uploaded before the documents service. */
+async function readObject(row: FileRow, storageKey: string): Promise<FileContent | null> {
+  assertStorageKey(storageKey);
+  const bytes = await objectStore().get(storageKey);
+  return bytes && { name: row.name, contentType: row.mime, sizeBytes: bytes.byteLength, bytes };
+}
+
 export interface FileDownload {
   readonly body: Uint8Array;
   readonly headers: Record<string, string>;
@@ -234,21 +286,13 @@ export async function readFileForDownload(
   forceDownload: boolean,
 ): Promise<FileDownload> {
   const row = await requireFile(ctx, fileId);
-  assertStorageKey(row.storageKey);
-  const body = await objectStore().get(row.storageKey);
-  if (!body) throw new NotFoundError('File', 'The file content is no longer available');
-  const inline = !forceDownload && INLINE_MIME.has(row.mime);
-  const encoded = encodeURIComponent(row.name);
+  const file = row.storageKey === null ? await readStored(ctx, row) : await readObject(row, row.storageKey);
+  if (!file) throw new NotFoundError('File', 'The file content is no longer available');
   return {
-    body,
+    body: file.bytes,
     headers: {
-      'Content-Type': inline ? row.mime : 'application/octet-stream',
-      'Content-Length': String(body.byteLength),
-      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${row.name.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encoded}`,
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy':
-        "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-      'Cache-Control': 'private, max-age=300',
+      ...downloadHeaders(file, { inline: !forceDownload }),
+      'Content-Security-Policy': VIEW_POLICY,
     },
   };
 }
@@ -266,6 +310,8 @@ export async function deleteFile(ctx: ServiceContext, fileId: string): Promise<{
       throw new NotFoundError('File');
     }
     await tx.db.update(files).set({ deletedAt: new Date() }).where(eq(files.id, fileId));
+    if (row.storageKey === null && row.itemId)
+      await removeDocuments(tx.db, filesOf(tx), recordOf(row.itemId), [row.id]);
     await logActivity(tx, {
       boardId: row.boardId,
       itemId: row.itemId,
