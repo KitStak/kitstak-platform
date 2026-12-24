@@ -49,6 +49,7 @@ import { routes } from '@/lib/routes';
 import type { SpaceDTO } from '@/lib/types';
 import { createSpaceAction, deleteSpaceAction, updateSpaceAction } from '@/server/actions/spaces';
 import { useShell } from '@/features/shell/shell-context';
+import { ExportEverythingLink } from './export-everything-link';
 
 interface SpaceDraft {
   readonly id?: string;
@@ -349,15 +350,14 @@ export function WorkspaceSection({
               ZIP of spreadsheet files. Uploaded files are listed by name, not included. This also works when
               your plan is view only.
             </p>
-            {/* A plain link, so the browser saves the file. It is a read, so view only allows it. */}
-            <a
+            {/* A read, so view only allows it. */}
+            <ExportEverythingLink
               href="/api/v1/export/everything.zip"
-              download
-              data-testid="export-everything"
+              icon={<Download aria-hidden className="size-4" />}
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <Download aria-hidden className="size-4" /> Export everything
-            </a>
+              Export everything
+            </ExportEverythingLink>
           </div>
         </Panel>
       ) : null}

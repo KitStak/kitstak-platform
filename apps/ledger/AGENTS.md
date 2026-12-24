@@ -149,7 +149,7 @@ Phase 10: polish and proof (SPEC 13). Reports list and filters (`features/report
 `/import/opening` (`domain/opening.ts`, migration `0013_ledger_opening.sql`): opening date, trial balance (no AR or AP rows), open invoices and
 bills checked against the old books' totals to the cent, then Finish closes Before Ledger for good. Every stream in the import center
 (`server/csv/doc-streams.ts`, `domain/doc-import.ts`: invoices, bills, expenses, payroll runs plus the 4 opening streams; all or nothing;
-a second run is unchanged) and Export everything as one zip (`/api/v1/export/everything.zip`, `lib/zip.ts`). Settings General (name, address,
+a second run is unchanged) and Export everything as one zip (`/api/v1/export/everything.zip`, streamed through `@kitstak/export-archive`). Settings General (name, address,
 remit text, time zone, working days, PDF footer, logo through `/api/v1/attachments?for=logo`) in `domain/general-settings.ts`; Sample data
 load and clear in `domain/sample.ts`. Seed step 3 (`seed/opening.ts`); `pnpm db:seed <slug> --fresh` stops after setup (flow 11 uses it on
 `ledger-only`). Flow 11 `e2e/migration.spec.ts`, flow 15 `e2e/axe.spec.ts` (WCAG 2.1 A and AA, no serious or critical issue on 13 screens).

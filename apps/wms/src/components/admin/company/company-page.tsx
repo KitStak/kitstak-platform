@@ -44,6 +44,7 @@ import type { CompanySettings } from '@/server/repositories/company';
 import { EntityChangeLogDrawer, NO_PERMISSION, usePagePerms } from '../admin-shared';
 import { NumberField, SelectField, TextInput, YesNoField } from '../form-controls';
 import { useShell } from '@/components/layout/shell-context';
+import { ExportEverythingLink } from './export-everything-link';
 import { MailSection } from './mail-section';
 import { companyNames } from './company-names';
 
@@ -580,18 +581,17 @@ export function CompanyPage({ canExportEverything = false }: { readonly canExpor
         title="Company settings"
         actions={
           <>
-            {/* A plain link to a GET: it also works while the plan is view only (T-26). The page
+            {/* A GET: it also works while the plan is view only (T-26). The page
                 asks the route's own rule (`mayExportEverything`), and the route checks it again. */}
             {canExportEverything ? (
-              <a
+              <ExportEverythingLink
                 href="/api/exports/everything.zip"
-                download
+                icon={<Download className="h-4 w-4" aria-hidden />}
                 className={buttonVariants({ variant: 'secondary' })}
                 title="Download every record of this warehouse as CSV files in one ZIP"
               >
-                <Download className="h-4 w-4" aria-hidden />
                 Export everything
-              </a>
+              </ExportEverythingLink>
             ) : null}
             <Button variant="secondary" onClick={() => setLog(true)}>
               <History className="h-4 w-4" aria-hidden />

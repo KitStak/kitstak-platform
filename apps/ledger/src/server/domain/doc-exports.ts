@@ -4,6 +4,11 @@
  * unchanged), open invoices and open bills for a move to other books, the journal, bank lines and
  * the audit log. "Download everything" puts every file this person may see into one ZIP.
  * Each export leaves out what the reader may not see and writes `export.run`.
+ *
+ * The ZIP is a stream (F-138): each file is read, deflated into the archive and let go before the
+ * next is read, so the archive never sits in memory and the answer is not held to the 4.5 MB a
+ * serverless function may send as one buffer. Reading stops at a time and a size limit;
+ * README.txt, the last entry, says which files are in the ZIP.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -12,7 +17,8 @@ import { scoped } from '@/server/db/scope';
 import { DomainError } from '@/server/errors';
 import { centsCsv } from '@/lib/calc/report-math';
 import { exportFileName, toCsv, type CsvCell } from '@/lib/csv/write';
-import { buildZip } from '@/lib/zip';
+import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
+import { everythingReadme, type ReadmeFile } from '@/lib/export-readme';
 import type { LedgerRight } from '@/lib/permissions';
 import { DOC_STREAM_DEFS, type DocStream } from '@/server/csv/doc-streams';
 import { SETUP_STREAMS, STREAMS } from '@/server/csv/streams';
@@ -176,6 +182,10 @@ async function openInvoicesRows(ctx: DomainContext): Promise<Rows> {
   };
 }
 
+/**
+ * `vendor` is the name the vendor has today, because the import finds the vendor by it. The name the
+ * vendor had when the bill was approved or imported is the last column, which the import does not read.
+ */
 async function billsRows(ctx: DomainContext): Promise<Rows> {
   const result = await db.execute<{
     ref: string;
@@ -187,8 +197,9 @@ async function billsRows(ctx: DomainContext): Promise<Rows> {
     description: string;
     amount: string;
     customer: string | null;
+    vendor_at_approval: string | null;
   }>(
-    sql`select coalesce(b.number, b.id::text) as ref, v.name as vendor, b.vendor_ref, b.bill_date::text as bill_date, b.due_date::text as due_date, a.number as account, l.description,
+    sql`select coalesce(b.number, b.id::text) as ref, v.name as vendor, b.vendor_name as vendor_at_approval, b.vendor_ref, b.bill_date::text as bill_date, b.due_date::text as due_date, a.number as account, l.description,
                l.amount_cents::text as amount, c.code as customer
           from ledger.bills b
           join core.vendors v on v.id = b.vendor_id
@@ -199,7 +210,7 @@ async function billsRows(ctx: DomainContext): Promise<Rows> {
          order by b.bill_date, b.number, l.position`,
   );
   return {
-    headers: cols('bills'),
+    headers: [...cols('bills'), 'vendor_at_approval'],
     rows: result.rows.map((row) => [
       row.ref,
       row.vendor,
@@ -210,6 +221,7 @@ async function billsRows(ctx: DomainContext): Promise<Rows> {
       row.description,
       centsCsv(row.amount),
       row.customer ?? '',
+      row.vendor_at_approval ?? '',
     ]),
   };
 }
@@ -444,33 +456,102 @@ export const exportBookFile = scoped(async function exportBookFile(
   return { fileName: out.fileName, csv: out.csv };
 });
 
-/** Every file this person may see, setup lists and books, in one ZIP. */
+/** Plain ZIP holds 4 GB per archive: stop well before. */
+export const EXPORT_MAX_BYTES = 3_500_000_000;
+/** The route may run for 300 seconds: stop reading at 240 so the archive always closes properly. */
+export const EXPORT_MAX_MS = 240_000;
+/** A file is handed to the archive in pieces of this many characters. */
+const PIECE = 1 << 16;
+
+const encoder = new TextEncoder();
+
+export interface ExportEverythingOptions {
+  /** Tests pass short limits. */
+  readonly maxMs?: number;
+  readonly maxBytes?: number;
+}
+
+/**
+ * Every file this person may see, setup lists and books, in one ZIP.
+ *
+ * The right, the list of files and the activity row all happen before the first byte, so a refusal
+ * is still a plain 403 and an export is on record even when the download is cancelled.
+ */
 export const exportEverything = scoped(async function exportEverything(
   ctx: DomainContext,
-): Promise<{ fileName: string; body: Uint8Array; files: readonly string[] }> {
+  options: ExportEverythingOptions = {},
+): Promise<{ fileName: string; body: ReadableStream<Uint8Array>; files: readonly string[] }> {
+  // The limit counts from here: what is read before the first byte takes time too.
+  const deadline = Date.now() + (options.maxMs ?? EXPORT_MAX_MS);
   await requireRight(ctx, 'export:run');
   const access = await ledgerAccessFor(ctx);
   const may = (right: LedgerRight): boolean => mayLedger(ctx, access, right);
-  const entries: { name: string; data: string }[] = [];
+  const plan: { readonly name: string; readonly read: () => Promise<string> }[] = [];
   for (const stream of SETUP_STREAMS) {
     if (!may(STREAM_READ_RIGHT[stream])) continue;
-    const file = await exportSetupStream(ctx, stream);
-    entries.push({ name: STREAMS[stream].file, data: `﻿${file.csv.replace(/^﻿/, '')}` });
+    plan.push({ name: STREAMS[stream].file, read: async () => (await exportSetupStream(ctx, stream)).csv });
   }
   for (const item of BOOK_EXPORTS) {
     if (!may(item.right)) continue;
-    const file = await oneFile(ctx, item);
-    entries.push({ name: item.file, data: `﻿${file.csv.replace(/^﻿/, '')}` });
+    plan.push({ name: item.file, read: async () => (await oneFile(ctx, item)).csv });
   }
+  const files = plan.map((entry) => entry.name);
   await logActivity(db, ctx, {
     verb: 'export.run',
     entityType: 'export',
-    meta: { stream: 'everything', files: entries.map((entry) => entry.name) },
+    meta: { stream: 'everything', files },
   });
-  const day = new Date().toISOString().slice(0, 10);
-  return {
-    fileName: `ledger-${ctx.orgSlug}-${day}.zip`,
-    body: buildZip(entries),
-    files: entries.map((entry) => entry.name),
+  const madeAt = new Date();
+  const maxBytes = options.maxBytes ?? EXPORT_MAX_BYTES;
+
+  const writeArchive = async (sink: ZipSink): Promise<void> => {
+    const zip = new ZipStream(sink, madeAt);
+    const done: ReadmeFile[] = [];
+    for (const entry of plan) {
+      // A file is read whole, so the limits are looked at between files.
+      if (done.length > 0 && (Date.now() > deadline || zip.bytesWritten > maxBytes)) {
+        done.push({ name: entry.name, state: 'skipped' });
+        continue;
+      }
+      let csv: string;
+      try {
+        csv = `﻿${(await entry.read()).replace(/^﻿/, '')}`;
+      } catch (error) {
+        // The answer has begun, so an error can only be told inside the archive. Go on with the rest.
+        console.error('[ledger] export everything: a file could not be read', {
+          orgId: ctx.orgId,
+          file: entry.name,
+          error,
+        });
+        done.push({ name: entry.name, state: 'failed' });
+        continue;
+      }
+      await zip.file(entry.name, async (push) => {
+        let at = 0;
+        while (at < csv.length) {
+          let end = Math.min(csv.length, at + PIECE);
+          // Never split a pair of surrogates between two pieces.
+          const code = csv.charCodeAt(end - 1);
+          if (end < csv.length && code >= 0xd800 && code <= 0xdbff) end -= 1;
+          await push(encoder.encode(csv.slice(at, end)));
+          at = end;
+        }
+      });
+      done.push({ name: entry.name, state: 'complete' });
+    }
+    // The last entry, because it reports how the reading went.
+    await zip.text('README.txt', everythingReadme({ orgName: ctx.orgSlug, madeAt, files: done }));
+    await zip.end(done.every((file) => file.state === 'complete'));
   };
+
+  // Started here, inside the workspace scope: every later read of the stream keeps that scope.
+  const body = streamFromSink(async (sink) => {
+    try {
+      await writeArchive(sink);
+    } catch (error) {
+      console.error('[ledger] export everything stopped', { orgId: ctx.orgId, error });
+      throw error;
+    }
+  });
+  return { fileName: `ledger-${ctx.orgSlug}-${madeAt.toISOString().slice(0, 10)}.zip`, body, files };
 });

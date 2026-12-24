@@ -2,8 +2,8 @@
 
 /**
  * Right sheet (BUILD_PLAN F4.2) at 35 / 45 / 60 % width with a sticky footer.
- * When `dirty`, every close path — X, Esc, overlay click, in-app navigation and
- * reload — asks "You have unsaved changes!… No / Leave" first.
+ * When `dirty`, every close path — X, Esc, overlay click, `useDrawerClose` (a form's Cancel),
+ * in-app navigation and reload — asks "You have unsaved changes!… No / Leave" first.
  * On open, focus lands on the first form field in the body (`[data-autofocus]` wins) so
  * the user can type immediately; with no field it falls back to Radix's default.
  */
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { useBeforeUnload, useNavigationGuard } from '@/lib/use-unsaved-changes';
 import { overlayClass } from './dialog';
 import { UnsavedChangesDialog } from './unsaved-changes';
+import { useDialogFocus } from './use-dialog-focus';
 
 export type DrawerWidth = 35 | 45 | 60;
 
@@ -77,6 +78,18 @@ export function escapeBelongsToInnerControl(event: Pick<KeyboardEvent, 'target' 
   return target.closest(OPEN_POPUP_OWNER) !== null;
 }
 
+const DrawerCloseContext = React.createContext<(() => void) | null>(null);
+
+/**
+ * Closes the drawer around this component the way its × does: with unsaved changes it asks first.
+ * For the Cancel button of a form inside a `dirty` drawer.
+ */
+export function useDrawerClose(): () => void {
+  const close = React.useContext(DrawerCloseContext);
+  if (!close) throw new Error('useDrawerClose needs a Drawer around it');
+  return close;
+}
+
 export function Drawer({
   open,
   onOpenChange,
@@ -95,6 +108,15 @@ export function Drawer({
   const guarded = open && dirty;
   useBeforeUnload(guarded);
   const nav = useNavigationGuard(guarded);
+  const { probe, ...focus } = useDialogFocus({
+    onOpenAutoFocus: (event) => {
+      const field = firstFormField(bodyRef.current);
+      event.preventDefault();
+      // No form field: focus the panel itself, so a mouse-opened drawer shows no focus box on the ×.
+      if (field) field.focus();
+      else (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+    },
+  });
 
   const requestOpenChange = (next: boolean) => {
     if (!next && dirty) {
@@ -135,14 +157,9 @@ export function Drawer({
             onEscapeKeyDown={(event) => {
               if (escapeBelongsToInnerControl(event)) event.preventDefault();
             }}
-            onOpenAutoFocus={(event) => {
-              const field = firstFormField(bodyRef.current);
-              event.preventDefault();
-              // No form field: focus the panel itself, so a mouse-opened drawer shows no focus box on the ×.
-              if (field) field.focus();
-              else (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
-            }}
+            {...focus}
           >
+            {probe}
             <div className="flex shrink-0 items-start gap-3 border-b border-border px-5 py-4">
               <div className="min-w-0 flex-1">
                 <DialogPrimitive.Title className="text-md font-semibold leading-6 text-foreground">
@@ -170,7 +187,9 @@ export function Drawer({
                 bodyClassName,
               )}
             >
-              {children}
+              <DrawerCloseContext.Provider value={() => requestOpenChange(false)}>
+                {children}
+              </DrawerCloseContext.Provider>
             </div>
             {footer ? (
               <div className="sticky bottom-0 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 shadow-[0_-1px_2px_rgba(16,24,40,0.04)]">
