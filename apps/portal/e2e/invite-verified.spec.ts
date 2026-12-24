@@ -14,6 +14,7 @@ import {
   sql,
   trialAccount,
   verifyEmail,
+  whenReady,
 } from './support';
 
 /**
@@ -101,7 +102,7 @@ test.describe('invited people and email addresses', () => {
     await memberPage.goto(link);
     await expect(memberPage.getByTestId('invite-org-name')).toBeVisible({ timeout: 90_000 });
     await context.clearCookies();
-    await memberPage.getByTestId('invite-name').fill(member.name);
+    await (await whenReady(memberPage.getByTestId('invite-name'))).fill(member.name);
     await memberPage.getByTestId('invite-set-password').click();
     await memberPage.getByTestId('invite-password').fill(member.password);
     await memberPage.getByTestId('invite-accept').click();

@@ -131,7 +131,12 @@ test.describe('admin center', () => {
     const row = page.getByTestId('token-row').filter({ hasText: name });
     await expect(row).toContainText('Active');
     await row.getByRole('button', { name: `Revoke ${name}` }).click();
+    // The page shows "Revoked" before the server has answered. The audit log has the event only after.
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === 'DELETE' && response.url().includes('/admin/api-tokens/'),
+    );
     await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke token' }).click();
+    expect((await saved).ok()).toBe(true);
     // Revoked tokens are hidden by default, shown dimmed behind the toggle.
     await expect(row).toHaveCount(0);
     await page.getByTestId('tokens-show-inactive').click();
