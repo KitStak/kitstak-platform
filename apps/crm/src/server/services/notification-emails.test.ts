@@ -27,7 +27,7 @@ const row = (over: Partial<Parameters<typeof lineFor>[0]> = {}): Parameters<type
   actor_id: '33333333-3333-4333-8333-333333333333',
   actor_name: 'Mike Lunsford',
   payload: { columnTitle: 'Owner' },
-  read_at: null,
+  read: false,
   created_at: new Date('2026-11-27T15:00:00Z'),
   ...over,
 });
@@ -56,11 +56,7 @@ describe('emailsKind', () => {
 
 describe('sortRows', () => {
   it('sets aside read rows and switched off events', () => {
-    const result = sortRows(
-      [row(), row({ read_at: new Date() }), row({ kind: 'reaction' })],
-      person,
-      prefs(),
-    );
+    const result = sortRows([row(), row({ read: true }), row({ kind: 'reaction' })], person, prefs());
     expect(result.send).toHaveLength(1);
     expect(result.settle).toHaveLength(2);
   });
@@ -77,7 +73,7 @@ describe('sortRows', () => {
     });
     const read = row({
       kind: 'automation',
-      read_at: new Date(),
+      read: true,
       payload: { email: { subject: 'A', body: 'B' } },
     });
     const plain = row({ kind: 'automation', payload: { message: 'Won' } });
@@ -241,12 +237,16 @@ describe('deliverNotificationEmails', () => {
             },
           ],
         })
+        // What the person already read in the inbox: nothing.
+        .mockResolvedValueOnce({ rows: [] })
         .mockImplementation(async () => {
           updates.push('handled');
           return { rows: [] };
         }),
     };
-    fakeDb.execute.mockResolvedValueOnce({ rows: [{ org_id: 'org-1', user_id: 'user-1' }] });
+    fakeDb.execute.mockResolvedValueOnce({
+      rows: [{ org_id: crypto.randomUUID(), user_id: crypto.randomUUID() }],
+    });
     fakeDb.transaction.mockImplementation(async (run: (executor: typeof tx) => unknown) => run(tx));
     const send = vi.fn<(message: MailMessage) => Promise<SendResult>>(async () => ({
       ok: true,
