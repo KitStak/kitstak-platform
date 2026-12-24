@@ -49,6 +49,12 @@ async function paletteFor(page: Page, word: string) {
   return page.getByTestId('palette-item');
 }
 
+/**
+ * What a person sees of something on the Portal home. While that page streams in, React can keep the
+ * streamed copy hidden beside the one on screen for a moment. Two copies on screen still fail the check.
+ */
+const onScreen = (page: Page, testId: string) => page.getByTestId(testId).filter({ visible: true });
+
 test.beforeEach(() => resetShots());
 
 test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock screen in Ledger and a locked Ledger in Portal, CRM and the switcher', async ({
@@ -91,7 +97,7 @@ test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock scr
     const portal = await maya.newPage();
     await portal.goto(`${PORTAL_URL}/`);
     await expect(portal.locator('[data-testid^="tile-"]').first()).toBeVisible();
-    await expect(portal.getByTestId('tile-crm')).toBeVisible();
+    await expect(onScreen(portal, 'tile-crm')).toBeVisible();
     await expect(portal.getByTestId('tile-ledger')).toHaveCount(0);
     await expect(portal.getByTestId('home-money')).toHaveCount(0);
     await expectNoPageScroll(portal);
@@ -112,7 +118,7 @@ test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock scr
     // The kitstak owner on the same Portal does see Ledger, open, so the checks above can fail.
     const control = await admin.newPage();
     await control.goto(`${PORTAL_URL}/`);
-    await expect(control.getByTestId('tile-ledger')).toBeVisible();
+    await expect(onScreen(control, 'tile-ledger')).toBeVisible();
     const adminPalette = await paletteFor(control, 'ledger');
     const openItem = adminPalette.filter({ hasText: 'Open Ledger' });
     await expect(openItem).toHaveCount(1);
