@@ -10,18 +10,18 @@ export const TOTAL_INVENTORY_GRID_KEY = 'inventory-total';
 export const ALL_WAREHOUSES_LABEL = 'All Warehouses';
 
 export const TOTAL_INVENTORY_FIELDS: readonly InventoryGridField[] = [
-  { field: 'undamagedAvailableQty', label: 'Available Undamaged UOM Quantity', type: 'number' },
-  { field: 'availableQty', label: 'Available UOM Quantity', type: 'number' },
+  { field: 'undamagedAvailableQty', label: 'Available undamaged UOM quantity', type: 'number' },
+  { field: 'availableQty', label: 'Available UOM quantity', type: 'number' },
   { field: 'client', label: 'Client', type: 'enum', dynamicOptions: 'client', filterAlias: 'clientId' },
-  { field: 'damagedQty', label: 'Damaged Quantity', type: 'number' },
-  { field: 'kitType', label: 'Kit Type', type: 'enum', options: KIT_TYPES, allowEmpty: true },
-  { field: 'openSoQty', label: 'Open SO Qty', type: 'number' },
-  { field: 'productGroup', label: 'Product Group', type: 'text' },
-  { field: 'productName', label: 'Product Name', type: 'text' },
-  { field: 'productType', label: 'Product Type', type: 'text' },
+  { field: 'damagedQty', label: 'Damaged quantity', type: 'number' },
+  { field: 'kitType', label: 'Kit type', type: 'enum', options: KIT_TYPES, allowEmpty: true },
+  { field: 'openSoQty', label: 'Open SO qty', type: 'number' },
+  { field: 'productGroup', label: 'Product group', type: 'text' },
+  { field: 'productName', label: 'Product name', type: 'text' },
+  { field: 'productType', label: 'Product type', type: 'text' },
   { field: 'sku', label: 'SKU', type: 'text' },
-  { field: 'totalQty', label: 'Total Quantity', type: 'number' },
-  { field: 'undamagedQty', label: 'Undamaged Quantity', type: 'number' },
+  { field: 'totalQty', label: 'Total quantity', type: 'number' },
+  { field: 'undamagedQty', label: 'Undamaged quantity', type: 'number' },
   {
     field: 'warehouse',
     label: 'Warehouse',
@@ -75,10 +75,10 @@ export const TOTAL_INVENTORY_EXPORT_COLUMNS: readonly InventoryExportColumn[] = 
 /** Header `?` tips, so the numbers explain themselves (Logiwa only tips two columns). */
 export const TOTAL_INVENTORY_TIPS: Readonly<Record<string, string>> = {
   uomQty: "On-hand quantity in the product's primary (UOM) unit.",
-  availableQty: 'Total Quantity − Open SO Qty. Negative when open orders exceed stock.',
+  availableQty: 'Total quantity − Open SO qty. Negative when open orders exceed stock.',
   totalQty: 'Every on-hand unit in every status (Stock, Picked, Packed…), damaged included.',
   openSoQty: 'Units still to ship on open shipment orders (ordered − cancelled − shipped).',
-  undamagedQty: 'Total Quantity − Damaged Qty.',
-  undamagedAvailableQty: 'Undamaged Quantity − Open SO Qty.',
+  undamagedQty: 'Total quantity − Damaged qty.',
+  undamagedAvailableQty: 'Undamaged quantity − Open SO qty.',
   damagedQty: 'Units carrying a damage reason.',
 };

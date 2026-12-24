@@ -113,14 +113,14 @@ export function buildKitInventoryColumns(): ColumnDef<KitInventoryRow, unknown>[
     {
       id: 'name',
       accessorKey: 'name',
-      header: 'Product Name',
+      header: 'Product name',
       size: 220,
       cell: ({ getValue }) => text(getValue()),
     },
     // Capacity columns come right after the kit (visible at 1440 without scrolling); descriptive columns follow.
     qty(
       'requiredKittingQty',
-      'Required Kitting Quantity',
+      'Required kitting quantity',
       'max(0, pending order quantity − kit stock not allocated to orders).',
       (r) =>
         r.requiredKittingQty > 0
@@ -131,25 +131,25 @@ export function buildKitInventoryColumns(): ColumnDef<KitInventoryRow, unknown>[
     ),
     qty(
       'netKittingCapacity',
-      'Net Kitting Capacity',
+      'Net kitting capacity',
       "Kits you can build now: the smallest ⌊usable component qty ÷ BOM qty⌋ across the kit's components. Stock in count-locked or allocation-blocked locations is excluded.",
       (r) => (r.netKittingCapacity > 0 ? 'font-semibold text-success' : undefined),
     ),
-    qty('currentInventoryQty', 'Current Inventory Quantity', 'Undamaged kit stock on hand.'),
+    qty('currentInventoryQty', 'Current inventory quantity', 'Undamaged kit stock on hand.'),
     qty(
       'pendingOrderQty',
-      'Pending Order Quantity',
+      'Pending order quantity',
       'Kit units on open shipment orders that are not allocated yet.',
     ),
     qty(
       'totalInventoryCapacity',
-      'Total Inventory Capacity',
+      'Total inventory capacity',
       'Net kitting capacity + kit stock not allocated to orders.',
     ),
     {
       id: 'kitType',
       accessorKey: 'kitType',
-      header: 'Kit Type',
+      header: 'Kit type',
       size: 120,
       cell: ({ getValue }) => text(getValue()),
     },
@@ -163,21 +163,21 @@ export function buildKitInventoryColumns(): ColumnDef<KitInventoryRow, unknown>[
     {
       id: 'packType',
       accessorKey: 'packType',
-      header: 'Pack Type Name',
+      header: 'Pack type name',
       size: 120,
       cell: ({ getValue }) => text(getValue()),
     },
     {
       id: 'productType',
       accessorKey: 'productType',
-      header: 'Product Type',
+      header: 'Product type',
       size: 130,
       cell: ({ getValue }) => text(getValue()),
     },
     {
       id: 'productGroup',
       accessorKey: 'productGroup',
-      header: 'Product Group',
+      header: 'Product group',
       size: 130,
       cell: ({ getValue }) => text(getValue()),
     },

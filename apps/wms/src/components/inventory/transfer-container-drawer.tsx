@@ -369,13 +369,13 @@ function TransferContainerBody({
           ) : null}
           <dl className="mt-2 grid grid-cols-4 gap-x-4 gap-y-2">
             <Fact label="LP">{summary.lpLabel}</Fact>
-            <Fact label="Lot/Batch Num.">{summary.lotLabel}</Fact>
-            <Fact label="Pack Type">{summary.packTypeLabel}</Fact>
-            <Fact label="Pack Qty">{formatQty(summary.packQty)}</Fact>
+            <Fact label="Lot/batch num.">{summary.lotLabel}</Fact>
+            <Fact label="Pack type">{summary.packTypeLabel}</Fact>
+            <Fact label="Pack qty">{formatQty(summary.packQty)}</Fact>
             <Fact label="SKU">{summary.skuLabel}</Fact>
-            <Fact label="SKU Qty">{summary.skuCount}</Fact>
-            <Fact label="Expiry Date">{summary.expiryLabel}</Fact>
-            <Fact label="Production Date">{summary.productionLabel}</Fact>
+            <Fact label="SKU qty">{summary.skuCount}</Fact>
+            <Fact label="Expiry date">{summary.expiryLabel}</Fact>
+            <Fact label="Production date">{summary.productionLabel}</Fact>
           </dl>
           {summary.lines.length > 0 ? (
             <ul className="mt-3 max-h-40 divide-y divide-border overflow-auto rounded-md border border-border bg-surface text-xs">
