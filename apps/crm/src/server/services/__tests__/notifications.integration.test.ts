@@ -27,7 +27,7 @@ describe.skipIf(!available)('the CRM inbox (integration)', async () => {
   let elsewhere: TestOrg;
   let boardId: string;
   let itemId: string;
-  const readers = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9'];
+  const readers = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10'];
   const all = { limit: 50, filter: 'all' } as const;
 
   beforeAll(async () => {
@@ -124,6 +124,24 @@ describe.skipIf(!available)('the CRM inbox (integration)', async () => {
       cursor = page.nextCursor ?? undefined;
     } while (cursor && seen.length < 20);
     expect(seen.toSorted()).toEqual(['Five', 'Four', 'One', 'Three', 'Two']);
+  });
+
+  it('goes on from the same place when the last notice of a page was deleted', async () => {
+    const reader = await ctxFor(org, 'r10');
+    for (const preview of ['One', 'Two', 'Three', 'Four']) {
+      await tell('r10', preview);
+      await new Promise((done) => setTimeout(done, 5));
+    }
+    const first = await listNotifications(reader, { limit: 2, filter: 'all' });
+    expect(first.items.map((entry) => entry.payload.preview)).toEqual(['Four', 'Three']);
+    await deleteNotification(reader, first.items[1]!.id);
+    const next = await listNotifications(reader, {
+      limit: 2,
+      filter: 'all',
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(next.items.map((entry) => entry.payload.preview)).toEqual(['Two', 'One']);
+    expect(next.nextCursor).toBeNull();
   });
 
   it('marks read and unread, and says exactly which ones changed', async () => {
