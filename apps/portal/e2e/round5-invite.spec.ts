@@ -100,7 +100,7 @@ test.describe('round 5: joining a team needs no password', () => {
     await expect(matePage.getByTestId('invite-password')).toHaveCount(0);
     await expect(matePage.getByTestId('invite-no-password')).toContainText('No password needed.');
     await expect(matePage.getByTestId('invite-set-password')).toBeVisible();
-    await matePage.getByTestId('invite-name').fill(mate.name);
+    await (await whenReady(matePage.getByTestId('invite-name'))).fill(mate.name);
     await matePage.getByTestId('invite-accept').click();
     await onLauncher(matePage);
 
@@ -148,7 +148,7 @@ test.describe('round 5: joining a team needs no password', () => {
     const matePage = await context.newPage();
     await resetRateLimits();
     await matePage.goto(link);
-    await matePage.getByTestId('invite-name').fill(mate.name);
+    await (await whenReady(matePage.getByTestId('invite-name'))).fill(mate.name);
     await matePage.getByTestId('invite-set-password').click();
     // A weak password is refused like on signup.
     await matePage.getByTestId('invite-password').fill('short');
@@ -184,7 +184,7 @@ test.describe('round 5: an invite link without the emailed proof is not a dead e
       'We email a 6 digit code to that address.',
     );
     const asked = new Date();
-    await matePage.getByTestId('invite-email-code').click();
+    await (await whenReady(matePage.getByTestId('invite-email-code'))).click();
     await expect(matePage.getByTestId('invite-code-form')).toBeVisible({ timeout: 30_000 });
     await expect(matePage.getByTestId('invite-code-sent')).toContainText('We sent a 6 digit code to');
     const code = await newestCode(mate.email, 'sign_in', asked);
@@ -247,7 +247,7 @@ test.describe('round 5: an invite link without the emailed proof is not a dead e
     await matePage.goto(bare);
     await expect(matePage.getByTestId('invite-code-door')).toBeVisible({ timeout: 90_000 });
     const asked = new Date();
-    await matePage.getByTestId('invite-email-code').click();
+    await (await whenReady(matePage.getByTestId('invite-email-code'))).click();
     await expect(matePage.getByTestId('invite-code-form')).toBeVisible({ timeout: 30_000 });
     // Signed in already: no name is asked for.
     await expect(matePage.getByTestId('invite-name')).toHaveCount(0);
@@ -302,7 +302,7 @@ test.describe('round 5: an invite from the CRM goes through the one shared door'
     await resetRateLimits();
     await hirePage.goto(link);
     await expect(hirePage.getByTestId('invite-org-name')).toBeVisible({ timeout: 90_000 });
-    await hirePage.getByTestId('invite-name').fill(hire.name);
+    await (await whenReady(hirePage.getByTestId('invite-name'))).fill(hire.name);
     await hirePage.getByTestId('invite-accept').click();
     await onLauncher(hirePage);
     expect(await memberOf(hire.email, orgId)).toEqual([{ role: 'member', email_verified: true }]);
@@ -325,7 +325,7 @@ test.describe('round 5: an invite from the CRM goes through the one shared door'
     });
     await expect(secondPage.getByTestId('invite-code-door')).toBeVisible({ timeout: 90_000 });
     const codeAsked = new Date();
-    await secondPage.getByTestId('invite-email-code').click();
+    await (await whenReady(secondPage.getByTestId('invite-email-code'))).click();
     await expect(secondPage.getByTestId('invite-code-form')).toBeVisible({ timeout: 30_000 });
     await secondPage.getByTestId('invite-name').fill(second.name);
     await secondPage.getByTestId('invite-code').fill(await newestCode(second.email, 'sign_in', codeAsked));

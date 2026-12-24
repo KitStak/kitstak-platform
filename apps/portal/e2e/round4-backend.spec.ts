@@ -662,7 +662,7 @@ test.describe('round 4: invites', () => {
     });
     await expect(thiefPage.getByTestId('invite-accept')).toHaveCount(0);
     await resetRateLimits();
-    await thiefPage.getByTestId('invite-email-code').click();
+    await (await whenReady(thiefPage.getByTestId('invite-email-code'))).click();
     await expect(thiefPage.getByTestId('invite-code-form')).toBeVisible({ timeout: 30_000 });
     const mailed = await newestCode(bookkeeper.email, 'verify', new Date(Date.now() - 60_000));
     await thiefPage.getByTestId('invite-code').fill(mailed === '000000' ? '000001' : '000000');
@@ -700,7 +700,7 @@ test.describe('round 4: invites', () => {
     await expect(noLinkPage.getByTestId('invite-password')).toHaveCount(0);
     await expect(noLinkPage.getByTestId('invite-accept')).toHaveCount(0);
     // The code goes to the invited mailbox. A person who does not have it gets nowhere.
-    await noLinkPage.getByTestId('invite-email-code').click();
+    await (await whenReady(noLinkPage.getByTestId('invite-email-code'))).click();
     await expect(noLinkPage.getByTestId('invite-code-form')).toBeVisible({ timeout: 30_000 });
     const sent = await newestCode(bookkeeper.email, 'sign_in', new Date(Date.now() - 60_000));
     await noLinkPage.getByTestId('invite-name').fill('Not Riley');
