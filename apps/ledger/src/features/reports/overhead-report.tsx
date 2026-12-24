@@ -203,7 +203,11 @@ export async function OverheadReportPage({
           )}
         </Panel>
         <Panel title="Recurring bills still to come" bodyClassName="p-0">
-          {report.recurring.length === 0 ? (
+          {report.recurring === null ? (
+            <p className="p-4 text-sm text-fg-secondary">
+              Your Ledger role does not include recurring bills.
+            </p>
+          ) : report.recurring.length === 0 ? (
             <p className="p-4 text-sm text-fg-secondary">
               No recurring bills. Add the rent or insurance on{' '}
               <Link href={routes.recurringBills()} className="underline">

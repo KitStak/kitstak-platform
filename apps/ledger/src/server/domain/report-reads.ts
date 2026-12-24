@@ -22,6 +22,7 @@ import {
   type CashWeek,
 } from '@/lib/calc/report-math';
 import { ledgerAccessFor, requireRight } from './access';
+import { isPayable, PAYABLE_ACTIVITY, seesPayables } from './payables-view';
 import { visibleAuditTaskEvents } from './projects-tasks';
 import { logActivity } from './activity';
 import { orgToday } from './invoices';
@@ -102,6 +103,7 @@ export const generalLedger = scoped(async function generalLedger(
   filter: { readonly from?: string | null; readonly to?: string | null; readonly account?: string | null },
 ): Promise<GeneralLedger> {
   await requireRight(ctx, 'money:read');
+  const payables = await seesPayables(ctx);
   const today = await orgToday(ctx);
   const { from, to } = rangeOf(filter.from, filter.to, today, 30);
   const accountId = filter.account && isUuid(filter.account) ? filter.account : null;
@@ -120,12 +122,14 @@ export const generalLedger = scoped(async function generalLedger(
       entry_date: string;
       source_type: string;
       memo: string | null;
-      party: string | null;
+      customer: string | null;
+      vendor: string | null;
+      for_vendor: boolean;
       debit: string;
       credit: string;
     }>(
       sql`select l.account_id, a.number, a.name, e.id as entry_id, e.number as entry_number, l.entry_date::text, e.source_type, coalesce(l.memo, e.memo) as memo,
-                 coalesce(c.name, v.name) as party, l.debit_cents::text as debit, l.credit_cents::text as credit
+                 c.name as customer, v.name as vendor, l.vendor_id is not null as for_vendor, l.debit_cents::text as debit, l.credit_cents::text as credit
             from ledger.journal_lines l
             join ledger.journal_entries e on e.org_id = l.org_id and e.id = l.entry_id
             join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
@@ -174,8 +178,8 @@ export const generalLedger = scoped(async function generalLedger(
           entryNumber: row.entry_number,
           date: row.entry_date,
           sourceType: row.source_type,
-          memo: row.memo,
-          party: row.party,
+          memo: !payables && (row.for_vendor || isPayable(row.source_type)) ? null : row.memo,
+          party: row.customer ?? (payables ? row.vendor : null),
           debitCents: row.debit,
           creditCents: row.credit,
           balanceCents: balances[index]!.toString(),
@@ -699,6 +703,7 @@ export const auditLog = scoped(async function auditLog(
   limit = AUDIT_PAGE,
 ): Promise<AuditPage> {
   await requireRight(ctx, 'money:read');
+  const payables = (await seesPayables(ctx)) ? sql`` : sql`and not ${PAYABLE_ACTIVITY}`;
   const { from, to } = rangeOf(filter.from, filter.to, await orgToday(ctx), 30);
   const area = filter.area && (AUDIT_AREAS as readonly string[]).includes(filter.area) ? filter.area : null;
   const person = filter.person && isUuid(filter.person) ? filter.person : null;
@@ -725,11 +730,12 @@ export const auditLog = scoped(async function auditLog(
            ${area ? sql`and split_part(a.verb, '.', 1) = ${area}` : sql``}
            ${person ? sql`and a.actor_id = ${person}::uuid` : sql``}
            ${before ? sql`and a.created_at < ${before}::timestamptz` : sql``}
+           ${payables}
          order by a.created_at desc, a.id
          limit ${limit + 1}`,
   );
   const people = await db.execute<{ id: string; name: string }>(
-    sql`select distinct u.id, u.name from ledger.activity a join core."user" u on u.id = a.actor_id where a.org_id = ${ctx.orgId}::uuid order by u.name limit 200`,
+    sql`select distinct u.id, u.name from ledger.activity a join core."user" u on u.id = a.actor_id where a.org_id = ${ctx.orgId}::uuid ${payables} order by u.name limit 200`,
   );
   const more = result.rows.length > limit;
   const page = more ? result.rows.slice(0, limit) : result.rows;
