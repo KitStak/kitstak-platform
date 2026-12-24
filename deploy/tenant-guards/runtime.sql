@@ -204,6 +204,10 @@ BEGIN
       END IF;
       CONTINUE;
     END IF;
+    -- The table lock comes before any GRANT or REVOKE (F-227). A grant changes the table's pg_class
+    -- row without locking the table. An autovacuum that already holds the table then waits for that
+    -- row while CREATE POLICY waits for the table, and PostgreSQL ends this run as a deadlock.
+    EXECUTE format('LOCK TABLE ONLY %I.%I IN ACCESS EXCLUSIVE MODE',tbl.ns,tbl.t);
     IF tbl.ns='core' THEN
       IF tbl.t IN ('workflow_definitions','workflow_runs') THEN
         -- No shared grant or policy: an app's rules and their run log are reached only by that app,
