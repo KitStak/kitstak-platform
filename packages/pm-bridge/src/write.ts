@@ -7,7 +7,7 @@
 import { cutText } from '@kitstak/contracts/cut-text';
 import { publishSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
-import { authorize } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
 import { CRM_RECORD_NAME, crmRecordReaders, isCrmLinkType } from '@kitstak/db/crm-viewer';
 import { rankAfter } from '@kitstak/db/rank';
 import { BridgeError, projectViewer, projectAccess } from './access';
@@ -161,7 +161,7 @@ async function mayReadName(
         { orgId, itemId: link.id, userIds: [userId] },
         {
           parseOrgRole,
-          can: (who, permission) => authorize(who, permission, { orgId }, { entitlements: 'gated' }).allow,
+          can: (who, permission) => domainAccess('crm', who, permission, { orgId }).allow,
         },
       ),
     );
