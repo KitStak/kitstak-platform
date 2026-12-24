@@ -50,6 +50,7 @@ vi.mock('@/lib/permissions-client', () => ({
   useCan: () => ({ allowed: true }),
 }));
 
+import { WizardPills } from '@/components/ui/wizard/wizard-pills';
 import { GeneralStep, KitQtyInput, KitStep } from '@/components/work-orders/wizard/wo-wizard-steps';
 import { EMPTY_FORM, overBuildWarning, type WoForm } from '@/components/work-orders/wizard/wo-form';
 import type { KitDetail } from '@/components/work-orders/wo-client';
@@ -242,5 +243,46 @@ describe('kit quantity above what the components can build', () => {
     unmount();
     render(kitStep(1130, true));
     expect(screen.queryByText('More kits than the stock can build')).toBeNull();
+  });
+});
+
+describe('the step list names the current step (UX-01)', () => {
+  const current = () =>
+    [...document.querySelectorAll('nav[aria-label="Steps"] [aria-current="step"]')].map((e) => e.textContent);
+
+  it('follows the work order wizard, also while the step has an error', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkOrderWizard
+          open
+          onOpenChange={() => undefined}
+          mode="create"
+          prefill={{ warehouseId: 'wh-1', clientId: 'client-1', kitProductId: KIT.id, kitSku: KIT.sku }}
+        />
+      </QueryClientProvider>,
+    );
+    expect(current()).toEqual(['1.General']);
+    // No work order type yet: Next stays on General and marks it.
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(current()).toEqual(['1.General']);
+    await user.click(screen.getByRole('combobox', { name: /work order type/i }));
+    await user.click(await screen.findByRole('option', { name: /Work Order with Picking/ }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(current()).toEqual(['2.Kit']));
+  });
+
+  it('marks a current step that needs attention, and only that one', () => {
+    render(
+      <WizardPills
+        onSelect={() => undefined}
+        steps={[
+          { key: 'a', label: 'General', status: 'complete', current: false, clickable: true },
+          { key: 'b', label: 'Kit', status: 'attention', current: true, clickable: true },
+          { key: 'c', label: 'Other', status: 'attention', current: false, clickable: true },
+        ]}
+      />,
+    );
+    expect(current()).toEqual(['2.Kit']);
   });
 });

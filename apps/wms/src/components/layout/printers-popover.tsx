@@ -235,6 +235,7 @@ function StepPill({
 }) {
   return (
     <span
+      aria-current={active ? 'step' : undefined}
       className={`flex items-center gap-1.5 text-2xs ${active ? 'font-semibold text-foreground' : 'text-secondary'}`}
     >
       <span
