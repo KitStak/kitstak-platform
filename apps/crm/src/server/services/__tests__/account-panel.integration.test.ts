@@ -28,6 +28,7 @@ describe.skipIf(!available)('the account panel in the CRM (integration)', async 
   const { createBoard } = await import('../boards');
   const { createItem } = await import('../items');
   const { accountPanel } = await import('../entity-panel/account');
+  const { getCustomerLink } = await import('../wms-link');
   type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
   const installed = async (table: string) =>
@@ -208,6 +209,13 @@ describe.skipIf(!available)('the account panel in the CRM (integration)', async 
             ?.content?.rows?.map((r) => r.title)
             .sort(),
         ).toEqual(['OPEN work', 'PRIV work']);
+    });
+  });
+
+  it('counts the same open orders on the linked client card, without a deleted one', async () => {
+    await inWorld(async ({ tx }) => {
+      const ctx = { ...(await ctxFor(org, 'owner')), db: tx as unknown as ServiceContext['db'] };
+      expect((await getCustomerLink(ctx, accountId)).ops).toEqual({ openOrders: 2, onHandUnits: 1500 });
     });
   });
 

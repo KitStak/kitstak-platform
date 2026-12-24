@@ -6,6 +6,7 @@
  *
  * Runs with `pnpm --filter kitstak-pulse test:matrix` against DATABASE_URL.
  */
+import { randomUUID } from 'node:crypto';
 import * as vitest from 'vitest';
 import { vi } from 'vitest';
 import { switcherApps } from '@kitstak/ui/app-switcher';
@@ -18,6 +19,7 @@ import {
   expectedGate,
   expectedSwitcher,
   levelOf,
+  matrixPool,
   ownerContext,
   ownerDomainContext,
   switcherList,
@@ -124,9 +126,10 @@ const PROBE: Readonly<
 > = {
   crm: {
     targetType: 'crm_deal',
-    record: '00000000-0000-4000-8000-0000000000b8',
+    // Real deals (`seedDeals`): Pulse links a deal only when the person can open it in the CRM.
+    record: randomUUID(),
     column: 'crm_deal_id',
-    undoRecords: ['MATRIX-DEAL-A', 'MATRIX-DEAL-B'],
+    undoRecords: [randomUUID(), randomUUID()],
     refused: /^KitStak CRM is not active on your plan right now/,
   },
   wms: {
@@ -157,6 +160,34 @@ async function allOpen<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } finally {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', before);
+  }
+}
+
+/** The deals the CRM probe links, on a main deals board of the matrix workspace. They go with the org. */
+async function seedDeals(org: MatrixOrg): Promise<void> {
+  const pool = matrixPool();
+  const insert = async (text: string, values: readonly unknown[]): Promise<string> =>
+    (await pool.query<{ id: string }>(`${text} returning id`, [...values])).rows[0]!.id;
+  try {
+    const workspace = await insert(
+      `insert into crm.workspaces (org_id, name, position) values ($1, 'Matrix', 'a0')`,
+      [org.orgId],
+    );
+    const board = await insert(
+      `insert into crm.boards (org_id, workspace_id, name, kind, position) values ($1, $2, 'Matrix deals', 'deals', 'a0')`,
+      [org.orgId, workspace],
+    );
+    const group = await insert(
+      `insert into crm.groups (org_id, board_id, title, position) values ($1, $2, 'Open', 'a0')`,
+      [org.orgId, board],
+    );
+    for (const id of [PROBE.crm.record, ...PROBE.crm.undoRecords])
+      await insert(
+        `insert into crm.items (id, org_id, board_id, group_id, name, position) values ($1, $2, $3, $4, 'Matrix deal', 'a0')`,
+        [id, org.orgId, board, group],
+      );
+  } finally {
+    await pool.end();
   }
 }
 
@@ -393,6 +424,7 @@ await describeMatrix(vitest, {
   warehouse: true,
   checks,
   setup: async (org) => {
+    await seedDeals(org);
     // The jobs, their links and the saved job files are made with every app open, then the gate
     // goes back on.
     await allOpen(async () => {

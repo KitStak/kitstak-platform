@@ -83,14 +83,16 @@ the database, to prove what the screens say.
 
 Settings (all optional):
 
-| Variable                                                          | Default                          | Meaning                                                                                   |
-| :---------------------------------------------------------------- | :------------------------------- | :---------------------------------------------------------------------------------------- |
-| `E2E_BASE_URL`                                                    | `http://localhost:3300`          | The portal to test.                                                                       |
-| `E2E_DATABASE_URL`                                                | the local database from `DEV.md` | Where to read rows from.                                                                  |
-| `E2E_CRM_URL`, `E2E_WMS_URL`, `E2E_PROJECTS_URL`, `E2E_PULSE_URL` | the local ports                  | The other apps, for the integration spec.                                                 |
-| `E2E_CHROMIUM`                                                    | found by itself                  | A Chromium to use. The dev container ships one fixed build; the config finds it.          |
-| `E2E_ALLOW_ALL`                                                   | read from the page               | Set `0` or `1` to say whether the portal runs with the allow all switch (the tile check). |
-| `E2E_BILLING_OFF_URL`                                             | not set                          | A second portal started in production mode with no keys, for `billing-off.spec.ts`.       |
+| Variable                                                          | Default                          | Meaning                                                                                                                              |
+| :---------------------------------------------------------------- | :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| `E2E_BASE_URL`                                                    | `http://localhost:3300`          | The portal to test.                                                                                                                  |
+| `E2E_DATABASE_URL`                                                | the local database from `DEV.md` | Where to read rows from.                                                                                                             |
+| `E2E_CRM_URL`, `E2E_WMS_URL`, `E2E_PROJECTS_URL`, `E2E_PULSE_URL` | the local ports                  | The other apps, for the integration spec.                                                                                            |
+| `E2E_CHROMIUM`                                                    | found by itself                  | A Chromium to use. The dev container ships one fixed build; the config finds it.                                                     |
+| `E2E_ALLOW_ALL`                                                   | read from the page               | Set `0` or `1` to say whether the portal runs with the allow all switch (the tile check).                                            |
+| `E2E_BILLING_OFF_URL`                                             | not set                          | A second portal started in production mode with no keys, for `billing-off.spec.ts`.                                                  |
+| `E2E_SERVERS`                                                     | not set                          | `all` makes Playwright start every server itself, on `DATABASE_URL` (CI does this).                                                  |
+| `E2E_PART`                                                        | every spec                       | `portal`: only the specs that need just the Portal. `apps`: only the ones that open another app. The nightly runs both, as two jobs. |
 
 The suite runs with one worker. It clears the signup rate limit counters before each signup (5 signups per
 10 minutes is the real limit).

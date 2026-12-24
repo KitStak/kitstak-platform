@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Globe2, LayoutTemplate, Lock, Sparkles } from 'lucide-react';
+import { useGuardedDialog, useReportUnsaved } from '@kitstak/ui/primitives/unsaved-changes';
 import {
   Dialog,
   DialogBody,
@@ -74,29 +75,40 @@ export function CreateDashboardDialog({
   orgSlug,
   defaultWorkspaceId,
 }: CreateDashboardDialogProps) {
+  const router = useRouter();
+  const dialog = useGuardedDialog(onOpenChange, router.push);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" data-testid="create-dashboard-dialog">
-        {open ? (
-          <CreateFlow
-            orgSlug={orgSlug}
-            defaultWorkspaceId={defaultWorkspaceId}
-            onClose={() => onOpenChange(false)}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={dialog.onOpenChange}>
+        <DialogContent size="lg" data-testid="create-dashboard-dialog">
+          {open ? (
+            <CreateFlow
+              orgSlug={orgSlug}
+              defaultWorkspaceId={defaultWorkspaceId}
+              onCancel={dialog.cancel}
+              onUnsaved={dialog.onUnsaved}
+              onCreated={() => onOpenChange(false)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+      {dialog.guard}
+    </>
   );
 }
 
 function CreateFlow({
   orgSlug,
   defaultWorkspaceId,
-  onClose,
+  onCancel,
+  onUnsaved,
+  onCreated,
 }: {
   readonly orgSlug: string;
   readonly defaultWorkspaceId?: string | null;
-  readonly onClose: () => void;
+  readonly onCancel: () => void;
+  readonly onUnsaved: (unsaved: boolean) => void;
+  readonly onCreated: () => void;
 }) {
   const router = useRouter();
   const workspaces = useWorkspaces();
@@ -110,6 +122,14 @@ function CreateFlow({
   const [privacy, setPrivacy] = useState<'main' | 'private'>('main');
   const [boardIds, setBoardIds] = useState<string[]>([]);
   const [starter, setStarter] = useState<'blank' | 'sales'>('sales');
+  useReportUnsaved(
+    onUnsaved,
+    name.trim() !== '' ||
+      description.trim() !== '' ||
+      workspaceId !== (defaultWorkspaceId ?? undefined) ||
+      privacy !== 'main' ||
+      boardIds.length > 0,
+  );
   // Default to the first workspace that actually has boards (a brand-new empty workspace is a poor default).
   const withBoards = workspaces.data?.find((workspace) =>
     sources.data?.boards.some((board) => board.workspaceId === workspace.id),
@@ -134,7 +154,7 @@ function CreateFlow({
       {
         onSuccess: (dashboard) => {
           toast.success('Dashboard created', `${dashboard.name} is ready.`);
-          onClose();
+          onCreated();
           router.push(`/${orgSlug}/dashboards/${dashboard.id}${boardIds.length === 0 ? '?add=1' : ''}`);
         },
       },
@@ -273,7 +293,7 @@ function CreateFlow({
       <WizardFooter
         step={step}
         totalSteps={STEPS.length}
-        onCancel={onClose}
+        onCancel={onCancel}
         onBack={() => setStep(0)}
         onNext={() => {
           if (step === 0) {

@@ -576,6 +576,25 @@ export async function allowAllIsOn(page: Page): Promise<boolean> {
 }
 
 /**
+ * Waits until React has taken over the control, then gives it back. A page from a server that is
+ * still compiling shows its fields and buttons first: a press before that does nothing, and typed
+ * text is lost when React starts.
+ */
+export async function whenReady(control: Locator): Promise<Locator> {
+  await expect
+    .poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps$'))), {
+      timeout: 60_000,
+      message: 'the page never became interactive',
+    })
+    .toBe(true);
+  // React marks the control just before it finishes. Two frames later it has.
+  await control.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+  return control;
+}
+
+/**
  * A dev server that has just compiled a route can tell an open page to reload many times a second,
  * so no click lands. This drops those reload orders on the dev socket and passes everything else.
  * (The same guard the Pulse browser suite uses.) Only needed for pages on other apps' dev servers.

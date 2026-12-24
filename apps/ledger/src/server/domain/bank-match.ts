@@ -27,6 +27,7 @@ import { accountRecords, bankAccountHead, waitingPayments, type BankAccountHead 
 import { billPaymentRule, recordBillPaymentInTx } from './bill-payments';
 import { makeDepositInTx } from './deposits';
 import { postManualEntryInTx } from './journal';
+import { payableLabel, seesPayables } from './payables-view';
 import { recordPaymentInTx } from './payments';
 import { asDomainError } from './posting';
 import { checkAccount, systemAccountId } from './receivable-core';
@@ -168,11 +169,15 @@ async function confirmRecords(
   const ids = [...new Set(items.map((item) => item.id))];
   if (ids.length === 0 || ids.length !== items.length) throw invalid('Pick what this bank line is.');
   const rows = await accountRecords(tx, ctx, account, { ids, withMatched: true });
+  const payables = !rows.some((row) => row.matched) || (await seesPayables(ctx));
   const picked = items.map((item) => {
     const row = rows.find((candidate) => candidate.id === item.id && candidate.type === item.type);
     if (!row)
       throw invalid(`One of those records did not move money in or out of ${account.name}. Pick again.`);
-    if (row.matched) throw conflict(`${row.label} is already matched to another bank line.`);
+    if (row.matched)
+      throw conflict(
+        `${payableLabel(payables, row.type, row.label)} is already matched to another bank line.`,
+      );
     return { type: row.type, id: row.id, amountCents: row.amountCents };
   });
   await settle(tx, ctx, line, picked, who);

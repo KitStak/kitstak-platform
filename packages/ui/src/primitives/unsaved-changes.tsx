@@ -3,7 +3,7 @@
 /**
  * One question before half finished work is dropped (UX-01). While `dirty`, a reload or a closed
  * tab gets the browser's own prompt, a link inside the app asks first, and `leave` asks for a
- * Cancel button. The browser's Back button is not covered: the app router gives no way to stop it.
+ * Cancel button or for closing a dialog (`useGuardedDialog`). The browser's Back button is not covered: the app router gives no way to stop it.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from './dialog';
@@ -33,13 +33,22 @@ export function interceptableHref(
 export interface UnsavedChanges {
   /** Render this once on the page: the question. */
   readonly guard: ReactNode;
-  /** Go to a page, asking first when there are unsaved changes. For a Cancel button. */
-  readonly leave: (href: string) => void;
+  /**
+   * Go to a page, or do what drops the work, asking first when there are unsaved changes. For a
+   * Cancel button.
+   */
+  readonly leave: (to: string | (() => void)) => void;
+  /** The question is open. For a page that draws its own, with a way to save. */
+  readonly asking: boolean;
+  /** Answers it: keep editing. */
+  readonly stay: () => void;
+  /** Answers it: go, without saving. */
+  readonly discard: () => void;
 }
 
 /** `navigate` is the app router's `push`. */
 export function useUnsavedChanges(dirty: boolean, navigate: (href: string) => void): UnsavedChanges {
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ readonly to: string | (() => void) } | null>(null);
 
   useEffect(() => {
     if (!dirty) return;
@@ -58,7 +67,7 @@ export function useUnsavedChanges(dirty: boolean, navigate: (href: string) => vo
       if (!href) return;
       event.preventDefault();
       event.stopPropagation();
-      setPending(href);
+      setPending({ to: href });
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('click', onClick, true);
@@ -68,31 +77,76 @@ export function useUnsavedChanges(dirty: boolean, navigate: (href: string) => vo
     };
   }, [dirty]);
 
-  const leave = useCallback(
-    (href: string) => {
-      if (dirty) setPending(href);
-      else navigate(href);
-    },
-    [dirty, navigate],
+  const go = useCallback(
+    (to: string | (() => void)) => (typeof to === 'string' ? navigate(to) : to()),
+    [navigate],
   );
+  const leave = useCallback(
+    (to: string | (() => void)) => {
+      if (dirty) setPending({ to });
+      else go(to);
+    },
+    [dirty, go],
+  );
+  const stay = useCallback(() => setPending(null), []);
+  const discard = () => {
+    setPending(null);
+    if (pending) go(pending.to);
+  };
 
   return {
     leave,
+    asking: pending !== null,
+    stay,
+    discard,
     guard: (
       <ConfirmDialog
         open={pending !== null}
-        onOpenChange={(open) => (open ? undefined : setPending(null))}
+        onOpenChange={(open) => (open ? undefined : stay())}
         destructive
         title="Leave without saving?"
-        description="Your changes to this page haven’t been saved and will be lost."
+        description="Your changes haven’t been saved and will be lost."
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
-        onConfirm={() => {
-          const href = pending;
-          setPending(null);
-          if (href) navigate(href);
-        }}
+        onConfirm={discard}
       />
     ),
   };
+}
+
+export interface GuardedDialog extends UnsavedChanges {
+  /** For the dialog: Escape, a click outside and its close button ask first. */
+  readonly onOpenChange: (open: boolean) => void;
+  /** For the form's Cancel button: the same question. */
+  readonly cancel: () => void;
+  /** For the form inside, through `useReportUnsaved`. */
+  readonly onUnsaved: (unsaved: boolean) => void;
+}
+
+/**
+ * The same question for a form in a dialog. The dialog opens and closes outside its form, so the
+ * form reports its unsaved changes (`useReportUnsaved`). Render `guard` beside the dialog. After a
+ * save, close with your own `onOpenChange`: that never asks.
+ */
+export function useGuardedDialog(
+  onOpenChange: (open: boolean) => void,
+  navigate: (href: string) => void,
+): GuardedDialog {
+  const [unsaved, setUnsaved] = useState(false);
+  const changes = useUnsavedChanges(unsaved, navigate);
+  const cancel = () => changes.leave(() => onOpenChange(false));
+  return {
+    ...changes,
+    cancel,
+    onOpenChange: (open) => (open ? onOpenChange(true) : cancel()),
+    onUnsaved: setUnsaved,
+  };
+}
+
+/** Tells the dialog around this form whether it has unsaved changes, for as long as it is shown. */
+export function useReportUnsaved(onUnsaved: (unsaved: boolean) => void, unsaved: boolean): void {
+  useEffect(() => {
+    onUnsaved(unsaved);
+    return () => onUnsaved(false);
+  }, [onUnsaved, unsaved]);
 }

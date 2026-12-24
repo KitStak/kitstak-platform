@@ -22,6 +22,7 @@ import {
   trialAccount,
   expectPhase,
   type Person,
+  whenReady,
 } from './support';
 
 /**
@@ -133,7 +134,7 @@ test.describe('review round 5: signing in', () => {
 
     // By mouse: "Email me a code instead" puts the focus in the code field. Typing lands in it.
     await page.goto('/login');
-    await page.getByLabel('Work email').fill(person.email);
+    await (await whenReady(page.getByLabel('Work email'))).fill(person.email);
     await page.getByTestId('login-email-code').click();
     await expect(page.getByTestId('login-code-form')).toBeVisible();
     await expect(page.getByTestId('login-code')).toBeFocused();
@@ -169,7 +170,7 @@ test.describe('review round 5: signing in', () => {
     });
     const phonePage = await phone.newPage();
     await phonePage.goto('/login');
-    await phonePage.getByLabel('Work email').fill(person.email);
+    await (await whenReady(phonePage.getByLabel('Work email'))).fill(person.email);
     await phonePage.getByTestId('login-email-code').tap();
     await expect(phonePage.getByTestId('login-code-form')).toBeVisible();
     await phonePage.waitForTimeout(1_000);
@@ -200,7 +201,7 @@ test.describe('review round 5: signing in', () => {
     await expect(page.getByLabel('Work email')).toBeVisible();
 
     const errors = consoleErrors(page);
-    await page.getByLabel('Work email').fill(person.email);
+    await (await whenReady(page.getByLabel('Work email'))).fill(person.email);
     await page.getByLabel('Password', { exact: true }).fill(person.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL((url) => url.origin === APP_URLS.crm, { timeout: 120_000 });

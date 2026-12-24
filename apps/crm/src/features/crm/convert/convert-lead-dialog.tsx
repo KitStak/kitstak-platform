@@ -1,6 +1,8 @@
 'use client';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useGuardedDialog, useReportUnsaved } from '@kitstak/ui/primitives/unsaved-changes';
 import { Building2, CheckCircle2, Handshake, UserRound } from 'lucide-react';
 import {
   Badge,
@@ -106,24 +108,36 @@ export function amountError(raw: string): string | null {
 
 /** Lead → Account + Contact (+ Deal) conversion wizard with duplicate detection. */
 export function ConvertLeadDialog({ itemId, open, onOpenChange, onConverted }: ConvertLeadDialogProps) {
+  const router = useRouter();
+  const dialog = useGuardedDialog(onOpenChange, router.push);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" data-testid="crm-convert-dialog">
-        {open ? (
-          <ConvertBody itemId={itemId} onClose={() => onOpenChange(false)} onConverted={onConverted} />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={dialog.onOpenChange}>
+        <DialogContent size="lg" data-testid="crm-convert-dialog">
+          {open ? (
+            <ConvertBody
+              itemId={itemId}
+              onClose={dialog.cancel}
+              onUnsaved={dialog.onUnsaved}
+              onConverted={onConverted}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+      {dialog.guard}
+    </>
   );
 }
 
 function ConvertBody({
   itemId,
   onClose,
+  onUnsaved,
   onConverted,
 }: {
   readonly itemId: string;
   readonly onClose: () => void;
+  readonly onUnsaved: (unsaved: boolean) => void;
   readonly onConverted?: (result: ConversionResultDto) => void;
 }) {
   const preview = useConversionPreview(itemId);
@@ -164,6 +178,7 @@ function ConvertBody({
     <Wizard
       preview={data}
       onClose={onClose}
+      onUnsaved={onUnsaved}
       onConverted={(converted) => {
         setResult(converted);
         onConverted?.(converted);
@@ -175,14 +190,18 @@ function ConvertBody({
 function Wizard({
   preview,
   onClose,
+  onUnsaved,
   onConverted,
 }: {
   readonly preview: ConversionPreviewDto;
   readonly onClose: () => void;
+  readonly onUnsaved: (unsaved: boolean) => void;
   readonly onConverted: (result: ConversionResultDto) => void;
 }) {
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Draft>(() => initialDraft(preview));
+  const [opened] = useState<Draft>(() => initialDraft(preview));
+  const [draft, setDraft] = useState<Draft>(opened);
+  useReportUnsaved(onUnsaved, JSON.stringify(draft) !== JSON.stringify(opened));
   const [error, setError] = useState<string | null>(null);
   const convert = useConvertLead(preview.lead.id);
   // Synchronous guard: a double-click fires twice before React re-renders with isPending.

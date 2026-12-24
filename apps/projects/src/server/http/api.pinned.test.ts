@@ -476,3 +476,62 @@ describe('Projects corsPreflight and errorResponse', () => {
     expect(logged).toHaveBeenCalledWith('[projects] api error', 'plain string');
   });
 });
+
+/**
+ * The file answer of `apiFileRoute`, whole: the status, every header (a new or a missing one
+ * fails) and the exact bytes, for each kind of body. The one file Projects sends is
+ * "Export everything", named `projects-<slug>-<date>.zip`.
+ */
+describe('Projects file answers, byte for byte', () => {
+  const whole = async (response: Response) => ({
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    bytes: [...new Uint8Array(await response.arrayBuffer())],
+  });
+  const streamOf = (...chunks: number[][]) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new Uint8Array(chunk));
+        controller.close();
+      },
+    });
+  const ZIP = [80, 75, 3, 4, 0, 255, 239, 187, 191];
+  const UNSAFE = 'r\u00e9sum\u00e9 "final" \u{1F600}/..\\a;b\r\nX: 1';
+  const send = async (fileName: string, more: Record<string, unknown> = {}, cors = false) =>
+    whole(
+      await apiFileRoute(
+        async () => ({ fileName, contentType: 'application/zip', body: new Uint8Array(ZIP), ...more }),
+        { permission: 'core.org.read', cors },
+      )(call('GET', cors ? { origin: SIBLING } : {}), NO_ROUTE),
+    );
+  const answer = (name: string, more: { bytes?: number[]; cors?: Record<string, string> } = {}) => ({
+    status: 200,
+    headers: {
+      ...more.cors,
+      'cache-control': 'no-store',
+      'content-disposition': `attachment; filename="${name}"`,
+      'content-type': 'application/zip',
+      'x-content-type-options': 'nosniff',
+    },
+    bytes: more.bytes ?? ZIP,
+  });
+
+  it('sends bytes, text and a stream as they are, with these four headers', async () => {
+    const name = 'projects-acme_1-2026-05-01.zip';
+    expect(await send(name)).toEqual(answer(name));
+    const slice = new Uint8Array([9, 80, 75, 9]).subarray(1, 3);
+    expect(await send(name, { body: slice })).toEqual(answer(name, { bytes: [80, 75] }));
+    expect(await send(name, { body: '\u20ac' })).toEqual(answer(name, { bytes: [0xe2, 0x82, 0xac] }));
+    expect(await send(name, { body: streamOf([1, 2], [3]) })).toEqual(answer(name, { bytes: [1, 2, 3] }));
+  });
+
+  it('turns every run of unsafe characters into one dash', async () => {
+    expect(await send(`projects-${UNSAFE}-2026-05-01.zip`)).toEqual(
+      answer('projects-r-sum-final-..-a-b-X-1-2026-05-01.zip'),
+    );
+  });
+
+  it('adds the CORS headers of a cors route for a trusted sibling', async () => {
+    expect(await send('projects-acme.zip', {}, true)).toEqual(answer('projects-acme.zip', { cors: CORS }));
+  });
+});

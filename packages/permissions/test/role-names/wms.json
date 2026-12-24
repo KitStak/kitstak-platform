@@ -1,5 +1,12 @@
 [
   {
+    "file": "apps/wms/src/server/auth/permissions.ts",
+    "compares": "roleKeys.includes(",
+    "count": 1,
+    "kind": "mapping",
+    "why": "Turns the current grant into the one older role name the profile carries. It gives no permission."
+  },
+  {
     "file": "apps/wms/src/server/domain/jobs.ts",
     "compares": ".role === 'admin'",
     "count": 1,
@@ -12,6 +19,13 @@
     "count": 1,
     "kind": "member",
     "why": "The people offered for a count: an admin works in every warehouse. Their right to count is read from their permissions."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/counts-assignees.ts",
+    "compares": "userType !== 'Client'",
+    "count": 1,
+    "kind": "member",
+    "why": "The people offered for a count: a person of a client is never one of them."
   },
   {
     "file": "apps/wms/src/server/repositories/locations-shared.ts",
@@ -49,6 +63,20 @@
     "why": "Whether the member being changed is given the Admin role."
   },
   {
+    "file": "apps/wms/src/server/repositories/users.ts",
+    "compares": "roleKeys.includes(",
+    "count": 4,
+    "kind": "rule",
+    "why": "Three turn the roles given into the one older role name of the profile. The fourth is the rule that only an admin may give the Admin role."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/users.ts",
+    "compares": "roleKeys.every(",
+    "count": 1,
+    "kind": "mapping",
+    "why": "The same older role name, for a person who may only look."
+  },
+  {
     "file": "apps/wms/src/server/repositories/warehouses.ts",
     "compares": ".role !== 'admin'",
     "count": 1,
@@ -61,5 +89,19 @@
     "count": 1,
     "kind": "member",
     "why": "The people offered for a wave: an admin works in every warehouse."
+  },
+  {
+    "file": "apps/wms/src/server/repositories/wave-rules-options.ts",
+    "compares": "userType !== 'Client'",
+    "count": 1,
+    "kind": "member",
+    "why": "The people offered for a wave: a person of a client is never one of them."
+  },
+  {
+    "file": "apps/wms/src/server/tenancy/starter-seed.ts",
+    "compares": "roleKeys.includes(",
+    "count": 1,
+    "kind": "seed",
+    "why": "A last check that the person the starter data is written for is the warehouse administrator."
   }
 ]
