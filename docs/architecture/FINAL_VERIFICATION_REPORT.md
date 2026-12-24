@@ -5,8 +5,8 @@ Every claim points to its entry in [`VERIFICATION.md`](VERIFICATION.md) or to it
 [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md).
 
 The directive accepts the initiative only when every requirement is verified or has a limitation the owner accepted, so
-it is **not declared complete**. 34 of 182 requirements are not verified, and nothing merged from December 22 to 24 has been
-deployed.
+it is **not declared complete**. 34 of 182 requirements are not verified, and production still runs
+`4d9fb3f7` (#444, December 22). Nothing merged after it has been deployed.
 
 ## 1. Executive summary
 
@@ -86,7 +86,7 @@ round two that can be undone are listed for the owner in [`OWNER_REVIEW.md`](OWN
 ## 6. Deficiencies removed
 
 The audit named findings AF-01 to AF-90. The matrix links each finding to its row, so a finding is closed when its row is
-verified. The fix list ([`MASTER_FIX_LIST.md`](../MASTER_FIX_LIST.md)) holds 231 items: 24 closed, 193 need a retest, 14 open. "Need a
+verified. The fix list ([`MASTER_FIX_LIST.md`](../MASTER_FIX_LIST.md)) holds 232 items: 24 closed, 193 need a retest, 15 open. "Need a
 retest" means the fix is merged and nobody has tried it on the live site yet.
 
 ## 7. Screenshots
@@ -279,6 +279,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 **Risks**
 
 - Production is behind `main` by everything named here. The first release carries many migrations at once.
+- Production has a fault that this work did not cause and does not fix: the wave rule task of the WMS scheduler runs into its time limit in one warehouse, every three minutes (F-232, open, cause not proven).
 - Ledger lists every CRM account without the board rule of the CRM (AZ-03, OR-125).
 - Two invites at the same moment can pass the seat limit (DB-05).
 - Limits of single rows are written next to them in V-053 and in the matrix.
@@ -288,7 +289,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 An agent started fresh, that built none of it, read every row proposed for round two on `aed80aeb` against its wording,
 the tests and CI logs. It refused four rows and asked for a stated limit on nineteen. The four, and three more the
 coordinator held back, stay open. A second agent read some rows again, refused DYN-19 and accepted it after more tests
-(#697). The limits of both are in V-053. They ran no tests and looked at nothing on production. Rows verified before round two carry the reviewer named in their own entry. **No person has reviewed the
+(#697). The limits of both are in V-053. They ran no tests and looked at nothing on production. The coordinator read only the deployment list and the error log of Vercel (December 24). Rows verified before round two carry the reviewer named in their own entry. **No person has reviewed the
 evidence yet.** ADR-019 asks for the owner's approval of the release as a whole.
 
 ## 24. Revision
