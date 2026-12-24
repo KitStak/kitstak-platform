@@ -444,9 +444,9 @@ Where a choice below was taken, it was the option that can be undone, and it sta
 | OR-143 | One right for linking a Pulse job to a program from both apps. Recommended: `pricing:manage`                                                                                                     | F-186   |
 | OR-144 | Whether the CRM network allow list also covers CRM data that other apps show                                                                                                                     | #563    |
 | OR-145 | A project made from a won deal takes the name of the deal, so everyone who can open the project reads it. Left as it is, because that is what the recipe is for                                  | F-195   |
-| OR-146 | The work did not follow the order of figure 9 of the brief step by step (`VERIFICATION.md` V-054). Accept the order as it was, or leave the row partial                                          | PROC-04 |
+| OR-146 | Whether the build order, which did not follow figure 9 of the brief step by step, is accepted. **Answered on December 24, 2026: accepted as it was** (ADR-030)                                   | PROC-04 |
 
-OR-07, OR-106, OR-109, OR-117, OR-120 to OR-125, OR-133, OR-134, OR-137 to OR-140, OR-143 to OR-146 stay with the owner as written
+OR-07, OR-106, OR-109, OR-117, OR-120 to OR-125, OR-133, OR-134, OR-137 to OR-140, OR-143 to OR-145 stay with the owner as written
 above. OR-120 to OR-126 each take something away from people who have it today, so no option was taken.
 
 **Release steps added by round two**

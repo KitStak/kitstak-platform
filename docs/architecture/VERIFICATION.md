@@ -50,12 +50,6 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   An owner step: the tenant guard script on production.
 - **PROC-01, PROC-05.** Each waits for a person: the owner on ADR-008, and someone who opens the 15 vendor links of
   `REFERENCE_INTELLIGENCE.md`.
-- **PROC-04.** A reviewer compared the merge dates with figure 9 of the brief. The audit, the roadmap (#214) and the design
-  documents (#226 to #229, #231 to #233) merged on December 11, before the code of T-06 to T-14. Shared permissions,
-  entities, capabilities and events merged before most of the app consolidation of December 23. Not in the order of the
-  figure: capabilities (#308) before the entity code, events (#387) and the configuration checks (#410 to #421) before
-  the shared services were done, and some Projects features (#385, #440 to #442) in between. OR-146 asks the owner to
-  accept that.
 - **CORE-14, MAINT-03, MAINT-06, MAINT-07.** #544, #553, #557, #577, #580, #649, #650 and #673. `app-readers.test.ts`,
   `route-responses.test.ts`, `api-client.test.ts` (`packages/contracts`), `api-error.test.ts` and the pinned tests of
   each app. The rest is code that still answers or decides by hand, named in the matrix rows. Nothing blocks it.
@@ -165,6 +159,11 @@ DYN-19, ACC-09, PROC-04 and a sample of the rest on `a9966607`. It confirmed DYN
   Warehouse of a customer in Ledger and Pulse, Financials and Profit of a customer in Projects, Purchasing of a
   vendor in Ledger and Crew, and Payables of a vendor in the WMS and Crew. The WMS product, vendor and facility panels are
   tested on stubbed reads.
+- **PROC-04.** A reviewer compared the merge dates with figure 9 of the brief. The audit, the roadmap (#214) and the design
+  documents (#226 to #229, #231 to #233) merged on December 11, before the code of T-06 to T-14. Shared permissions,
+  entities, capabilities and events merged before most of the app consolidation of December 23. Not in the order of the
+  figure: capabilities (#308) before the entity code, events (#387) and the configuration checks (#410 to #421) before
+  the shared services were done, and some Projects features (#385, #440 to #442) in between. The owner accepted the order as it was on December 24, 2026 (ADR-030).
 - **PROC-03, PROC-06.** #599. `deploy/records.test.mjs` reads `packages/README.md` against the code and the sixteen
   deliverables against the brief. PROC-03 is held for whole packages, not for each export inside one.
 
