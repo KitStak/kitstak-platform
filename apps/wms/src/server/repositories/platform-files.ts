@@ -18,6 +18,7 @@ import { attachments, backgroundTasks, entityNotes, files, importBatches, users 
 import { MAX_UPLOAD_BYTES, type FileRecord, type FileStore } from '@/server/files';
 // Leaf map, not the registry: the registry imports every module's handler (see permissions.ts).
 import { IMPORT_PERMISSIONS } from '@/server/imports/permissions';
+import { importUploaderFor } from '@/server/imports/visibility';
 import { entityRefSchema, idSchema } from './platform-common';
 import { canOnEntity, findEntity, getEntityDef, requireEntity } from './platform-entities';
 
@@ -122,13 +123,16 @@ async function canReadOwned(db: AppDb, auth: AuthContext, file: FileRecord): Pro
   if (type === 'import_batch') {
     const batch = (
       await db
-        .select({ key: importBatches.importKey })
+        .select({ key: importBatches.importKey, uploadedBy: importBatches.uploadedBy })
         .from(importBatches)
         .where(eq(importBatches.id, id))
         .limit(1)
     )[0];
     const permission = batch ? IMPORT_PERMISSIONS[batch.key] : undefined;
-    return permission !== undefined && can(auth, permission);
+    if (!batch || permission === undefined || !can(auth, permission)) return false;
+    // The rows that failed are in this file, so it follows the import history (F-229).
+    const uploader = await importUploaderFor(db, auth, permission);
+    return uploader === null || batch.uploadedBy === uploader;
   }
   if (!getEntityDef(type)) return false;
   await requireEntity(db, auth, type, id, 'view');
