@@ -42,7 +42,7 @@ const CF_FIELD_TYPE: Readonly<Record<string, WoGridFieldType>> = {
 /** "textBox2" -> "Custom Field Text Box 2" (used until the slot has a configured name). */
 export function defaultCustomFieldLabel(slot: CustomFieldSlot): string {
   const match = /^(textBox|dropDown|date|toggle)(\d)$/.exec(slot);
-  return match ? `Custom Field ${CF_TYPE_LABEL[match[1] ?? ''] ?? ''} ${match[2]}` : slot;
+  return match ? `Custom field ${CF_TYPE_LABEL[match[1] ?? '']?.toLowerCase() ?? ''} ${match[2]}` : slot;
 }
 
 export const customFieldKey = (slot: CustomFieldSlot): string => `cf_${slot}`;
@@ -61,26 +61,26 @@ export const CUSTOM_FIELD_GRID_FIELDS: readonly WoGridField[] = CUSTOM_FIELD_SLO
 export const WORK_ORDER_GRID_FIELDS: readonly WoGridField[] = [
   { field: 'clientName', label: 'Client', type: 'enum' },
   { field: 'code', label: 'Code', type: 'text' },
-  { field: 'createdAt', label: 'Created Date', type: 'date' },
+  { field: 'createdAt', label: 'Created date', type: 'date' },
   ...CUSTOM_FIELD_GRID_FIELDS,
-  { field: 'jobCode', label: 'Job Code', type: 'text' },
+  { field: 'jobCode', label: 'Job code', type: 'text' },
   {
     field: 'processedSku',
     label: 'Processed SKU',
     type: 'text',
     description: 'Kit or component SKU used by the work order',
   },
-  { field: 'requestedQty', label: 'Requested Quantity', type: 'number' },
+  { field: 'requestedQty', label: 'Requested quantity', type: 'number' },
   { field: 'kitSku', label: 'SKU', type: 'text' },
   { field: 'tags', label: 'Tag', type: 'text' },
   { field: 'warehouseCode', label: 'Warehouse', type: 'enum' },
-  { field: 'actualFinishAt', label: 'Work Order Actual Finish Date', type: 'date' },
-  { field: 'actualStartAt', label: 'Work Order Actual Start Date', type: 'date' },
-  { field: 'cancelledAt', label: 'Work Order Cancellation Date', type: 'date' },
-  { field: 'plannedFinishAt', label: 'Work Order Planned Finish Date', type: 'date' },
-  { field: 'plannedStartAt', label: 'Work Order Planned Start Date', type: 'date' },
-  { field: 'status', label: 'Work Order Status', type: 'enum', options: WORK_ORDER_STATUSES },
-  { field: 'type', label: 'Work Order Type', type: 'enum', options: WORK_ORDER_TYPES, allowEmpty: true },
+  { field: 'actualFinishAt', label: 'Work order actual finish date', type: 'date' },
+  { field: 'actualStartAt', label: 'Work order actual start date', type: 'date' },
+  { field: 'cancelledAt', label: 'Work order cancellation date', type: 'date' },
+  { field: 'plannedFinishAt', label: 'Work order planned finish date', type: 'date' },
+  { field: 'plannedStartAt', label: 'Work order planned start date', type: 'date' },
+  { field: 'status', label: 'Work order status', type: 'enum', options: WORK_ORDER_STATUSES },
+  { field: 'type', label: 'Work order type', type: 'enum', options: WORK_ORDER_TYPES, allowEmpty: true },
 ];
 
 /** Sortable fields (grid column id = sort field). */

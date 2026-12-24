@@ -140,7 +140,7 @@ function Body({
                       />
                     </th>
                     <th scope="col" className="px-3 py-2">
-                      {countType === 'Location' ? 'Location' : 'Product Code'}
+                      {countType === 'Location' ? 'Location' : 'Product code'}
                     </th>
                     <th scope="col" className="px-3 py-2">
                       Why
@@ -197,7 +197,7 @@ function Body({
         </div>
       </DialogBody>
       <DialogFooter>
-        <span className="mr-auto text-xs text-secondary">The plan is saved as an AI Count Plan.</span>
+        <span className="mr-auto text-xs text-secondary">The plan is saved as an AI count plan.</span>
         <Button variant="secondary" onClick={() => onOpenChange(false)}>
           Cancel
         </Button>

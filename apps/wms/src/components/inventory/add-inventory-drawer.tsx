@@ -71,7 +71,7 @@ export function addInventorySchema(opts: { reasonRequired: boolean; product: Pro
       if (!v.locationId) need('locationId', 'Location is required');
       if (!v.clientId) need('clientId', 'Client is required');
       if (!v.productId) need('productId', 'Product is required');
-      if (!v.packType) need('packType', 'Pack Type is required');
+      if (!v.packType) need('packType', 'Pack type is required');
       if (opts.reasonRequired && !v.reasonId)
         need('reasonId', 'Adjustment Reason is required by this warehouse');
       const qtyError = qtyIssue(v.qty, { requiredMessage: 'Quantity to Add is required' });
@@ -328,7 +328,7 @@ function AddInventoryForm({
           </FormField>
           <FormField
             name="lpId"
-            label="LP Number"
+            label="LP number"
             description="Optional. The LP is placed in the location if it has none."
           >
             {(c) => (
@@ -368,7 +368,7 @@ function AddInventoryForm({
               />
             )}
           </FormField>
-          <FormField name="packType" label="Pack Type" required>
+          <FormField name="packType" label="Pack type" required>
             {(c) => (
               <Combobox
                 id={c.id}
@@ -383,7 +383,7 @@ function AddInventoryForm({
               />
             )}
           </FormField>
-          <FormField name="reasonId" label="Adjustment Reason" required={reasonRequired}>
+          <FormField name="reasonId" label="Adjustment reason" required={reasonRequired}>
             {(c) => (
               <Combobox
                 id={c.id}
@@ -397,7 +397,7 @@ function AddInventoryForm({
               />
             )}
           </FormField>
-          <FormField name="damageReason" label="Damage Reason" description="Leave empty for sellable stock.">
+          <FormField name="damageReason" label="Damage reason" description="Leave empty for sellable stock.">
             {(c) => (
               <Combobox
                 id={c.id}
@@ -413,7 +413,7 @@ function AddInventoryForm({
           </FormField>
           <FormField
             name="qty"
-            label="Quantity to Add"
+            label="Quantity to add"
             required
             description={
               isLargeQty(values.qty)
@@ -438,7 +438,7 @@ function AddInventoryForm({
             )}
           </FormField>
           {product?.trackLot ? (
-            <FormField name="lotNumber" label="Lot/Batch Number" required>
+            <FormField name="lotNumber" label="Lot/batch number" required>
               {(c) => (
                 <TextField
                   id={c.id}
@@ -455,7 +455,7 @@ function AddInventoryForm({
             </FormField>
           ) : null}
           {product?.trackExpiry ? (
-            <FormField name="expiryDate" label="Expiry Date" required>
+            <FormField name="expiryDate" label="Expiry date" required>
               {(c) => (
                 <DatePicker
                   id={c.id}
@@ -470,7 +470,7 @@ function AddInventoryForm({
             </FormField>
           ) : null}
           {product?.trackProductionDate ? (
-            <FormField name="productionDate" label="Production Date" required>
+            <FormField name="productionDate" label="Production date" required>
               {(c) => (
                 <DatePicker
                   id={c.id}
