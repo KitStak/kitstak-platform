@@ -1,6 +1,7 @@
 /**
- * Attachment download/preview. Access is checked on every read. The documents service owns the
- * headers: pictures, PDF, video and sound are shown in place, everything else downloads.
+ * Attachment download/preview. Access is checked on every read, and the file always comes from here,
+ * never from a storage address (F-217). The documents service owns the headers: pictures, PDF, video
+ * and sound are shown in place, everything else downloads.
  */
 import { downloadHeaders } from '@kitstak/documents';
 import { runRequest } from '@kitstak/db/request-pool';
@@ -22,9 +23,9 @@ export const GET = runRequest(async (request: Request, { params }: { params: Pro
     if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to open this file.');
     const { id } = await params;
     const file = await readAttachment(toDomainContext(context), id);
-    if (file.redirectUrl) return NextResponse.redirect(file.redirectUrl, 302);
     const inline = new URL(request.url).searchParams.get('download') !== '1';
-    return new NextResponse(new Uint8Array(file.bytes ?? []), {
+    const body = file.body instanceof ReadableStream ? file.body : new Uint8Array(file.body);
+    return new NextResponse(body, {
       headers: { ...downloadHeaders(file, { inline }), 'Content-Security-Policy': VIEW_POLICY },
     });
   } catch (error) {

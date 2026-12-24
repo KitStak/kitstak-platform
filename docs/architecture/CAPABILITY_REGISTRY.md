@@ -963,7 +963,7 @@ reads it: Portal counts the documents of an organization from that table through
 comment files, the export and the catalog link read the record and did not change. What did change:
 
 - Bytes are never written to `pm.attachments` or to the public Blob store again. A file already in the public store
-  keeps opening from there until the owner step brings it in.
+  is read from there by the server, after the access check, until the owner step brings it in (F-217).
 - The type is read from the bytes. Projects keeps every kind of file, so the service gained `UNKNOWN_TYPE`: a policy
   that lists it also keeps bytes the service does not know, always as a download. It also learned AVIF, MP4,
   QuickTime, WebM, MP3, M4A and WAV.
