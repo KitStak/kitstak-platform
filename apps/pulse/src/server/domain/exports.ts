@@ -12,6 +12,7 @@
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
+import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { forbidden, invalid } from '@/server/errors';
@@ -24,6 +25,7 @@ import {
 } from '@/lib/csv/streams';
 import { streamToCsv } from '@/lib/csv/template';
 import { exportFileName } from '@/lib/csv/write';
+import { everythingReadme, type ReadmeFile } from '@/lib/export-readme';
 import { STREAMS, STREAM_IDS, isStreamId, streamInfo, type StreamId } from '@/lib/streams';
 import { rows, type DomainContext } from './_shared';
 import { requirePulse } from './access';
@@ -343,13 +345,19 @@ export interface ExportFile {
   readonly withMoney: boolean;
 }
 
+/** The name of the file of one stream, with the workspace, the dates and the layout in it. */
+function streamFileName(ctx: DomainContext, stream: StreamId, filters: ExportFilters): string {
+  const info = streamInfo(stream)!;
+  const base = exportFileName(info.file.replace(/\.csv$/, ''), ctx.orgSlug, filters.from, filters.to);
+  return stream === 'job_plans' && filters.layout === 'lines' ? base.replace(/\.csv$/, '-lines.csv') : base;
+}
+
 async function buildExport(
   ctx: DomainContext,
   stream: StreamId,
   filters: ExportFilters,
   access: { seesMoney: boolean; seesWages: boolean },
 ): Promise<ExportFile> {
-  const info = streamInfo(stream)!;
   const canSeeMoney = access.seesMoney && !filters.hideMoney;
   const canSeeWages = access.seesWages && !filters.hideMoney;
   if (stream === 'labor_rates' && !canSeeMoney)
@@ -366,10 +374,9 @@ async function buildExport(
     found.map((row) => row.record),
     { canSeeMoney, canSeeWages, layout },
   );
-  const base = exportFileName(info.file.replace(/\.csv$/, ''), ctx.orgSlug, filters.from, filters.to);
   return {
     stream,
-    fileName: layout === 'lines' ? base.replace(/\.csv$/, '-lines.csv') : base,
+    fileName: streamFileName(ctx, stream, filters),
     csv,
     rowCount: found.length,
     cut: found.length >= EXPORT_ROW_CAP,
@@ -404,33 +411,106 @@ export const exportStream = scoped(async function exportStream(
   return file;
 });
 
-/** Every stream the reader may export, for the "Download everything" zip. Streams with no rows are left out. */
+/** Plain ZIP holds 4 GB per archive: stop well before. */
+export const EXPORT_MAX_BYTES = 3_500_000_000;
+/** The route may run for 300 seconds: stop reading at 240 so the archive always closes properly. */
+export const EXPORT_MAX_MS = 240_000;
+
+export interface ExportEverythingOptions {
+  /** Tests pass short limits. */
+  readonly maxMs?: number;
+  readonly maxBytes?: number;
+}
+
+/**
+ * Every stream the reader may export, for the "Download everything" zip. Streams with no rows are
+ * left out.
+ *
+ * The right, the money rule and the activity row all happen before the first byte, so a refusal is
+ * still a plain error and an export is on record even when the download is cancelled. Then each
+ * file is read, written and let go before the next is read (F-207), so the archive never sits in
+ * memory and is not held to the 4.5 MB a serverless function may send as one buffer.
+ */
 export const exportEverything = scoped(async function exportEverything(
   ctx: DomainContext,
   filters: ExportFilters = {},
-): Promise<ExportFile[]> {
+  options: ExportEverythingOptions = {},
+): Promise<{ readonly fileName: string; readonly body: ReadableStream<Uint8Array> }> {
+  const madeAt = new Date();
+  const deadline = madeAt.getTime() + (options.maxMs ?? EXPORT_MAX_MS);
+  const maxBytes = options.maxBytes ?? EXPORT_MAX_BYTES;
   const access = await requirePulse(ctx, 'export:run');
   if (filters.from && filters.to && filters.to < filters.from)
     throw invalid('The end date is before the start date.');
-  const files: ExportFile[] = [];
-  for (const info of STREAMS) {
-    if (info.id === 'labor_rates' && !(access.seesMoney && !filters.hideMoney)) continue;
-    const file = await buildExport(ctx, info.id, filters, access);
-    if (file.rowCount > 0) files.push(file);
-  }
+  const withMoney = access.seesMoney && !filters.hideMoney;
+  const streams = STREAMS.filter((info) => info.id !== 'labor_rates' || withMoney);
   await logActivity(db, ctx, {
     verb: 'export.run',
     entityType: 'export',
     meta: {
       stream: 'everything',
-      files: files.length,
-      rows: files.reduce((sum, file) => sum + file.rowCount, 0),
-      withMoney: access.seesMoney && !filters.hideMoney,
+      withMoney,
       from: filters.from ?? null,
       to: filters.to ?? null,
     },
   });
-  return files;
+
+  const writeArchive = async (sink: ZipSink): Promise<void> => {
+    const zip = new ZipStream(sink, madeAt);
+    const done: ReadmeFile[] = [];
+    let read = 0;
+    for (const { id } of streams) {
+      // A file is read whole, so the limits are looked at between files.
+      if (read > 0 && (Date.now() > deadline || zip.bytesWritten > maxBytes)) {
+        done.push({ name: streamFileName(ctx, id, filters), rows: 0, state: 'skipped' });
+        continue;
+      }
+      read += 1;
+      let file: ExportFile;
+      try {
+        file = await buildExport(ctx, id, filters, access);
+      } catch (error) {
+        // The answer has begun, so an error can only be told inside the archive. Go on with the rest.
+        const name = streamFileName(ctx, id, filters);
+        console.error('[pulse] export everything: a file could not be read', {
+          orgId: ctx.orgId,
+          file: name,
+          error,
+        });
+        done.push({ name, rows: 0, state: 'failed' });
+        continue;
+      }
+      if (file.rowCount === 0) continue;
+      await zip.text(file.fileName, file.csv);
+      done.push({ name: file.fileName, rows: file.rowCount, state: file.cut ? 'cut' : 'complete' });
+    }
+    // The last entry, because it reports how the reading went.
+    await zip.text(
+      'README.txt',
+      everythingReadme({
+        workspace: ctx.orgSlug,
+        madeAt,
+        from: filters.from,
+        to: filters.to,
+        files: done,
+      }),
+    );
+    await zip.end(done.every((file) => file.state === 'complete'));
+  };
+
+  // Started here, inside the workspace scope: every later read of the stream keeps that scope.
+  const body = streamFromSink(async (sink) => {
+    try {
+      await writeArchive(sink);
+    } catch (error) {
+      console.error('[pulse] export everything stopped', { orgId: ctx.orgId, error });
+      throw error;
+    }
+  });
+  return {
+    fileName: exportFileName('everything', ctx.orgSlug, filters.from, filters.to).replace(/\.csv$/, '.zip'),
+    body,
+  };
 });
 
 export interface StreamCountDTO {
