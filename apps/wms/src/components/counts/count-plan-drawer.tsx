@@ -512,11 +512,18 @@ function Body({
   };
 
   const steps: StepMeta[] = [
-    { key: 'general', label: 'General', status: step === 0 ? 'active' : 'complete', clickable: true },
+    {
+      key: 'general',
+      label: 'General',
+      status: step === 0 ? 'active' : 'complete',
+      current: step === 0,
+      clickable: true,
+    },
     {
       key: 'tasks',
       label: 'Tasks',
       status: step === 1 ? 'active' : 'upcoming',
+      current: step === 1,
       clickable:
         readOnly || step === 1 || Boolean(general.code && general.warehouseId && general.scheduledAt),
     },

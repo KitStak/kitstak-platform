@@ -51,6 +51,8 @@ const DISPLAY_ONLY = [
   // The Ledger card on Connected apps: View only, with no Sync now.
   'server/domain/sync-ledger.ts#getLedgerConnection',
   'server/domain/sync.ts#getConnectedApps',
+  // The client panel only shows what an app has, read only when the app is view only (UX-09).
+  'server/entity-panel/viewer.ts#siblingAccess',
   ...Array<string>(7).fill('server/integrations/records.ts#resolveRecords'),
 ];
 /** Where the lookups are defined: they take `use` and pass it on. */

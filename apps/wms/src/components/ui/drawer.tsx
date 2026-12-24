@@ -16,6 +16,7 @@ import { useBeforeUnload, useNavigationGuard } from '@/lib/use-unsaved-changes';
 import { overlayClass } from './dialog';
 import { DrawerFormContext, type DrawerForm } from './drawer-cancel';
 import { UnsavedChangesDialog } from './unsaved-changes';
+import { useDialogFocus } from './use-dialog-focus';
 
 export { useDrawerClose } from './drawer-cancel';
 
@@ -111,6 +112,15 @@ export function Drawer({
   const guarded = open && dirty;
   useBeforeUnload(guarded);
   const nav = useNavigationGuard(guarded);
+  const { probe, ...focus } = useDialogFocus({
+    onOpenAutoFocus: (event) => {
+      const field = firstFormField(bodyRef.current);
+      event.preventDefault();
+      // No form field: focus the panel itself, so a mouse-opened drawer shows no focus box on the ×.
+      if (field) field.focus();
+      else (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+    },
+  });
 
   const requestOpenChange = (next: boolean) => {
     if (!next && dirty) {
@@ -153,14 +163,9 @@ export function Drawer({
             onEscapeKeyDown={(event) => {
               if (escapeBelongsToInnerControl(event)) event.preventDefault();
             }}
-            onOpenAutoFocus={(event) => {
-              const field = firstFormField(bodyRef.current);
-              event.preventDefault();
-              // No form field: focus the panel itself, so a mouse-opened drawer shows no focus box on the ×.
-              if (field) field.focus();
-              else (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
-            }}
+            {...focus}
           >
+            {probe}
             <div className="flex shrink-0 items-start gap-3 border-b border-border px-5 py-4">
               <div className="min-w-0 flex-1">
                 <DialogPrimitive.Title className="text-md font-semibold leading-6 text-foreground">

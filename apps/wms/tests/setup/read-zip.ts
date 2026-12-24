@@ -6,8 +6,10 @@ import { crc32, inflateRawSync } from 'node:zlib';
 
 export function readZip(bytes: Uint8Array): Map<string, string> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = bytes.length - 22;
-  if (end < 0 || view.getUint32(end, true) !== 0x06054b50) throw new Error('No end of directory record');
+  // An archive that is not complete ends with a comment, which must reach exactly to the end.
+  const end = Buffer.from(bytes).lastIndexOf('PK\u0005\u0006', undefined, 'latin1');
+  if (end < 0 || end + 22 + view.getUint16(end + 20, true) !== bytes.length)
+    throw new Error('No end of directory record');
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   // The byte order mark of a CSV file is kept, so tests can check it.

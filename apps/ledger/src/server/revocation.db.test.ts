@@ -5,6 +5,7 @@
  * is replaced (it answers with the same session every time); the membership and role lookup is
  * the real one, against the database.
  */
+import { createApiToken } from '@kitstak/db/api-tokens';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
@@ -41,6 +42,8 @@ describe.skipIf(!ready)('AZ-23 revocation takes effect on the next request (Ledg
       user: { id: person.userId, name: person.userName, email: `${person.userId}@ledger-test.example` },
       session: { activeOrganizationId: person.orgId },
     };
+    // The first load of the route takes longer than one test may.
+    await import('@/app/api/v1/invoices/route');
   }, 60_000);
 
   afterAll(async () => {
@@ -53,6 +56,64 @@ describe.skipIf(!ready)('AZ-23 revocation takes effect on the next request (Ledg
     expect(await call()).toBe(403);
     await setRole('admin');
     expect(await call()).toBe(200);
+  });
+
+  // CFG-10, N-9 of CONFIGURATION_MATRIX.md 4.3.
+  it('N-9: an app taken away while the person is signed in is refused with 402 on the next call', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      const give = () =>
+        org.query(
+          "insert into core.entitlements (org_id, module, status, source) values ($1, 'ledger', 'active', 'manual')",
+          [person.orgId],
+        );
+      const take = () =>
+        org.query("delete from core.entitlements where org_id = $1 and module = 'ledger'", [person.orgId]);
+      await take();
+      await give();
+      expect(await call()).toBe(200);
+      await take();
+      expect(await call()).toBe(402);
+      await give();
+      expect(await call()).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  // CFG-10, N-5: only the CRM takes platform API tokens on its own routes. Plan, scope and role of a
+  // token are in `agent/agent.db.test.ts`.
+  it('N-5: a live platform API token opens the agent route and not a normal one: 401 with no session', async () => {
+    const { db } = await import('@/server/db');
+    const { asSystem } = await import('@/server/db/scope');
+    const { token } = await asSystem('test: make a token', () =>
+      createApiToken(db, {
+        orgId: person.orgId,
+        userId: person.userId,
+        name: 'N-5',
+        scopes: ['ledger:write'],
+        days: 7,
+      }),
+    );
+    const headers = { authorization: `Bearer ${token}`, 'x-org-id': person.orgId };
+    const session = signedIn.session;
+    signedIn.session = null;
+    try {
+      const agent = await import('@/app/api/v1/agent/route');
+      expect((await agent.GET(new Request('http://localhost:3700/api/v1/agent', { headers }))).status).toBe(
+        200,
+      );
+      const { GET } = await import('@/app/api/v1/invoices/route');
+      const response = await GET(
+        new Request('http://localhost:3700/api/v1/invoices', {
+          headers,
+        }),
+        { params: Promise.resolve({}) },
+      );
+      expect(response.status).toBe(401);
+    } finally {
+      signedIn.session = session;
+    }
   });
 
   it('a deactivated member is refused with 403 on the next call', async () => {

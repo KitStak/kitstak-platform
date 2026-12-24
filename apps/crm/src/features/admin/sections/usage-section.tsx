@@ -7,13 +7,13 @@
 import { useState, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { Meter, StatRow, StatTile } from '@kitstak/ui/dashboard';
-import { Button, Skeleton, toast } from '@/components/ui';
+import { Button, Skeleton } from '@/components/ui';
 import { useOrg } from '@/features/shell/org-context';
 import { routes } from '@/features/shell/routes';
 import { useActiveWorkspaceId } from '@/features/shell/sidebar/sidebar';
 import { ORG_ROLES } from '@/server/rbac/permissions';
-import { toastError, useOrgId } from '@/lib/hooks';
-import { downloadCsv, useUsage } from '../api';
+import { useOrgId } from '@/lib/hooks';
+import { downloadEverything, useUsage } from '../api';
 import {
   formatBytes,
   formatNumber,
@@ -67,14 +67,8 @@ function ExportEverythingCard() {
   const [exporting, setExporting] = useState(false);
   const exportAll = async () => {
     setExporting(true);
-    try {
-      await downloadCsv(orgId, '/export/everything.zip');
-      toast.success('Export downloaded', 'A ZIP of CSV files');
-    } catch (error) {
-      toastError(error, 'Export failed');
-    } finally {
-      setExporting(false);
-    }
+    await downloadEverything(orgId);
+    setExporting(false);
   };
   return (
     <SettingsCard

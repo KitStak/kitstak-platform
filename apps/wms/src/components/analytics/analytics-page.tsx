@@ -278,7 +278,7 @@ export function AnalyticsPage({
         </Button>
       </div>
     );
-  } else if (q.error?.status === 403) body = <Forbidden />;
+  } else if (q.error?.kind === 'forbidden') body = <Forbidden />;
   else if (q.error && !data) {
     body = (
       <div
@@ -369,7 +369,7 @@ export function AnalyticsPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col pb-10">
       <PageHeader title={meta.title} />
-      {data?.gate || q.error?.status === 403 ? null : filters}
+      {data?.gate || q.error?.kind === 'forbidden' ? null : filters}
       {body}
     </div>
   );

@@ -341,12 +341,14 @@ function Steps({
       key: 'select',
       label: 'Select kit',
       status: step === 'select' ? 'active' : 'complete',
+      current: step === 'select',
       clickable: true,
     },
     {
       key: 'summary',
       label: 'Summary',
       status: step === 'summary' ? 'active' : Object.keys(attrErrors).length ? 'attention' : 'upcoming',
+      current: step === 'summary',
       clickable: true,
     },
   ];

@@ -6,6 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DrawerFormContext } from './drawer-cancel';
+import { useDialogFocus } from './use-dialog-focus';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -39,23 +40,32 @@ export interface DialogContentProps extends React.ComponentPropsWithoutRef<typeo
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, size, hideClose, children, ...props }, ref) => (
-  <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className={overlayClass} />
-    <DialogPrimitive.Content ref={ref} className={cn(dialogContentVariants({ size }), className)} {...props}>
-      {/* Its own Cancel closes this dialog, never a drawer it was opened from. */}
-      <DrawerFormContext.Provider value={null}>{children}</DrawerFormContext.Provider>
-      {hideClose ? null : (
-        <DialogPrimitive.Close
-          aria-label="Close"
-          className="absolute right-3 top-3 rounded-md p-1.5 text-faint transition-colors hover:bg-neutral-soft hover:text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30"
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </DialogPrimitive.Close>
-      )}
-    </DialogPrimitive.Content>
-  </DialogPrimitive.Portal>
-));
+>(({ className, size, hideClose, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  const { probe, ...focus } = useDialogFocus({ onOpenAutoFocus, onCloseAutoFocus });
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay className={overlayClass} />
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(dialogContentVariants({ size }), className)}
+        {...props}
+        {...focus}
+      >
+        {probe}
+        {/* Its own Cancel closes this dialog, never a drawer it was opened from. */}
+        <DrawerFormContext.Provider value={null}>{children}</DrawerFormContext.Provider>
+        {hideClose ? null : (
+          <DialogPrimitive.Close
+            aria-label="Close"
+            className="absolute right-3 top-3 rounded-md p-1.5 text-faint transition-colors hover:bg-neutral-soft hover:text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+});
 DialogContent.displayName = 'DialogContent';
 
 export function DialogHeader({

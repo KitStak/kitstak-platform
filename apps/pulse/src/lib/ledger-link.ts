@@ -10,3 +10,8 @@ export function ledgerBase(): string {
 export function ledgerInvoiceHref(number: string): string {
   return `${ledgerBase()}/invoices/${encodeURIComponent(number)}`;
 }
+
+/** A new Ledger invoice for one shared customer, filled from what Pulse says is ready to bill. */
+export function ledgerNewInvoiceHref(coreCustomerId: string): string {
+  return `${ledgerBase()}/invoices/new?from=pulse&customer=${encodeURIComponent(coreCustomerId)}`;
+}

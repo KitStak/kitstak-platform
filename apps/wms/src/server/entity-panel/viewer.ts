@@ -6,7 +6,7 @@
 import { sql } from 'drizzle-orm';
 import { anyPlace, panelActor, panelTenant } from '@kitstak/capabilities/entity-panel';
 import type { Actor, Tenant } from '@kitstak/capabilities';
-import { templateAssignment } from '@kitstak/db/member-roles';
+import { coreAccess } from '@kitstak/db/member-roles';
 import { getModuleAccess, MODULES, type EntitlementsDb, type ModuleAccess } from '@kitstak/entitlements';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import type { RoleAssignment } from '@kitstak/permissions';
@@ -35,7 +35,10 @@ export async function panelOrg(db: AppDb, orgId: string): Promise<Tenant> {
   );
 }
 
-/** The Core role of the person's membership. A suspended or missing membership grants nothing. */
+/**
+ * The person's organization roles, through the shared `coreAccess`: their Core role rows once the organization
+ * is on Core roles, else the template of their membership. A suspended or missing membership grants nothing.
+ */
 export async function coreAssignments(
   db: AppDb,
   who: { readonly orgId: string; readonly userId: string },
@@ -47,7 +50,8 @@ export async function coreAssignments(
   );
   const raw = member[0]?.role;
   if (!raw || isSuspendedMembership(raw)) return [];
-  return raw.split(',').flatMap((role) => templateAssignment('core', 'core.' + role.trim()) ?? []);
+  const roles = raw.split(',').map((role) => role.trim());
+  return (await coreAccess(db as never, who.orgId, who.userId, roles)).assignments;
 }
 
 /** Where a warehouse record sits: its client, its warehouse, or both. */

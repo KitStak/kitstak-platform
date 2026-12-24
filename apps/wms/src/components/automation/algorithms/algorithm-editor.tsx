@@ -204,9 +204,9 @@ export function AlgorithmEditor({
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          title={detail.error?.status === 404 ? 'Algorithm not found' : "Couldn't load this algorithm"}
+          title={detail.error?.kind === 'not_found' ? 'Algorithm not found' : "Couldn't load this algorithm"}
           description={
-            detail.error?.status === 404
+            detail.error?.kind === 'not_found'
               ? "It may have been deleted, or it belongs to a warehouse you can't access."
               : detail.error?.message
           }

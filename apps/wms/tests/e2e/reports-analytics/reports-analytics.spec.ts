@@ -201,6 +201,9 @@ test.describe('analytics', () => {
     }
   });
 
+  // The demo data ends on 2026-11-05 (ANCHOR_MS in src/server/db/seed/runtime.ts). Without a range
+  // the pages show the last 30 days, which are empty by now.
+  const DEMO_DAYS = '?from=2026-10-07&to=2026-11-05';
   const BAR_PAGES = [
     '/analytics/labor/average-task',
     '/analytics/labor/associate-task',
@@ -211,13 +214,13 @@ test.describe('analytics', () => {
   ];
   for (const path of BAR_PAGES) {
     test(`clicking a bar navigates: ${path}`, async ({ page }) => {
-      await page.goto(path);
+      await page.goto(`${path}${DEMO_DAYS}`);
       const charts = page.locator('section').filter({ has: page.locator('.recharts-bar-rectangle') });
       await expect(charts.first()).toBeVisible({ timeout: 90_000 });
       const n = await charts.count();
       for (let i = 0; i < n; i += 1) {
         if (i > 0) {
-          await page.goto(path);
+          await page.goto(`${path}${DEMO_DAYS}`);
           await expect(charts.nth(i)).toBeVisible({ timeout: 90_000 });
         }
         const bar = charts.nth(i).locator('.recharts-bar-rectangle').first();
@@ -234,7 +237,7 @@ test.describe('analytics', () => {
   }
 
   test('Associate Analysis: picking an associate shows their detail', async ({ page }) => {
-    await page.goto('/analytics/labor/associate');
+    await page.goto(`/analytics/labor/associate${DEMO_DAYS}`);
     const picker = page.getByTestId('associate-picker');
     await expect(picker).toBeVisible({ timeout: 90_000 });
     await picker.selectOption({ index: 1 });

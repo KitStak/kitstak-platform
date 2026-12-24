@@ -9,6 +9,7 @@ const meta = (key: string, status: StepMeta['status']): StepMeta => ({
   label: key,
   status,
   clickable: true,
+  current: false,
 });
 
 describe('reconcileStepStatus', () => {

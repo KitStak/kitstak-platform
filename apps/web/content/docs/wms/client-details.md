@@ -42,6 +42,21 @@ The header shows the client name, its status and, when set, its tax ID. **Edit**
 
 Each tile opens the matching list filtered to this client. If your company also uses KitStak Projects or KitStak Pulse, a line under the tiles shows the client's project health or its profit for the last 30 days, with a link into that app. See [KitStak Projects](/docs/projects) and [KitStak Pulse](/docs/pulse).
 
+## See a client across apps
+
+Select **See across apps** in the header to open a panel with what each KitStak app knows about the client. Every app has its own section, and you see only the sections your plan and your role in that app allow.
+
+| Section          | What it shows                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| **Overview**     | Name, code, status and contact.                                                          |
+| **Relationship** | The linked CRM account, when you can open its board in the CRM.                          |
+| **Warehouse**    | Open orders, units on hand, open purchase orders and products, as on the client's page.  |
+| **Projects**     | The client's projects you can see in KitStak Projects.                                   |
+| **Financials**   | The balance, what is past due and the open invoices, for people who see money in Ledger. |
+| **Profit**       | Revenue, cost and profit for the last 30 days, for people who see money in Pulse.        |
+
+Use the arrow keys to move between sections and **Esc** to close the panel. The link at the top of a section opens the full record in that app.
+
 ## Tabs
 
 | Tab                   | What you do there                                                                                                                                                               |
