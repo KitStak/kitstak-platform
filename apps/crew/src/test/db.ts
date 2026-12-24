@@ -9,6 +9,9 @@ import type { OrgRole } from '@/lib/permissions';
 
 export const TEST_DATABASE_URL = process.env.DATABASE_URL ?? '';
 
+/** True in CI and with `REQUIRE_DB=1`, where a database suite may not be skipped. */
+const mustRun = () => process.env.CI === 'true' || process.env.REQUIRE_DB === '1';
+
 /**
  * What to do when the database is not ready for a suite: in CI (`CI=true`) or with `REQUIRE_DB=1`
  * the suite fails, so its tests are never skipped silently (F-224); anywhere else a warning says
@@ -16,13 +19,14 @@ export const TEST_DATABASE_URL = process.env.DATABASE_URL ?? '';
  */
 function reportNotReady(reason: string): void {
   const message = `DATABASE TESTS SKIPPED: ${reason}. Set DATABASE_URL to a migrated database to run them.`;
-  if (process.env.CI === 'true' || process.env.REQUIRE_DB === '1') throw new Error(message);
+  if (mustRun()) throw new Error(message);
   process.stderr.write(`\n\u001b[33m!!! ${message} !!!\u001b[0m\n\n`);
 }
 
 /**
  * True when the database answers and the `crew` schema is migrated. Throws in CI (or with
- * `REQUIRE_DB=1`) instead of returning false.
+ * `REQUIRE_DB=1`) instead of returning false. There it also throws when the plain role of the database
+ * guard is not ready, because the suites that need it would skip on `dbGuardStatus().ready`.
  */
 export async function databaseReady(): Promise<boolean> {
   let missing: string | null = null;
@@ -42,6 +46,11 @@ export async function databaseReady(): Promise<boolean> {
     } finally {
       await client.end().catch(() => undefined);
     }
+  }
+  if (!missing && mustRun()) {
+    const { dbGuardStatus } = await import('@/server/db/system');
+    const guard = await dbGuardStatus();
+    if (!guard.ready) missing = `the database guard is not ready (${guard.reason})`;
   }
   if (missing) reportNotReady(missing);
   return missing === null;
