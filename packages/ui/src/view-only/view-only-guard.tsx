@@ -149,9 +149,12 @@ export const WRITE_COMMAND_OPERATIONS = writeCommand(
  * columns, saved views, a new tab) and pages that only list things ("Import and export", "Import
  * details"). These keep working in view only. A whole part of a page can opt out the same way with
  * the `data-plan-read` attribute (a filter popover, a column chooser, a saved views menu).
+ *
+ * "Group" alone says nothing: "Create product group", "New group" and "Delete group" change records.
+ * Only the bare "Add group" and "Remove group" of a filter, and "group by", are a person's own view.
  */
 export const READ_LABEL =
-  /^(add|new|edit|save|remove|delete|update|create|rename|duplicate|restore)\b.*\b(filter|filters|column|columns|view|views|search|tab|window|condition|sort|group|layout|defaults)\b|^import (and|&) export\b|^import (details|history|log|results|batches)\b/i;
+  /^(add|new|edit|save|remove|delete|update|create|rename|duplicate|restore)\b.*\b(filter|filters|column|columns|view|views|search|tab|window|condition|sort|group by|layout|defaults)\b|^(add|remove) group$|^import (and|&) export\b|^import (details|history|log|results|batches)\b/i;
 
 /**
  * Controls that pick something and do not start a change, whatever their label says: a tab named
