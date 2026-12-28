@@ -411,7 +411,7 @@ Where a choice below was taken, it was the option that can be undone, and it sta
 - One tabs and one progress bar for every app in `@kitstak/ui` (OR-128, #633 and #634).
 - The F-144 data fix deletes the password rows of the accounts it switches off. The owner runs it after a backup.
 - The seeded `admin@` account is switched off with the others, unless the audit shows that a workspace would be left
-  without an administrator.
+  without an administrator. The audit on 2026-12-28 showed that, so the owner kept it.
 - Temporary rows in one demo workspace of the Preview database for the export check of #531. On 2026-12-24 the owner chose to keep them
   for now.
 
@@ -456,8 +456,8 @@ above. OR-120 to OR-126 each take something away from people who have it today, 
 2. Apply `deploy/tenant-guards/runtime.sql` again after them. If it ends in a lock timeout or a deadlock nothing is kept, so run it again (F-227). Only then set `KITSTAK_PARKED_LIMIT=1`.
 3. Do not run the attachments backfill again once the new code is live. Drop the old attachment tables whole in a later
    release, never row by row.
-4. Run the F-144 audit, then its fix, and both once more after the next WMS deploy. Then check by hand: pending
-   invitations, CRM webhooks, Pulse device links and kiosk PINs, Crew kiosk devices and agency links, and the Ledger
+4. The F-144 audit and fix ran on 2026-12-28. Run both once more after the next WMS deploy, the fix with
+   `-v keep=admin@kitstak.io` again. Then check by hand: pending invitations, CRM webhooks, Pulse device links and kiosk PINs, Crew kiosk devices and agency links, and the Ledger
    QuickBooks connection.
 5. Run the F-168 audit, then its links file, after its release. Until then do not delete an old CRM board for good.
 6. For every workspace connected to QuickBooks, compare the month totals in Accounting since it was connected (F-176).
