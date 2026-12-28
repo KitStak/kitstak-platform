@@ -411,7 +411,8 @@ Where a choice below was taken, it was the option that can be undone, and it sta
 - One tabs and one progress bar for every app in `@kitstak/ui` (OR-128, #633 and #634).
 - The F-144 data fix deletes the password rows of the accounts it switches off. The owner runs it after a backup.
 - The seeded `admin@` account is switched off with the others, unless the audit shows that a workspace would be left
-  without an administrator. The audit on 2026-12-28 showed that, so the owner kept it.
+  without an administrator. The audit on 2026-12-28 showed that, so the owner kept it. Its password is not the seed's
+  any more (a sign in with that one was refused that day), and it had no live session and no token.
 - Temporary rows in one demo workspace of the Preview database for the export check of #531. On 2026-12-24 the owner chose to keep them
   for now.
 
