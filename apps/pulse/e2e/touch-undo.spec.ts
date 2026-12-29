@@ -76,7 +76,8 @@ for (const [width, height] of [
         );
       };
       await expect.poll(hits).toEqual(['Undo', 'Undo', 'Undo']);
-      expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // Rounded: while the toast is scaled the browser can report 43.9999 for a 44px button.
+      expect(Math.round((await undo.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
 
       await undo.tap();
       await expect(toast(page, 'Put the work for')).toBeVisible();
