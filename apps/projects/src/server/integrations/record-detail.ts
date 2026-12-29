@@ -4,16 +4,16 @@
  * stage, owner and close date for CRM; status, dates and line items for WMS orders, receipts,
  * work orders and counts.
  *
- * Only records that are linked to work in this org are readable here (the chip is the entry
- * point), and every read fails soft: on any error the card just says it could not load.
+ * Only records linked to work the reader can see are readable here (the chip is the entry point), and
+ * every read fails soft: on any error the card just says it could not load.
  */
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { db } from '@/server/db';
-import { integrationLinks } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
+import { hasVisibleLink } from '@/server/domain/links';
 import type { IntegrationTargetType } from '@/lib/constants';
 import type { RecordDetail, RecordDetailFact, RecordDetailLine } from '@/lib/types';
 import { crmItemUrl } from './crm';
@@ -58,21 +58,6 @@ function fact(
 
 const facts = (...entries: (RecordDetailFact | null)[]): RecordDetailFact[] =>
   entries.filter((entry): entry is RecordDetailFact => entry !== null);
-
-async function isLinked(ctx: DomainContext, type: IntegrationTargetType, id: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: integrationLinks.id })
-    .from(integrationLinks)
-    .where(
-      and(
-        eq(integrationLinks.orgId, ctx.orgId),
-        eq(integrationLinks.targetType, type),
-        eq(integrationLinks.targetId, id),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
-}
 
 async function crmDetail(
   ctx: DomainContext,
@@ -411,7 +396,7 @@ export async function getRecordDetail(
 ): Promise<RecordDetail | null> {
   if (type === 'core_customer' || !id || id.length > 100) return null;
   try {
-    if (!(await isLinked(ctx, type, id))) return null;
+    if (!(await hasVisibleLink(ctx, type, id))) return null;
     // Detail of an already linked record is a read: a view only app still shows it (CR-4, F-127).
     const availability = await integrationAvailability(ctx, 'read');
     if (type === 'crm_item' || type === 'crm_account')

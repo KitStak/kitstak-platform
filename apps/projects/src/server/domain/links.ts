@@ -267,25 +267,24 @@ export async function findLinkedWork(
     projectIds.length ? listProjects(ctx, { ids: projectIds, includeArchived: true }) : Promise.resolve([]),
     taskIds.length
       ? selectTaskSummaries(
-          and(inArray(tasks.id, taskIds), eq(tasks.orgId, ctx.orgId), visibleProjectsWhere(ctx)),
+          and(
+            inArray(tasks.id, taskIds),
+            eq(tasks.orgId, ctx.orgId),
+            visibleProjectsWhere(ctx, { kind: 'any' }),
+          ),
         )
       : Promise.resolve([] as TaskSummary[]),
   ]);
   return { target: { type, id: targetId }, projects: projectList, tasks: taskList };
 }
 
-/** Tasks + projects linked to any of many targets of one type (bulk badges in sibling apps). */
-export async function countLinkedWork(
-  ctx: DomainContext,
-  type: IntegrationTargetType,
-  targetIds: readonly string[],
-): Promise<Record<string, { tasks: number; projects: number }>> {
-  if (targetIds.length === 0) return {};
-  const rows = await db
+/** The links to these targets on live work the reader can see, tasks of programs included. */
+async function visibleLinks(ctx: DomainContext, type: IntegrationTargetType, targetIds: readonly string[]) {
+  return db
     .select({
       targetId: integrationLinks.targetId,
       taskId: integrationLinks.taskId,
-      projectId: integrationLinks.projectId,
+      kind: projects.kind,
     })
     .from(integrationLinks)
     .leftJoin(tasks, eq(tasks.id, integrationLinks.taskId))
@@ -295,12 +294,33 @@ export async function countLinkedWork(
         eq(integrationLinks.orgId, ctx.orgId),
         eq(integrationLinks.targetType, type),
         inArray(integrationLinks.targetId, [...targetIds]),
-        isNull(projects.deletedAt),
-        visibleProjectsWhere(ctx),
+        isNull(tasks.deletedAt),
+        visibleProjectsWhere(ctx, { kind: 'any' }),
       ),
     );
+}
+
+/** Whether the reader can see any work linked to this record. A link elsewhere in the org says nothing. */
+export async function hasVisibleLink(
+  ctx: DomainContext,
+  type: IntegrationTargetType,
+  targetId: string,
+): Promise<boolean> {
+  return (await visibleLinks(ctx, type, [targetId])).length > 0;
+}
+
+/** Tasks + projects linked to any of many targets of one type (bulk badges in sibling apps). */
+export async function countLinkedWork(
+  ctx: DomainContext,
+  type: IntegrationTargetType,
+  targetIds: readonly string[],
+): Promise<Record<string, { tasks: number; projects: number }>> {
+  if (targetIds.length === 0) return {};
+  const rows = await visibleLinks(ctx, type, targetIds);
   const out: Record<string, { tasks: number; projects: number }> = {};
   for (const row of rows) {
+    // Programs have their own places, so `findLinkedWork` lists no program as a project either.
+    if (!row.taskId && row.kind !== 'project') continue;
     const entry = (out[row.targetId] ??= { tasks: 0, projects: 0 });
     if (row.taskId) entry.tasks += 1;
     else entry.projects += 1;

@@ -144,6 +144,21 @@ describe.skipIf(!ready)('CRM board rule on Projects reads', () => {
       expect(text).not.toContain(hidden);
   });
 
+  it('opens a record only through a link on work the person can see (F-244)', async () => {
+    await addLink(owner, { projectId: project.id, targetType: 'crm_item', targetId: ids.lead });
+    expect(await getRecordDetail(leadsGuest, 'crm_item', ids.lead)).toBeNull();
+    const shared = await createProjectOperation.run({ name: 'Pilot' }, owner);
+    await org.query('insert into pm.project_members(org_id,project_id,user_id,role) values($1,$2,$3,$4)', [
+      org.orgId,
+      shared.id,
+      leadsGuest.userId,
+      'viewer',
+    ]);
+    expect(await getRecordDetail(leadsGuest, 'crm_item', ids.lead)).toBeNull();
+    await addLink(owner, { projectId: shared.id, targetType: 'crm_item', targetId: ids.lead });
+    expect((await getRecordDetail(leadsGuest, 'crm_item', ids.lead))?.title).toBe('Northwind pilot lead');
+  });
+
   it('shows a guest with no CRM board no CRM part at all', async () => {
     const data = await strip(outsider);
     expect(data.crm).toBeNull();
