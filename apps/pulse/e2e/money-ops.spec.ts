@@ -79,6 +79,8 @@ test('alerts: mark one done, see it leave, open it again', async ({ page }) => {
   const mine = page.locator(`[data-alert-id="${id}"]`);
   await mine.getByTestId('alert-resolve').click();
   await expect(mine).toHaveCount(0);
+  // The row leaves the list before the save ends, so wait for the message that follows the save.
+  await expect(page.locator('[data-sonner-toast]', { hasText: 'Alert marked done' })).toBeVisible();
   await page.reload();
   await expect(page.locator(`[data-alert-id="${id}"]`)).toHaveCount(0);
   await page.getByTestId('alerts-tab-done').click();

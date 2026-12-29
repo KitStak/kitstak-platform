@@ -46,7 +46,7 @@ function setup() {
   };
 }
 
-describe('Order line required fields (F-100)', () => {
+describe('Order line required fields (F-235)', () => {
   it.each([
     ['Quantity', 'Enter a quantity'],
     ['Price per item', 'Enter a price'],

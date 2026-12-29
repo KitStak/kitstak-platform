@@ -268,9 +268,12 @@ test('settings: change the shift length, reload, undo; a bad value is refused in
   await undo(page, 'Settings saved').click();
   await expect(toast(page, 'Settings put back')).toBeVisible();
   await expect(page.getByTestId('settings-general-defaultShiftHours')).toHaveValue(next);
+  // The toast of the save above can still be on screen, so wait until none is left. Otherwise the
+  // reload can cut off the last save.
+  await expect(toast(page, 'Settings saved')).toHaveCount(0);
   await page.getByTestId('settings-general-defaultShiftHours').fill(before);
   await page.getByTestId('settings-general-save').click();
-  await expect(toast(page, 'Settings saved').last()).toBeVisible();
+  await expect(toast(page, 'Settings saved')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('settings-general-defaultShiftHours')).toHaveValue(before);
 });
