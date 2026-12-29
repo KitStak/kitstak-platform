@@ -173,6 +173,11 @@ describe.skipIf(!ready)(
     it('inbox: due reminders skip builds, and the Programs filter shows program notices only', async () => {
       const { listNotifications } = await import('../notifications');
       const { ensureDueReminders } = await import('../due-reminders');
+      // Reminders look back 30 days from the real date, not from the clock of the programs.
+      await org.query(
+        `update pm.tasks set due_date = current_date - 1 where org_id = $1 and due_date = '2026-11-24'`,
+        [org.orgId],
+      );
       await ensureDueReminders(owner, { force: true });
       const due = await listNotifications(owner, { filter: 'due' });
       expect(due.items.length).toBeGreaterThan(0);

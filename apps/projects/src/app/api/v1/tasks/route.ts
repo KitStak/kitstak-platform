@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { ACTION_VALIDATION_MESSAGE, validationFields } from '@kitstak/auth/action-runner';
 import { apiRoute, corsPreflight, readJson } from '@/server/http/api';
 import { createLinkedTask, createTask, requireProject } from '@/server/domain';
+import { invalid } from '@/server/errors';
 import { INTEGRATION_TARGET_TYPES, PRIORITIES } from '@/lib/constants';
 
 const body = z.object({
@@ -36,7 +38,9 @@ export const OPTIONS = corsPreflight();
  */
 export const POST = apiRoute(
   async ({ ctx, request }) => {
-    const parsed = body.parse(await readJson(request));
+    const input = body.safeParse(await readJson(request));
+    if (!input.success) throw invalid(ACTION_VALIDATION_MESSAGE, validationFields(input.error));
+    const parsed = input.data;
     const { project } = await requireProject(
       ctx,
       /^[0-9a-f-]{36}$/i.test(parsed.project) ? { id: parsed.project } : { key: parsed.project },
