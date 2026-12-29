@@ -184,7 +184,8 @@ export type DealSelection =
 export const visibleAccount = (orgId: string, visible: SQL): SQL =>
   sql` and exists (select 1 from ${crmRead.boards(orgId)} b where b.id = a.board_id and ${visible})`;
 
-/** Board summaries follow CRM dashboard rules. Only an explicit done label wins,
+/** An account that is gone, or that the reader may not see, is left off the deal, its id included.
+ * Board summaries follow CRM dashboard rules. Only an explicit done label wins,
  * unlike the legacy name fallback used for program rate prefills. */
 export async function readDealSummaries(
   db: Pick<Executor, 'execute'>,
@@ -221,10 +222,6 @@ export async function readDealSummaries(
   const customer = hasLinks
     ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(orgId)} cl where cl.item_id = a.id limit 1)`
     : sql`null::text`;
-  // An account the reader may not see is left off the deal, its id included.
-  const accountId = visible
-    ? sql`case when a.id is not null then i.values #>> '{account,itemIds,0}' end`
-    : sql`i.values #>> '{account,itemIds,0}'`;
   const found = await queryRows<DealRow>(
     db,
     sql`select d.*, d.label ->> 'name' as stage_name, ${won} as won
@@ -233,13 +230,13 @@ export async function readDealSummaries(
                    case when (i.values #>> '{deal_value,amount}') ~ '^-?[0-9]+(\\.[0-9]+)?$' then round((i.values #>> '{deal_value,amount}')::numeric * 100)::bigint::text end as value_cents,
                    i.values #>> '{deal_value,currency}' as currency,
                    left(i.values #>> '{close_date,date}', 10) as close_date,
-                   ${accountId} as account_item_id,
+                   a.id::text as account_item_id,
                    a.name as account_name,
                    ${customer} as core_customer_id,
                    i.updated_at
               from ${crmRead.items(orgId)} i
               join ${crmRead.boards(orgId)} b on b.id = i.board_id
-              left join ${crmRead.items(orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.org_id = i.org_id and a.deleted_at is null${visible ? visibleAccount(orgId, visible) : sql``}
+              left join ${crmRead.items(orgId)} a on a.id::text = ${singleAccountId(sql`i.values`)} and a.org_id = i.org_id and a.deleted_at is null and a.archived_at is null${visible ? visibleAccount(orgId, visible) : sql``}
              where i.org_id = ${orgId} and b.kind::text = 'deals'
                and b.deleted_at is null and b.archived_at is null
                and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null

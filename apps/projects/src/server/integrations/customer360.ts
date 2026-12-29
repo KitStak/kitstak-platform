@@ -22,7 +22,7 @@
  * only the deals that are shown. Which client the project serves is still worked out from the linked
  * records, so the WMS part does not depend on CRM board access.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, singleAccountId } from '@kitstak/db/crm-read';
 import 'server-only';
 import { displayText } from '@kitstak/ui/text';
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
@@ -257,7 +257,7 @@ const DEAL_SELECT = (orgId: string, visible: SQL) => sql`
          i.values #>> '{deal_value,amount}' as amount,
          i.values #>> '{deal_value,currency}' as currency,
          i.values #>> '{close_date,date}' as close_date,
-         i.values #>> '{account,itemIds,0}' as account_id,
+         ${singleAccountId(sql`i.values`)} as account_id,
          case when jsonb_typeof(i.values -> 'probability') = 'number' then i.values ->> 'probability'
               else i.values #>> '{probability,value}' end as probability,
          case when jsonb_typeof(i.values -> 'next_step') = 'string' then i.values ->> 'next_step'

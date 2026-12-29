@@ -309,6 +309,33 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
     expect(await readAccountSummaries(org.db, other, true, [ids.account!])).toEqual([]);
   });
 
+  it('guesses no account when a deal names two, and names none that is archived (F-248)', async () => {
+    const read = async () =>
+      (await readDealSummaries(org.db, org.orgId, true, { kind: 'ids', ids: [ids.won!] }))[0];
+    const none = { accountItemId: null, accountName: null, coreCustomerId: null };
+    const setAccounts = (itemIds: string[]) =>
+      org.query(
+        `update crm.items set values = jsonb_set(values, '{account,itemIds}', $2::jsonb) where id = $1`,
+        [ids.won, JSON.stringify(itemIds)],
+      );
+    const archive = (on: boolean) =>
+      org.query('update crm.items set archived_at = case when $2 then now() end where id = $1', [
+        ids.account,
+        on,
+      ]);
+    try {
+      await setAccounts([ids.account!, ids.open!]);
+      expect(await read()).toMatchObject(none);
+      await setAccounts([ids.account!]);
+      expect(await read()).toMatchObject({ accountItemId: ids.account, coreCustomerId: ids.customer });
+      await archive(true);
+      expect(await read()).toMatchObject(none);
+    } finally {
+      await setAccounts([ids.account!]);
+      await archive(false);
+    }
+  });
+
   it('filters won summaries by close date within the requested day window', async () => {
     const recent = (sinceDays: number) =>
       readDealSummaries(org.db, org.orgId, true, { kind: 'won', sinceDays });

@@ -5,7 +5,7 @@
  * late while work waits on them). Built from `customer360` per project, so every number agrees
  * with the project Overview. Fails soft: no CRM/WMS means an empty list.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, singleAccountId } from '@kitstak/db/crm-read';
 import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import 'server-only';
 import { displayText } from '@kitstak/ui/text';
@@ -497,7 +497,7 @@ async function dealFacts(
       select d.id, d.values #>> '{deal_value,amount}' as amount, d.values #>> '{deal_value,currency}' as currency,
              a.id as account_id, a.board_id as account_board_id
       from ${crmRead.items(ctx.orgId)} d
-      left join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
+      left join ${crmRead.items(ctx.orgId)} a on a.id::text = ${singleAccountId(sql`d.values`)} and a.org_id = d.org_id and a.deleted_at is null and a.archived_at is null
         and ${await onVisibleBoard(ctx, sql`a.board_id`)}
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null
         and ${await onVisibleBoard(ctx, sql`d.board_id`)}`);
@@ -545,7 +545,7 @@ async function dealAccountNames(
     const result = await db.execute<{ id: string; name: string }>(sql`
       select d.id, a.name
       from ${crmRead.items(ctx.orgId)} d
-      join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
+      join ${crmRead.items(ctx.orgId)} a on a.id::text = ${singleAccountId(sql`d.values`)} and a.org_id = d.org_id and a.deleted_at is null and a.archived_at is null
         and ${await onVisibleBoard(ctx, sql`a.board_id`)}
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[])
         and ${await onVisibleBoard(ctx, sql`d.board_id`)}`);

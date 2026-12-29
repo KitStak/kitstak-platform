@@ -7,7 +7,7 @@
  * ships its CRM and WMS readers in `src/server/integrations`, swap the two queries for them.
  */
 import { dealFactsMany, type Executor } from '@kitstak/db/crm-deal-facts';
-import { crmRead, visibleAccount } from '@kitstak/db/crm-read';
+import { crmRead, singleAccountId, visibleAccount } from '@kitstak/db/crm-read';
 import 'server-only';
 import { dealPricing } from './deal-pricing';
 import { sql } from 'drizzle-orm';
@@ -102,7 +102,7 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
            ${customer} as core_customer_id
       from ${crmRead.items(ctx.orgId)} i
       join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
-      left join ${crmRead.items(ctx.orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.deleted_at is null${visibleAccount(ctx.orgId, visible)}
+      left join ${crmRead.items(ctx.orgId)} a on a.id::text = ${singleAccountId(sql`i.values`)} and a.deleted_at is null and a.archived_at is null${visibleAccount(ctx.orgId, visible)}
      where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and ${visible}
        and b.deleted_at is null and b.archived_at is null
        and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
