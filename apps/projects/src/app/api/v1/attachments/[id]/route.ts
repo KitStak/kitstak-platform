@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { readAttachment, toDomainContext } from '@/server/domain';
 import { errorResponse } from '@/server/http/api';
 import { DomainError } from '@/server/errors';
+import { assertPlanAllows } from '@/server/plan-gate';
 import { auditDenied, getApiContext } from '@/server/session';
 
 /** The service's policy, plus what a picture or video opened in its own tab needs to draw itself. */
@@ -21,6 +22,8 @@ export const GET = runRequest(async (request: Request, { params }: { params: Pro
     const context = await getApiContext(request);
     verified = context;
     if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to open this file.');
+    // The route has its own answer, so it asks for the plan itself, as `apiFileRoute` does.
+    await assertPlanAllows(context.org.id, { write: false });
     const { id } = await params;
     const file = await readAttachment(toDomainContext(context), id);
     const inline = new URL(request.url).searchParams.get('download') !== '1';

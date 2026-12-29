@@ -7,8 +7,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
-const { getApiContext, auditDenied } = vi.hoisted(() => ({ getApiContext: vi.fn(), auditDenied: vi.fn() }));
+const { getApiContext, auditDenied, orgProjectsAccess } = vi.hoisted(() => ({
+  getApiContext: vi.fn(),
+  auditDenied: vi.fn(),
+  orgProjectsAccess: vi.fn(async () => 'full'),
+}));
 vi.mock('@/server/session', () => ({ getApiContext, auditDenied }));
+vi.mock('@/server/entitlements', async (original) => ({
+  ...(await original<typeof import('@/server/entitlements')>()),
+  orgProjectsAccess,
+}));
 
 const ready = await databaseReady(['pm.attachments', 'core.document_files']);
 const ADDRESS = 'https://store.public.blob.vercel-storage.com/projects/proof.png';
@@ -62,6 +70,7 @@ describe.skipIf(!ready)('Files an earlier release kept in the public Blob store 
     store.mockReset().mockImplementation(async () => new Response(PNG, { headers: { 'X-Store': '1' } }));
     vi.stubGlobal('fetch', store);
     as(owner);
+    orgProjectsAccess.mockReset().mockResolvedValue('full');
   });
 
   afterAll(async () => {
@@ -110,6 +119,18 @@ describe.skipIf(!ready)('Files an earlier release kept in the public Blob store 
       expect(answer.status).toBe(status);
       expect(await answer.text()).not.toContain('blob.vercel-storage.com');
     }
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('opens files on a view only plan, and none once Projects is not in the plan (F-241)', async () => {
+    const id = await oldFile();
+    orgProjectsAccess.mockResolvedValue('read_only');
+    expect((await open(id)).status).toBe(200);
+    store.mockClear();
+    orgProjectsAccess.mockResolvedValue('locked');
+    const refused = await open(id);
+    expect(refused.status).toBe(402);
+    expect(await refused.json()).toMatchObject({ error: { code: 'NOT_ENTITLED' } });
     expect(store).not.toHaveBeenCalled();
   });
 
