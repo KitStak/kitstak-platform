@@ -12,6 +12,8 @@ export interface NumberInputProps extends Omit<
   readonly value: number | null;
   readonly onChange: (value: number | null) => void;
   readonly min?: number;
+  /** Disable when the form must report an out-of-range entry instead of correcting it. */
+  readonly clampOnBlur?: boolean;
   readonly max?: number;
   readonly step?: number;
   /** Fraction digits (0 = integers). Default 0. */
@@ -58,6 +60,7 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       value,
       onChange,
       min,
+      clampOnBlur = true,
       max,
       step = 1,
       decimals = 0,
@@ -76,9 +79,16 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     const [text, setText] = React.useState(() => format(value, decimals));
     const [focused, setFocused] = React.useState(false);
 
+    const outsideBounds =
+      !clampOnBlur &&
+      value !== null &&
+      ((min !== undefined && value < min) || (max !== undefined && value > max));
     React.useEffect(() => {
-      if (!focused) setText(format(value, decimals));
-    }, [value, decimals, focused]);
+      if (!focused) {
+        const rounded = format(value, decimals);
+        setText(outsideBounds && parseNumberText(rounded) !== value ? String(value) : rounded);
+      }
+    }, [value, decimals, focused, outsideBounds]);
 
     const commit = (next: number | null) => {
       const normalised =
@@ -122,7 +132,8 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           }}
           onBlur={(e) => {
             setFocused(false);
-            commit(parseNumberText(text));
+            const parsed = parseNumberText(text);
+            if (!outsideBounds || parsed !== value) commit(parsed);
             onBlur?.(e);
           }}
           onKeyDown={(e) => {
