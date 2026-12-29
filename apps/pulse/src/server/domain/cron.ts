@@ -16,13 +16,19 @@ import { recomputeJobs } from './job-stats';
 import { purgeOldNotifications } from './notifications';
 import { runDueRecurringCosts, type RecurringRunTally } from './overhead';
 
-/** Acts for an org as "KitStak" (a system actor, treated as the workspace owner). */
+/**
+ * Acts for an org as "KitStak" (a system actor, treated as the workspace owner): its first active
+ * owner, or another active member when no owner is left.
+ */
 export const systemContext = scoped(async function systemContext(
   orgId: string,
 ): Promise<DomainContext | null> {
   const [org] = await rows<{ slug: string; user_id: string | null }>(
     db,
-    sql`SELECT o.slug, (SELECT m.user_id FROM core.member m WHERE m.organization_id = o.id ORDER BY (m.role LIKE '%owner%') DESC, m.created_at LIMIT 1) AS user_id
+    sql`SELECT o.slug, (SELECT m.user_id FROM core.member m
+                          WHERE m.organization_id = o.id AND m.role !~* '(^|,)[[:space:]]*deactivated:'
+                          ORDER BY (m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)') DESC, m.created_at, m.id
+                          LIMIT 1) AS user_id
           FROM core.organization o WHERE o.id = ${orgId}`,
   );
   if (!org?.user_id) return null;
