@@ -6,17 +6,17 @@ import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { NextResponse } from 'next/server';
+import { isRealDate } from '@kitstak/programs-engine';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { DomainError } from '@/server/errors';
 import { errorResponse } from '@/server/http/api';
 import { assertPlanAllows } from '@/server/plan-gate';
 import { auditDenied, getApiContext } from '@/server/session';
 
-export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function dateParam(value: string | null): string | undefined {
-  return value && ISO_DATE.test(value) ? value : undefined;
+  return value && isRealDate(value) ? value : undefined;
 }
 
 export function monthParam(value: string | null): string | undefined {
