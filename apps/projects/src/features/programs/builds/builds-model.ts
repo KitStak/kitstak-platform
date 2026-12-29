@@ -66,6 +66,17 @@ export function buildOf(task: TaskSummary): BuildBlockDTO | null {
   return task.kind === 'build' && task.build ? (task.build as unknown as BuildBlockDTO) : null;
 }
 
+/**
+ * Whether a build can still be sent to the WMS as a work order: it is open and at least one unit is
+ * left to build. The server asks the same (`requestOrder` in `@kitstak/db/order-requests`).
+ */
+export function canRequestWork(task: TaskSummary): boolean {
+  const build = buildOf(task);
+  if (!build || build.closedShort || build.finishedOn || task.completedAt) return false;
+  if (task.statusCategory === 'done' || task.statusCategory === 'cancelled') return false;
+  return quantityToScaled(progress(build).remaining) >= quantityToScaled('1');
+}
+
 /** Below plan on a closed build, or closed short. */
 export function isShort(build: BuildBlockDTO, closed: boolean): boolean {
   if (build.closedShort) return true;
