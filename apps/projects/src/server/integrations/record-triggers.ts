@@ -12,7 +12,7 @@
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
 import { cutText } from '@kitstak/contracts/cut-text';
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, singleAccountId } from '@kitstak/db/crm-read';
 import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
@@ -475,7 +475,8 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
            ${
              hasLinks
                ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl
-              where cl.org_id = i.org_id and cl.item_id::text = i.values #>> '{account,itemIds,0}' limit 1)`
+              join ${crmRead.items(ctx.orgId)} a on a.id = cl.item_id and a.deleted_at is null and a.archived_at is null
+              where cl.org_id = i.org_id and a.id::text = ${singleAccountId(sql`i.values`)} limit 1)`
                : sql`null::text`
            } as customer_id,
            stage.name as label_name, stage.done as label_done

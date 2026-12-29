@@ -199,6 +199,21 @@ describe.skipIf(!ready)('F-173: CRM links follow the CRM board rule', () => {
     expect(await searchRecords(owner, 'crm_deal', 'Quiet')).toHaveLength(2);
   });
 
+  it('suggests a job for a deal with two accounts without picking one of them (F-248)', async () => {
+    const board = await createCrmBoard(org, 'deals', 'main');
+    const one = await board.item('One account', won(openAccount));
+    const two = await board.item('Two accounts', {
+      ...won(),
+      account: { itemIds: [openAccount, hiddenAccount] },
+    });
+    const { deals } = await listJobSources(owner, 'USD');
+    expect(deals.find((deal) => deal.id === one)).toMatchObject({
+      accountItemId: openAccount,
+      accountName: 'Open Account',
+    });
+    expect(deals.find((deal) => deal.id === two)).toMatchObject({ accountItemId: null, accountName: null });
+  });
+
   it('shows a private board to its members', async () => {
     const teammate = await org.member('member', 'Board Member');
     await org.query("insert into pulse.member_roles (org_id, user_id, role) values ($1, $2, 'viewer')", [
