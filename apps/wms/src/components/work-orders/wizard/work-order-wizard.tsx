@@ -626,9 +626,11 @@ function Body({
     const key = field?.dataset.field;
     if (!field || !key) return;
     window.setTimeout(() => {
+      const root = rootRef.current;
+      if (!root) return; // The wizard closed in the meantime.
       const active = document.activeElement;
       if (active && field.contains(active)) return;
-      if (active && active !== document.body && rootRef.current && !rootRef.current.contains(active)) return;
+      if (active && active !== document.body && !root.contains(active)) return;
       const current = formRef.current;
       if (!current) return;
       const res = validateForm(current, components, { componentsLoaded: kitReady });

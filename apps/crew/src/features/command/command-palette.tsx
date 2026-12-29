@@ -8,6 +8,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
+import { CommandDialog } from '@kitstak/ui/primitives/command-dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CornerDownLeft,
@@ -181,7 +182,7 @@ export function CommandPalette() {
   };
 
   return (
-    <Command.Dialog
+    <CommandDialog
       open={open}
       onOpenChange={setOpen}
       label="Search and commands"
@@ -352,6 +353,6 @@ export function CommandPalette() {
           <Kbd>Esc</Kbd> close
         </span>
       </div>
-    </Command.Dialog>
+    </CommandDialog>
   );
 }

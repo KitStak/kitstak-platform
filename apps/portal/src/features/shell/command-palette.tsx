@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
+import { CommandDialog } from '@kitstak/ui/primitives/command-dialog';
 import {
   ArrowUpRight,
   Check,
@@ -246,7 +247,7 @@ export function CommandPalette({
           </span>
         </button>
       ) : null}
-      <Command.Dialog
+      <CommandDialog
         open={open}
         onOpenChange={(value) => (value ? setOpen(true) : close())}
         label="Commands"
@@ -548,7 +549,7 @@ export function CommandPalette({
             <Kbd>Esc</Kbd> close
           </span>
         </div>
-      </Command.Dialog>
+      </CommandDialog>
     </>
   );
 }
