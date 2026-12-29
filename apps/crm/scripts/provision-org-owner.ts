@@ -21,8 +21,6 @@
  * type the org slug to confirm; pass --yes to skip that in automation. Add --dry-run to
  * check the inputs and print the plan without connecting.
  */
-import { createInterface } from 'node:readline';
-import { Writable } from 'node:stream';
 import { eq, sql } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
 import { createPgClient, schema } from '@kitstak/db/client-pg';
@@ -34,41 +32,11 @@ import {
   passwordProblems,
   type OwnerSpec,
 } from '../src/server/provisioning/owner-spec';
+import { ask, askHidden, safeErrorMessage } from './prompts';
 
 function fail(message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(1);
-}
-
-/** Asks a question on the terminal without echoing what is typed. */
-function askHidden(question: string): Promise<string> {
-  return new Promise((resolve) => {
-    let isMuted = false;
-    const output = new Writable({
-      write(chunk, _encoding, done) {
-        if (!isMuted) process.stdout.write(chunk);
-        done();
-      },
-    });
-    const reader = createInterface({ input: process.stdin, output, terminal: true });
-    reader.question(question, (answer) => {
-      reader.close();
-      process.stdout.write('\n');
-      resolve(answer);
-    });
-    isMuted = true;
-  });
-}
-
-/** Asks a plain question on the terminal. */
-function ask(question: string): Promise<string> {
-  return new Promise((resolve) => {
-    const reader = createInterface({ input: process.stdin, output: process.stdout });
-    reader.question(question, (answer) => {
-      reader.close();
-      resolve(answer.trim());
-    });
-  });
 }
 
 /** A mistyped email would hand an owner account to someone else, so the plan is confirmed. */
@@ -193,17 +161,6 @@ async function main(): Promise<void> {
   } finally {
     await client.close();
   }
-}
-
-/**
- * A database error's own message, without the failed query's parameters: Drizzle's wrapper
- * message lists them, and here they include the credential hash.
- */
-function safeErrorMessage(error: unknown): string {
-  if (!(error instanceof Error)) return 'Unexpected error.';
-  const cause = error.cause instanceof Error ? error.cause.message : null;
-  if (cause) return `Database error: ${cause}`;
-  return error.message.startsWith('Failed query') ? 'Database error: the query failed.' : error.message;
 }
 
 main().catch((error: unknown) => {
