@@ -15,7 +15,7 @@ import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
 import { updateOnboardingAction } from '@/server/actions/onboarding';
 import { ProjectsMark } from '@/features/shell/logo';
-import { useShell } from '@/features/shell/shell-context';
+import { usePlanReadOnly, useShell } from '@/features/shell/shell-context';
 import { GuidedTour } from './guided-tour';
 import { SampleProjectButton } from './sample-project-button';
 import { useOnboardingStore } from './store';
@@ -49,6 +49,7 @@ export function OnboardingHost() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, can } = useShell();
+  const readOnly = usePlanReadOnly();
   const me = useMe();
   const welcomeOpen = useOnboardingStore((s) => s.welcomeOpen);
   const tourOpen = useOnboardingStore((s) => s.tourOpen);
@@ -130,7 +131,8 @@ export function OnboardingHost() {
             >
               I’ll look around myself
             </Button>
-            {can('project:create') ? (
+            {/* "Try a sample project" reads like a look around, so the view only guard lets it through. */}
+            {can('project:create') && !readOnly ? (
               <SampleProjectButton
                 onCreated={(project) => {
                   closeWelcome(false);
