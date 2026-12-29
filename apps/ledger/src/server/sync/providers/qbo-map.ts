@@ -18,6 +18,7 @@
  * A refund goes as a JournalEntry (Dr Accounts Receivable for the customer, Cr the bank), as the
  * 8.3 table says, because a RefundReceipt would run it through an item and an income account.
  */
+import { mulQuantityPrice } from '@/lib/money';
 import { hashOf } from '../rules';
 import type { DocRef, SaleLine, SyncDoc, TaxMode } from '../types';
 
@@ -151,7 +152,8 @@ export function saleQuantity(line: SaleLine): {
     if (
       Number.isFinite(qty) &&
       Number.isFinite(price) &&
-      BigInt(Math.round(qty * price * 100)) === line.amountCents &&
+      // Rounded the way the invoice rounded it: 1 x 0.145 is 0.15, and floating point makes it 0.14.
+      mulQuantityPrice(qty, price) === line.amountCents &&
       qty !== 0
     )
       return { qty, unitPrice: price, extra: null };
