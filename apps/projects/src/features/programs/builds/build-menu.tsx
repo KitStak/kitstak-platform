@@ -40,7 +40,7 @@ import type { TaskSummary } from '@/lib/types';
 import { useCurrentProgram } from '../program-context';
 import { VariantDot } from '../kit/chips';
 import { useProgramOverlays } from '../overlays/overlay-params';
-import { buildOf } from './builds-model';
+import { buildOf, canRequestWork } from './builds-model';
 import { openBuildDialog } from './build-dialogs';
 import type { BuildActions } from './use-build-actions';
 
@@ -114,7 +114,7 @@ export function BuildMenuItems({
   return (
     <>
       <Label>Build</Label>
-      {canPlan && capabilities.canRequestWorkOrder && shell.appUrls.wms ? (
+      {canPlan && capabilities.canRequestWorkOrder && shell.appUrls.wms && canRequestWork(task) ? (
         <Item
           icon={<Shapes aria-hidden />}
           onSelect={() => {

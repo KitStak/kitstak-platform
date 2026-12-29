@@ -3,6 +3,7 @@ import type { TaskSummary } from '@/lib/types';
 import {
   DEFAULT_BUILD_FILTERS,
   activeBuildFilterCount,
+  canRequestWork,
   foldsOnBoard,
   formatBuildFilters,
   matchesBuildFilters,
@@ -155,5 +156,34 @@ describe('build display helpers', () => {
       sku: false,
     });
     expect(buildShowFrom(new Set(['qty', 'sku']))).toMatchObject({ qty: false, sku: true });
+  });
+});
+
+describe('canRequestWork (F-239)', () => {
+  it('offers a work order while at least one unit of an open build is left', () => {
+    expect(canRequestWork(build('1'))).toBe(true);
+    expect(canRequestWork(build('2', { planned: '100.000', built: '99.000' }))).toBe(true);
+  });
+
+  it.each([
+    ['nothing is left', { built: '100.000' }],
+    ['less than one unit is left', { built: '99.500' }],
+    ['the build is done', { status: 'done' }],
+    ['the build is cancelled', { status: 'cancelled' }],
+    ['the build was closed short', { closedShort: true }],
+  ] as const)('does not offer one when %s', (_why, over) => {
+    expect(canRequestWork(build('3', over))).toBe(false);
+  });
+
+  it('counts what was built before the program started', () => {
+    const task = build('4', { built: '40.000' });
+    const withPrior = { ...task, build: { ...task.build, priorQty: '60.000' } } as unknown as TaskSummary;
+    expect(canRequestWork(withPrior)).toBe(false);
+  });
+
+  it('does not offer one for a plain task', () => {
+    expect(canRequestWork({ ...build('5'), kind: 'task', build: null } as unknown as TaskSummary)).toBe(
+      false,
+    );
   });
 });
