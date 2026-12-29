@@ -37,6 +37,7 @@
     "./primitives/kbd": "./src/primitives/kbd.tsx",
     "./primitives/dialog": "./src/primitives/dialog.tsx",
     "./primitives/return-focus": "./src/primitives/return-focus.tsx",
+    "./primitives/command-dialog": "./src/primitives/command-dialog.tsx",
     "./primitives/drawer": "./src/primitives/drawer.tsx",
     "./primitives/avatar": "./src/primitives/avatar.tsx",
     "./primitives/checkbox": "./src/primitives/checkbox.tsx",
