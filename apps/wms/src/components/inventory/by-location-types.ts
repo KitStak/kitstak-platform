@@ -1,3 +1,5 @@
+import { QUARANTINE_DAMAGE_REASON } from '@/lib/quarantine';
+
 /** Client-side row and API types for Inventory by Location. */
 export interface BucketRow {
   readonly id: string;
@@ -261,10 +263,18 @@ export function partitionSelection(rows: readonly BucketRow[]): SelectionPartiti
       skipped.push({ row, reason: 'status', message: `${row.status} (order in progress)` });
     else if (countLockReason(row))
       skipped.push({ row, reason: 'count', message: `Count-locked by ${row.countLockPlan}` });
-    else if (row.freeQty <= 0) skipped.push({ row, reason: 'allocated', message: 'Every unit is allocated' });
-    else eligible.push(row);
+    else if (stockActionRow(row).freeQty <= 0)
+      skipped.push({ row, reason: 'allocated', message: 'Every unit is allocated' });
+    else eligible.push(stockActionRow(row));
   }
   return { eligible, skipped };
+}
+
+/** Held stock cannot be allocated but operators can move it or clear its quarantine. */
+export function stockActionRow(row: BucketRow): BucketRow {
+  if (row.damageReason !== QUARANTINE_DAMAGE_REASON) return row;
+  const freeQty = Math.max(0, row.totalQty - row.allocatedQty);
+  return { ...row, freeQty, freePackQty: Math.floor(freeQty / Math.max(1, row.unitsPerPack)) };
 }
 
 const SKIP_NOUN: Record<SkippedRow['reason'], string> = {

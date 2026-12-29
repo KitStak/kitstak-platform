@@ -26,6 +26,7 @@ import {
 } from './inventory-shared';
 import {
   bucketSubLabel,
+  stockActionRow,
   countLockReason,
   lockedReason,
   type BucketRow,
@@ -80,7 +81,7 @@ const qty = (id: keyof BucketRow & string, label: string, sortable = true, visib
 /** Row ⋯ items. Write items are omitted entirely for roles that can't perform them (Logiwa parity: read-only users see Show details only). */
 export function rowActions(row: BucketRow, h: BucketActionHandlers): RowAction[] {
   const lock = countLockReason(row);
-  const noFree = row.freeQty <= 0 ? 'Every unit in this row is allocated' : null;
+  const noFree = stockActionRow(row).freeQty <= 0 ? 'Every unit in this row is allocated' : null;
   const actions: RowAction[] = [
     { key: 'details', label: 'Show details', icon: Eye, onSelect: () => h.onDetails(row) },
   ];

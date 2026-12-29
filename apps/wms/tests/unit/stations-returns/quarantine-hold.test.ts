@@ -11,6 +11,9 @@ import { getAtp } from '@/server/domain/atp';
 import { ledger } from '@/server/domain/ledger';
 import { createOrder } from '@/server/domain/orders';
 import { changeAttributes } from '@/server/repositories/inventory-commands';
+import { bucketSql } from '@/server/repositories/inventory-by-location';
+import { dbAll } from '@/server/db/sql';
+import { partitionSelection, type BucketRow } from '@/components/inventory/by-location-types';
 import type { ScopedCtx } from '@/server/repositories/returns';
 import {
   QUARANTINE_DAMAGE_REASON,
@@ -89,12 +92,18 @@ describe('Quarantine disposition (F-04)', () => {
 
     // Release: clear the damage reason (Inventory > Change attributes). The unit becomes sellable.
     const [held] = await bucketsAtStation();
+    const readGrid = () =>
+      dbAll<BucketRow>(w.db, bucketSql({ warehouseIds: [w.warehouseId], clientIds: [w.clientId] }));
+    const heldRows = await readGrid();
+    expect(heldRows).toMatchObject([{ freeQty: 0, freePackQty: 0 }]);
+    expect(partitionSelection(heldRows).eligible).toMatchObject([{ freeQty: 1, freePackQty: 1 }]);
     const res = await changeAttributes(w.db, ctx, {
       ids: [held?.id ?? ''],
       attribute: 'damageReason',
       value: null,
     });
     expect(res.failed).toEqual([]);
+    expect(await readGrid()).toMatchObject([{ freeQty: 1, freePackQty: 1 }]);
     expect((await woSources()).map((b) => b.onHand)).toEqual([1]);
     expect(await pickable()).toBe(1);
     const second = await allocateOrders(w.db, w.ctx, { orderIds: [o.id], warehouseId: w.warehouseId });

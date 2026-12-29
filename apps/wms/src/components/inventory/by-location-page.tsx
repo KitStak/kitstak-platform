@@ -44,6 +44,7 @@ import { buildBucketColumns } from './by-location-columns';
 import {
   countLockReason,
   partitionSelection,
+  stockActionRow,
   type AttributeKey,
   type BucketRow,
   type QuantityMode,
@@ -140,8 +141,8 @@ export function ByLocationPage() {
     () =>
       buildBucketColumns({
         onDetails: (r) => setDetails(r),
-        onQuantity: (row, mode) => setQuantity({ row, mode }),
-        onTransfer: (row) => setTransfer({ rows: [row], skipped: [] }),
+        onQuantity: (row, mode) => setQuantity({ row: stockActionRow(row), mode }),
+        onTransfer: (row) => setTransfer({ rows: [stockActionRow(row)], skipped: [] }),
         can: rowCan,
       }),
     [rowCan],
@@ -274,11 +275,11 @@ export function ByLocationPage() {
         onClose={() => setDetails(null)}
         onQuantity={(row, mode) => {
           setDetails(null);
-          setQuantity({ row, mode });
+          setQuantity({ row: stockActionRow(row), mode });
         }}
         onTransfer={(row) => {
           setDetails(null);
-          setTransfer({ rows: [row], skipped: [] });
+          setTransfer({ rows: [stockActionRow(row)], skipped: [] });
         }}
         can={rowCan}
       />
