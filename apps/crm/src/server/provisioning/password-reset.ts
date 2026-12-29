@@ -3,9 +3,10 @@
  * signs in with one. It never makes an account, never adds a password to a person who has none, and
  * never switches a blocked account back on.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { schema, type KitstakPgDatabase } from '@kitstak/db/client-pg';
 import { REPOSITORY_SEED_PASSWORDS } from '@kitstak/db/seed-target';
+import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import { passwordProblems } from './owner-spec';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -60,7 +61,13 @@ export async function findResetTarget(db: Reader, email: string): Promise<ResetT
   const credentials = await db
     .select({ id: account.id })
     .from(account)
-    .where(and(eq(account.userId, person.userId), eq(account.providerId, 'credential')));
+    .where(
+      and(
+        eq(account.userId, person.userId),
+        eq(account.providerId, 'credential'),
+        isNotNull(account.password),
+      ),
+    );
   if (credentials.length !== 1)
     throw new Error(`Expected one password on this account, found ${credentials.length}.`);
   return person;
@@ -77,7 +84,7 @@ export async function resetAccountPassword(
   credentialHash: string,
   now: Date = new Date(),
 ): Promise<{ readonly sessionsEnded: number }> {
-  const { account, passwordPolicyState, session, userProfiles } = schema;
+  const { account, member, passwordPolicyState, session, userProfiles } = schema;
   return db.transaction(async (tx) => {
     // Checked again here: the account may have changed while the password was typed.
     const current = await findResetTarget(tx, target.email.toLowerCase());
@@ -88,11 +95,24 @@ export async function resetAccountPassword(
       .where(and(eq(account.userId, target.userId), eq(account.providerId, 'credential')))
       .returning({ id: account.id });
     if (updated.length !== 1) throw new Error('The account changed. Run this again.');
-    // The WMS counts the age of a password from here.
+    // The WMS counts the age of a password from its own rows: the profile, and the user row in the
+    // warehouse of every organization the person belongs to.
     await tx
       .update(userProfiles)
       .set({ passwordChangedAt: now })
       .where(eq(userProfiles.userId, target.userId));
+    const memberships = await tx
+      .select({ orgId: member.organizationId })
+      .from(member)
+      .where(eq(member.userId, target.userId));
+    for (const { orgId } of memberships) {
+      const warehouse = await findWmsTenantSchema(tx, orgId);
+      if (!warehouse) continue;
+      await tx.execute(sql`
+        UPDATE ${wmsTable(warehouse, 'users')}
+        SET password_changed_at = ${now.toISOString()}, failed_login_count = 0, locked_until = NULL
+        WHERE id = ${target.userId}`);
+    }
     await tx.delete(passwordPolicyState).where(eq(passwordPolicyState.email, target.email.toLowerCase()));
     const ended = await tx
       .delete(session)

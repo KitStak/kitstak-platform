@@ -21,6 +21,9 @@ import {
 } from '../src/server/provisioning/password-reset';
 import { ask, askHidden, safeErrorMessage } from './prompts';
 
+/** False once the write has begun: a connection lost then does not tell whether it was kept. */
+let isUntouched = true;
+
 async function main(): Promise<void> {
   const args = parseResetArgs(process.argv.slice(2));
   if (!args.ok) throw new Error(`${args.error}\n\n${RESET_USAGE}`);
@@ -41,7 +44,9 @@ async function main(): Promise<void> {
     if (problems.length > 0) throw new Error(problems.join(' '));
     if ((await askHidden('Type it again: ')) !== password) throw new Error('The two passwords do not match.');
 
-    const { sessionsEnded } = await resetAccountPassword(client.db, target, await hashPassword(password));
+    const credentialHash = await hashPassword(password);
+    isUntouched = false;
+    const { sessionsEnded } = await resetAccountPassword(client.db, target, credentialHash);
     process.stdout.write(`Done. The new password works now. Sessions ended: ${sessionsEnded}.\n`);
   } finally {
     await client.close();
@@ -49,6 +54,9 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`${safeErrorMessage(error)}\nNothing was changed.\n`);
+  const outcome = isUntouched
+    ? 'Nothing was changed.'
+    : 'Try to sign in with the new password before you run this again.';
+  process.stderr.write(`${safeErrorMessage(error)}\n${outcome}\n`);
   process.exit(1);
 });
