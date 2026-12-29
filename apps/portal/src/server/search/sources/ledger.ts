@@ -34,7 +34,8 @@ async function receivables(ctx: SearchContext, root: string): Promise<SearchResu
   const urls = ledgerUrls(root);
   const [invoices, customers] = await Promise.all([
     ctx.db.execute<Row>(sql`
-      select i.id, i.number, i.kind, i.status, i.po_number, coalesce(i.bill_to_name, c.name) as customer
+      select i.id, i.number, i.kind, i.status, i.po_number, coalesce(i.bill_to_name, c.name) as customer,
+             c.name as current_customer
         from ledger.invoices i
         join core.customers c on c.id = i.customer_id and c.org_id = i.org_id
        where i.org_id = ${ctx.orgId}::uuid
@@ -61,7 +62,8 @@ async function receivables(ctx: SearchContext, root: string): Promise<SearchResu
       title: number ? `${noun} ${number}` : `Draft ${noun.toLowerCase()}`,
       subtitle: subtitleOf(row.customer, label(row.status)),
       href: urls.invoice(number ?? row.id),
-      ...keywordsOf(row.po_number),
+      // Ranking matches every word again, so the name of today has to be on the row too.
+      ...keywordsOf(row.po_number, row.current_customer === row.customer ? null : row.current_customer),
     };
   });
   const customerRows: SearchResult[] = customers.rows.map((row) => ({
