@@ -301,6 +301,19 @@ describe('INV-1042 to a QuickBooks Invoice (SPEC 4.2, 8.3)', () => {
     expect(qboWrites(inv1042, refs('item_liability')).followups[0]!.build('R-main')).toBeNull();
   });
 
+  it('keeps the price of a line that ends on half a cent, rounded the way the invoice rounds (F-240)', () => {
+    const line = {
+      itemId: null,
+      accountId: ACC.storage,
+      description: 'Labels',
+      quantity: '1',
+      unitPrice: '0.145',
+      amountCents: B(15),
+      serviceDate: null,
+    };
+    expect(saleQuantity(line)).toMatchObject({ qty: 1, unitPrice: 0.145, extra: null });
+  });
+
   it('sends a WMS line whose quantity times price is not its amount as 1 at the amount, with "412 x $18.5000"', () => {
     const line = {
       itemId: null,
