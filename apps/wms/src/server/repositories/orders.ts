@@ -10,6 +10,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { scopedWhere, type Scope } from '@/server/auth/scope';
 import { schema } from '@/server/db';
 import { stateMachines } from '@/server/domain';
+import { awaitingWorkOrderExplanation, kitsAwaitingWorkOrders } from '@/server/domain/allocation';
 import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
 import { noLabelToShipMessage, shipsWithoutLabel } from '@/server/domain/shipping';
 import { effectiveWeightSql } from '@/server/domain/kit-weight';
@@ -314,6 +315,8 @@ export async function shortageOf(
   order: Pick<OrderRecord, 'id' | 'status'>,
 ): Promise<OrderShortageInfo | null> {
   if (order.status !== 'Shortage') return null;
+  // Build-for-SO holds are product exceptions, even when there is enough stock for the order.
+  const awaiting = await kitsAwaitingWorkOrders(db, order.id);
   const ols = schema.orderLineShortages;
   const kit = alias(schema.products, 'kit');
   const lines = await db
@@ -341,7 +344,9 @@ export async function shortageOf(
       .orderBy(sql`${ae.runAt} DESC`)
       .limit(20)
   ).filter((r, _i, all) => r.at === all[0]?.at);
-  const orderLevel = last.find((r) => !r.productId)?.explanation ?? null;
+  const orderLevel = awaiting.size
+    ? [...awaiting.keys()].map((id) => awaitingWorkOrderExplanation(awaiting, id)).join('. ')
+    : (last.find((r) => !r.productId)?.explanation ?? null);
   // A kit component with enough free stock is only short because another component caps the
   // whole kits; the component that runs out is the one to show.
   const shown = lines.filter((l) => !(l.kitSku && l.freeQty >= Number(l.need)));

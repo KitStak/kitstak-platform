@@ -602,7 +602,10 @@ export async function kitsAwaitingWorkOrders(tx: Tx, orderId: string): Promise<M
   return out;
 }
 
-const awaitingWorkOrderExplanation = (awaited: ReadonlyMap<string, readonly string[]>, productId: string) => {
+export const awaitingWorkOrderExplanation = (
+  awaited: ReadonlyMap<string, readonly string[]>,
+  productId: string,
+) => {
   const codes = awaited.get(productId) ?? [];
   return `Waiting for work order${codes.length === 1 ? '' : 's'} ${codes.join(', ')} to build the kits`;
 };
