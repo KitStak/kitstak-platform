@@ -7,7 +7,7 @@
 import '../foundation-f4a/dom-shims';
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 
@@ -243,6 +243,27 @@ describe('kit quantity above what the components can build', () => {
     unmount();
     render(kitStep(1130, true));
     expect(screen.queryByText('More kits than the stock can build')).toBeNull();
+  });
+});
+
+describe('leaving a field just before the wizard closes (F-251)', () => {
+  it('checks nothing once the wizard is gone', async () => {
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkOrderWizard
+          open
+          onOpenChange={() => undefined}
+          mode="create"
+          prefill={{ warehouseId: 'wh-1', clientId: 'client-1', kitProductId: KIT.id, kitSku: KIT.sku }}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.blur(screen.getByRole('textbox', { name: /work order code/i }));
+    unmount();
+    const looked = vi.spyOn(document, 'activeElement', 'get');
+    // The check waits 120 ms for focus to land.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(looked).not.toHaveBeenCalled();
   });
 });
 
