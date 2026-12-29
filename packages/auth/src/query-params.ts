@@ -3,6 +3,13 @@ import { boolParam } from './request-guards';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** A day of the calendar. JavaScript reads February 30 as March 2, and Postgres refuses it. */
+function isCalendarDay(value: string): boolean {
+  if (!DATE_RE.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+}
+
 // Keep the consuming app's error class so its route wrapper still recognizes validation failures.
 export function queryParams(invalid: (message: string, fields: Record<string, string>) => Error) {
   const bad = (name: string, what: string): Error =>
@@ -17,8 +24,7 @@ export function queryParams(invalid: (message: string, fields: Record<string, st
   function dateParam(sp: URLSearchParams, name: string): string | null {
     const value = str(sp, name);
     if (value === null) return null;
-    if (!DATE_RE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)))
-      throw bad(name, 'a date like 2026-11-17');
+    if (!isCalendarDay(value)) throw bad(name, 'a date like 2026-11-17');
     return value;
   }
 

@@ -32,6 +32,13 @@ it('keeps local validation errors and field hints', () => {
     expect.objectContaining({ fields: { to: 'Must be on or after the start day.' } }),
   );
 });
+it('refuses a day that is not in the calendar (F-247)', () => {
+  for (const day of ['2026-02-30', '2026-02-29', '2026-13-01', '2026-11-31', '26-11-17'])
+    expect(() => q.dateParam(new URLSearchParams({ day }), 'day'), day).toThrow(
+      expect.objectContaining({ fields: { day: 'Must be a date like 2026-11-17.' } }),
+    );
+  expect(q.dateParam(new URLSearchParams('day=2028-02-29'), 'day')).toBe('2028-02-29');
+});
 it('uses UTC for both range defaults', () => {
   vi.useFakeTimers();
   try {

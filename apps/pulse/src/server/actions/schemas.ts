@@ -1,5 +1,6 @@
 /** Shared zod pieces for server actions and route bodies (NOT a 'use server' file). */
 import { z } from 'zod';
+import { isRealDate } from '@kitstak/programs-engine';
 import {
   ALERT_KINDS,
   ALERT_SEVERITIES,
@@ -31,7 +32,7 @@ export const uuid = z.guid('That id is not valid.');
 export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-11-17.')
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'That date does not exist.');
+  .refine(isRealDate, 'That date does not exist.');
 export const nullableDate = isoDate.nullable();
 export const name = (max = 200) =>
   z.string().trim().min(1, 'This cannot be empty.').max(max, `Keep this to ${max} characters or fewer.`);
