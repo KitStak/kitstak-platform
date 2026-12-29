@@ -1392,6 +1392,7 @@ async function setStatus(
   await applyTaskUpdate(tx, ctx, container.project, task, { statusId: status.id });
 }
 
+/** Closes one build short. The caller locks the program's settings row first (8.4). */
 export async function closeShortIn(
   tx: Executor,
   ctx: DomainContext,
@@ -1430,6 +1431,7 @@ export async function closeShort(
   const { buildUnits, fireBuildTriggers } = await import('./sweep');
   const before = await buildUnits([taskId]);
   await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     await closeShortIn(tx, ctx, container, taskId, input.reason);
     if (container.programId)
       await refreshLedgerFor(tx, ctx, {
@@ -1463,6 +1465,7 @@ export async function finishBuild(
   const { buildUnits, fireBuildTriggers } = await import('./sweep');
   const before = await buildUnits([taskId]);
   await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     const list = await projectStatuses(tx, container.project.id);
     const status = input.statusId
       ? list.find((s) => s.id === input.statusId)
@@ -1490,7 +1493,10 @@ export async function finishBuild(
   return getBuild(ctx, taskId);
 }
 
-/** Moves what is left of a build to a new build on `toDate`; the original closes at its built qty. */
+/**
+ * Moves what is left of a build to a new build on `toDate`; the original closes at its built qty.
+ * The caller locks the program's settings row first (8.4).
+ */
 export async function splitBuildIn(
   tx: Executor,
   ctx: DomainContext,
@@ -1569,6 +1575,7 @@ export async function splitBuild(
 ): Promise<{ newBuildId: string }> {
   const { container } = await containerOfTask(ctx, taskId, 'build:plan');
   const newBuildId = await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     const id = await splitBuildIn(tx, ctx, container, taskId, input);
     if (container.programId)
       await refreshLedgerFor(tx, ctx, {
@@ -1596,6 +1603,7 @@ export async function splitBuilds(
   const first = await containerOfTask(ctx, unique[0]!, 'build:plan');
   const container = first.container;
   const newBuildIds = await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     const out: string[] = [];
     for (const id of unique) {
       const [task] = await tx
@@ -1632,6 +1640,7 @@ export async function undoSplitBuilds(
   const first = await containerOfTask(ctx, unique[0]!, 'build:plan');
   const container = first.container;
   const reopened = await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     let count = 0;
     const statuses = await projectStatuses(tx, container.project.id);
     for (const id of unique) {

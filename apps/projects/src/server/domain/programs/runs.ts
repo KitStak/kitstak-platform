@@ -18,7 +18,7 @@ import type { DomainContext } from '../_shared';
 import { visibleProjectsWhere } from '../access';
 import { logActivity } from '../activity';
 import { applyTaskUpdate } from '../tasks';
-import { calendarFor, centsOut, loadOrgCalendar, todayInZone } from './_program';
+import { calendarFor, centsOut, loadOrgCalendar, lockSettings, todayInZone } from './_program';
 import { requireProgram, seesMoneyFor } from './access';
 import {
   cancelBuilds,
@@ -278,6 +278,7 @@ export async function closeRun(
   const container = await containerOfRun(ctx, runId, input.key);
   const { date } = parse(runId);
   const result = await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     const ids = new Set(await runTaskIds(tx, container.project.id, runId));
     const calendar = container.programId
       ? await calendarFor(tx, ctx, container.project, container.settings ?? undefined)

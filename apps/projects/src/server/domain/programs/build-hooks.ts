@@ -107,6 +107,21 @@ async function orgTimezone(executor: Executor, ctx: DomainContext): Promise<stri
 }
 
 /**
+ * First in a generic update of a build task, before its row is locked: a new status or date can write
+ * the ledger, and the settings row comes before a build in every write (8.4).
+ */
+export async function lockBeforeBuildTaskUpdate(
+  tx: Executor,
+  project: { readonly id: string; readonly kind: string },
+  task: Task,
+  patch: { readonly statusId?: unknown; readonly startDate?: unknown; readonly dueDate?: unknown },
+): Promise<void> {
+  if (task.kind !== 'build' || project.kind !== 'program') return;
+  if (patch.statusId === undefined && patch.startDate === undefined && patch.dueDate === undefined) return;
+  await lockSettings(tx, [project.id], 'update');
+}
+
+/**
  * Before a generic update of a build task: date edits move `build_date` (refused on locked days).
  * Returns the state to pass to `afterBuildTaskUpdate`.
  */

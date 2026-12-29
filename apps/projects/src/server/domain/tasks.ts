@@ -60,6 +60,7 @@ import {
   afterBuildsChanged,
   assertTaskMoveTime,
   beforeBuildTaskUpdate,
+  lockBeforeBuildTaskUpdate,
   beforeDeleteTasks,
   restoreBuildOutput,
 } from './programs/build-hooks';
@@ -656,6 +657,7 @@ export async function applyTaskUpdate(
   loaded: Task,
   patch: UpdateTaskInput,
 ): Promise<UpdateOutcome> {
+  await lockBeforeBuildTaskUpdate(tx, project, loaded, patch);
   // F-151. The caller read the task before this transaction. `customFields` is written whole and
   // the status and date rules compare against the row, so take the row lock an UPDATE takes anyway
   // and work from the committed row: a second writer waits here and then sees the first one's change.
