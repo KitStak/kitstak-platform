@@ -13,10 +13,15 @@ import type { DomainContext } from './_shared';
 
 const access = vi.hoisted(() => ({ orgProjectsAccess: vi.fn() }));
 const automations = vi.hoisted(() => ({ runAutomationsForEvents: vi.fn() }));
+const codes = vi.hoisted(() => ({ resolveWmsCodes: vi.fn(async () => []) }));
 
 vi.mock('@/server/entitlements', async (original) => ({
   ...(await original<typeof import('@/server/entitlements')>()),
   orgProjectsAccess: access.orgProjectsAccess,
+}));
+vi.mock('@/server/integrations/wms-code-links', async (original) => ({
+  ...(await original<typeof import('@/server/integrations/wms-code-links')>()),
+  resolveWmsCodes: codes.resolveWmsCodes,
 }));
 vi.mock('@/server/domain/automations', async (original) => ({
   ...(await original<typeof import('@/server/domain/automations')>()),
@@ -98,6 +103,24 @@ describe.skipIf(!ready)('public form answers by access level', () => {
       { kind: 'project', user_id: owner.userId },
     ]);
     expect(automations.runAutomationsForEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks up the codes in an answer, but not for a guest of the workspace (F-253)', async () => {
+    access.orgProjectsAccess.mockResolvedValue('full');
+    const guest = await org.member('guest', 'Gus Guest');
+    const answer = async (title: string, userId?: string) => {
+      codes.resolveWmsCodes.mockClear();
+      await forms.submitForm({
+        token,
+        answers: { what: title },
+        viewer: userId ? { userId, name: 'Someone', orgIds: [org.orgId] } : null,
+      });
+      expect(await taskTitled(title)).toHaveLength(1);
+      return codes.resolveWmsCodes.mock.calls.length;
+    };
+    expect(await answer('Where is SO000001, asks a guest', guest.userId)).toBe(0);
+    expect(await answer('Where is SO000001, asks a member', helper.userId)).toBe(1);
+    expect(await answer('Where is SO000001, asks a customer')).toBe(1);
   });
 
   it('while view only stores the answer and its task, tells the team, and assigns or runs nothing', async () => {
