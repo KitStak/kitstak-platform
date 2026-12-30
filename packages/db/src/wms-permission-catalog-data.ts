@@ -1,7 +1,7 @@
 /**
  * Raw permission tree — transcribed from references/logiwa-spec/08-settings-shell.md
- * §Users & Roles → Add/Edit Role permission matrix (377 actions), less the 74
- * that no code read (`wms-retired-permissions.ts`, OR-109).
+ * §Users & Roles → Add/Edit Role permission matrix (377 actions), less the 76
+ * that no code asked for (`wms-retired-permissions.ts`, OR-109, F-263).
  *
  * An action is either a label (key = slug of the label) or `[key, label]`.
  * `SUPERVISOR_EXCLUDED` lists the items marked ✗ in Logiwa's Supervisor role.
@@ -110,7 +110,6 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
             'Print Job Content',
             'Print Packing List',
             'Print Mobile Cart Layout',
-            ['override_job_cancel_warning', 'Override Job Cancellation Warning'],
             'Print Pick Short Consolidation',
           ]),
           page('task_details', 'Task Details', ['View', 'Execute Task', 'Cancel Task', 'Update Task']),
@@ -400,12 +399,7 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
       {
         label: 'Mobile',
         pages: [
-          page('cycle_count', 'Cycle Count', [
-            ['view', 'View Count'],
-            'View Your Jobs',
-            'View Job Pool',
-            'Complete Count & Update Inventory',
-          ]),
+          page('cycle_count', 'Cycle Count', [['view', 'View Count'], 'View Your Jobs', 'View Job Pool']),
           page('instant_count', 'Instant Count', [
             'Create New Instant Count',
             'Complete Count & Update Inventory',

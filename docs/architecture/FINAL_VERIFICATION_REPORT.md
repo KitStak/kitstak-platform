@@ -255,7 +255,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **DYN-25.** Handheld picking is not built. The owner put it outside this program (OR-109).
 - **AZ-03.** The live retest.
 - **AZ-04.** T-27 activation remains on hold.
-- **AZ-10.** 74 WMS permissions that nothing read are removed (OR-109). Five stay marked as not enforced.
+- **AZ-10.** 76 WMS permissions that nothing asked for are removed (OR-109, F-263). Five stay marked as not enforced.
 - **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles. That a sensitive action leaves a record is now tested (F-262).
 - **UX-02.** Inputs, select, combobox, date picker and table in the CRM and Projects, and the toast, drawer and page header of the WMS.
 - **UX-03.** The WMS report, rule, billing and permission grids, and nothing proves one set of layouts and interactions across the suite.

@@ -1,16 +1,18 @@
 /**
  * WMS permission keys that were taken out of the catalog because no code ever checked them (AZ-10,
- * OR-109): the handheld screens that were never built, the barcode template keys and a few single
+ * OR-109, F-263): the handheld screens that were never built, the barcode template keys and a few single
  * actions. A role saved before that still holds them in `role_permissions`. They grant nothing, every
  * reader drops a key the catalog does not know, and saving the role takes them out. Never use one of
  * these names for a new permission: an old role would hold it without anyone having granted it.
  */
 export const RETIRED_WMS_PERMISSIONS: readonly string[] = [
+  'fulfillment.job_management.override_job_cancel_warning',
   'fulfillment.packing_station.edit_ship_to_address',
   'fulfillment.shipment_orders.import_shipped_file',
   'fulfillment.shipment_orders.override_allocation_cancel_warning',
   'fulfillment.shipment_orders.shipment_label_upload',
   'inventory.inventory_by_location.transfer_product_convert_uom',
+  'mobile.cycle_count.complete_count_and_update_inventory',
   'mobile.cycle_count.complete_location_count',
   'mobile.cycle_count.mark_damage_action',
   'mobile.cycle_count.reset_location_count',

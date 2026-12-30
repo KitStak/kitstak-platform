@@ -1,28 +1,32 @@
 /**
  * AZ-10: every action has a permission and the server checks it. The WMS catalog once held keys that no code
- * names (AF-75): a role editor offered them, and clearing one restricted nothing. The 74 that nothing read were
- * removed (OR-109). The two that only a screen reads, to hide a button, stay in `src/apps/wms-unchecked.ts`, and
+ * names (AF-75): a role editor offered them, and clearing one restricted nothing. The 76 that nothing asked for
+ * were removed (OR-109, F-263). The two that only a screen reads, to hide a button, stay in `src/apps/wms-unchecked.ts`, and
  * the role editor marks them. This test keeps it that way:
  *
  *  - a catalog key that no WMS code names fails here, so a new permission cannot ship without a check;
  *  - a removed key never comes back, because an old role would hold it without anyone having granted it.
  *
  * "Names" means the key appears as a whole string literal in WMS source (server, routes, screens),
- * outside tests and outside the tenant migrations, which only grant keys to seeded roles. The catalog and the
+ * outside tests and outside the tenant migrations, which only grant keys to seeded roles. A name that only the list
+ * of supervisor actions holds, or only a constant that no code reads, does not count (F-263). The catalog and the
  * generated role tables live in packages and are not read.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import ts from 'typescript';
 import { expect, it } from 'vitest';
 import { PERMISSION_KEYS } from '../../db/src/wms-permission-catalog';
 import { RETIRED_WMS_PERMISSIONS } from '../../db/src/wms-retired-permissions';
 import { PERMISSIONS } from '../src';
 import { UNCHECKED_WMS_KEYS as pinned } from '../src/apps/wms-unchecked';
+import { unitsOf } from './source-graph';
 
 const root = join(import.meta.dirname, '../../..');
-// `server/tenancy/migrations.ts` grants keys to seeded roles in SQL. A grant is not a check.
+// `server/tenancy/migrations.ts` grants keys to seeded roles in SQL, and `supervisor-policy.ts` lists the keys a
+// floor role never uses. Neither is a check.
 const SKIP =
-  /(\.test\.tsx?|\.d\.ts)$|\/(node_modules|\.next|tests|drizzle|golden)\/|\/server\/tenancy\/migrations\.ts$/;
+  /(\.test\.tsx?|\.d\.ts)$|\/(node_modules|\.next|tests|drizzle|golden)\/|\/server\/tenancy\/migrations\.ts$|\/jobs\/supervisor-policy\.ts$/;
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -44,6 +48,33 @@ function namedInCode(): Set<string> {
   return named;
 }
 
+/** `CONSTANT.name` to the key, for each key that a constant object names and no code reads from it. */
+function namedButNeverRead(): string[] {
+  const files = sources(join(root, 'apps/wms/src')).map((file) => relative(root, file));
+  const all = files.map((file) => readFileSync(join(root, file), 'utf8')).join('\n');
+  const keys = new Set<string>(PERMISSION_KEYS);
+  const unread: string[] = [];
+  for (const file of files) {
+    if (!/PERM/.test(readFileSync(join(root, file), 'utf8'))) continue;
+    for (const { name, node } of unitsOf(file)) {
+      if (!ts.isVariableDeclaration(node) || !node.initializer) continue;
+      const value = ts.isAsExpression(node.initializer) ? node.initializer.expression : node.initializer;
+      if (!ts.isObjectLiteralExpression(value)) continue;
+      // `PERMISSIONS[action]` or `Object.values(PERMISSIONS)` can read every key.
+      if (new RegExp(String.raw`\b${name}\s*\[|\((?:\s*)${name}\b`).test(all)) continue;
+      for (const property of value.properties)
+        if (
+          ts.isPropertyAssignment(property) &&
+          ts.isStringLiteral(property.initializer) &&
+          keys.has(property.initializer.text) &&
+          !new RegExp(String.raw`\.${property.name.getText()}\b`).test(all)
+        )
+          unread.push(name + '.' + property.name.getText() + ': ' + property.initializer.text);
+    }
+  }
+  return unread;
+}
+
 it('has no WMS permission key that no code names (AF-75)', () => {
   const named = namedInCode();
   // The scan must see real checks, or an empty scan would report nothing.
@@ -52,13 +83,14 @@ it('has no WMS permission key that no code names (AF-75)', () => {
     PERMISSION_KEYS.filter((key) => !named.has(key)),
     'permission keys that no WMS code checks: add the check, or leave the key out of the catalog',
   ).toEqual([]);
+  expect(namedButNeverRead(), 'permission keys that a constant names and no code asks for').toEqual([]);
   // A screen hides a button on these two, and no server code checks them (inline-role-checks.test.ts).
   expect(pinned).toEqual(['inventory.purchase_orders.create_new_product', 'settings.products.label']);
 });
 
 it('never brings a removed WMS key back (OR-109)', () => {
-  expect(RETIRED_WMS_PERMISSIONS).toHaveLength(74);
-  expect(new Set(RETIRED_WMS_PERMISSIONS).size).toBe(74);
+  expect(RETIRED_WMS_PERMISSIONS).toHaveLength(76);
+  expect(new Set(RETIRED_WMS_PERMISSIONS).size).toBe(76);
   const live = new Set([
     ...PERMISSION_KEYS,
     ...PERMISSIONS.flatMap((def) => def.today).map((name) => name.replace(/^wms /, '')),

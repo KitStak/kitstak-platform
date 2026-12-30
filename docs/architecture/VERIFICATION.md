@@ -42,7 +42,7 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   its migration holds the name as of the day the migration ran. Open: OR-07, and the lines of a CRM quote.
 - **DYN-25.** #477 and #590. `scanner-gates.test.ts` and `kiosk-gates.db.test.ts`. Handheld picking is OR-109.
 - **AZ-10.** #475 and #579. `unenforced.test.ts`, `unchecked-permissions.test.ts` and `role-editor-unchecked.test.tsx`.
-  OR-109 was answered on December 30, 2026: the 74 WMS keys that nothing read are removed, and five keys stay marked.
+  OR-109 was answered on December 30, 2026: the 76 WMS keys that nothing asked for are removed (two of them with F-263), and five keys stay marked.
 - **LIFE-05.** #451. `retention.db.test.ts`, `retention.test.ts` and `retention-words.test.ts`. An owner step: OR-117
   and Core 0065.
 - **LIFE-06.** #451 and #462. `org-delete-paths.test.ts`, `org-delete-guard.test.ts` and `org-delete-closed.test.ts`.

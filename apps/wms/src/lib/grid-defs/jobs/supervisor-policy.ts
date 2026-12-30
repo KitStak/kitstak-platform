@@ -15,7 +15,6 @@ export const SUPERVISOR_ONLY_KEYS: ReadonlySet<string> = new Set([
   'fulfillment.job_management.cancel',
   'fulfillment.job_management.assign',
   'fulfillment.job_management.unassign',
-  'fulfillment.job_management.override_job_cancel_warning',
   'fulfillment.task_details.cancel_task',
 ]);
 
