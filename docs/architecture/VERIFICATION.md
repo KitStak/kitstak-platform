@@ -52,8 +52,9 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
 - **CORE-14, MAINT-03, MAINT-06, MAINT-07.** #544, #553, #557, #577, #580, #649, #650 and #673. `app-readers.test.ts`,
   `route-responses.test.ts`, `api-client.test.ts` (`packages/contracts`), `api-error.test.ts` and the pinned tests of
   each app. Since December 30, 2026 every app sends its files through `route-responses.ts`, held by "CORE-14, MAINT-03: apps
-  send files through @kitstak/auth/route-responses" in `packages/config/architecture.test.mjs`. For MAINT-06 and MAINT-07
-  the rest is code that still answers or decides by hand, named in the matrix rows. Nothing blocks it.
+  send files through @kitstak/auth/route-responses" in `packages/config/architecture.test.mjs`. Since the same day no product app
+  sends CORS headers, and the route runner takes no route without a request guard (`route-runner.ts`, the `api.pinned.test.ts`
+  of each app). For MAINT-07 the rest is code that still decides by hand, named in the matrix row. Nothing blocks it.
 - **UX-01, UX-02, UX-05, UX-06.** #633, #634, #641, #644, #651, #657, #662 to #664, #671, #678 and #681.
   `unsaved-changes.test.tsx` (`packages/ui`), `typed-work.test.tsx` (CRM, Projects), `mapping-wizard.test.tsx` (Ledger),
   `drawer-cancel.test.tsx` (WMS) and `view-only-controls.test.tsx` per app. These rows also ask how a screen looks, which

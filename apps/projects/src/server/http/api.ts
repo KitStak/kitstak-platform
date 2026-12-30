@@ -4,14 +4,13 @@
  *
  *   export const GET = apiRoute(async ({ ctx, request, params }) => listSpaces(ctx), { permission: 'core.org.read' });
  *
- * Auth: the shared KitStak session cookie (works for same-site sibling apps), same-org only
- * (the active org of the session). Optional `cors: true` lets the trusted sibling origins
- * (Portal/CRM/WMS) call with credentials; every other origin gets no CORS headers.
+ * Auth: the shared KitStak session cookie, same-org only (the active org of the session). The API is
+ * same origin: sibling apps call from their own servers, so no route sends CORS headers.
  *
  * The order of the checks, the audit of a 403 and the error envelope live in
  * `@kitstak/auth/route-runner`. This file passes in what is Projects's own: its request pool,
- * session, plan gate, permission check (it reads the route params), sibling app check, request
- * guard and CORS headers. Projects has no org scope of its own, so the scope only runs the work.
+ * session, plan gate, permission check (it reads the route params), sibling app check and
+ * request guard. Projects has no org scope of its own, so the scope only runs the work.
  */
 import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
@@ -22,12 +21,7 @@ import { fileResponse, type FileAnswer } from '@kitstak/auth/route-responses';
 import { NextResponse } from 'next/server';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { trustedOrigins } from '@/server/env';
-import {
-  jsonReader,
-  CROSS_SITE_WRITE_MESSAGE,
-  corsHeaders as trustedCorsHeaders,
-  isAllowedWriteOrigin,
-} from '@kitstak/auth/request-guards';
+import { jsonReader, CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
 import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { auditDenied, getApiContext, type ProjectsContext } from '@/server/session';
@@ -44,17 +38,11 @@ export interface ApiOptions {
   /** X-4. Only for explicitly requested sibling data, never ambient app summaries. */
   readonly provider?: (query: URLSearchParams) => 'crm' | 'wms' | 'pulse' | undefined;
   readonly permission: Permission;
-  /** Allow credentialed calls from trusted sibling origins (Portal/CRM/WMS). */
-  readonly cors?: boolean;
   /**
    * Marks a route that is not GET or HEAD but changes no business data (a query or an export sent
    * as POST). It keeps working while the plan is view only. Every other write method is refused.
    */
   readonly planRead?: boolean;
-}
-
-function corsHeaders(request: Request, enabled: boolean): Record<string, string> {
-  return enabled ? trustedCorsHeaders(request, trustedOrigins) : {};
 }
 
 /** CSRF guard: writes must come from this app or a trusted sibling origin. */
@@ -92,10 +80,9 @@ type RouteContext<P> = { params: Promise<P> };
 function guardedRoute<P, T>(
   handler: (args: ApiArgs<P>) => Promise<T>,
   options: ApiOptions,
-  respond: (data: T, cors: Record<string, string>) => NextResponse,
+  respond: (data: T) => NextResponse,
 ) {
   return runRequest(async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    const cors = corsHeaders(request, Boolean(options.cors));
     return routes.handle({
       request,
       route,
@@ -114,8 +101,8 @@ function guardedRoute<P, T>(
       },
       authorize: ({ ctx, params }) => requirePermission(ctx, options.permission, params),
       handler,
-      respond: (data): NextResponse => respond(data, cors),
-      fail: (error) => errorResponse(error, cors),
+      respond,
+      fail: (error) => errorResponse(error),
     });
   });
 }
@@ -124,9 +111,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P>) => Promise<T>,
   options: ApiOptions,
 ) {
-  return guardedRoute(handler, options, (data, cors) =>
-    NextResponse.json({ data: data ?? null }, { headers: cors }),
-  );
+  return guardedRoute(handler, options, (data): NextResponse => NextResponse.json({ data: data ?? null }));
 }
 
 /**
@@ -137,13 +122,7 @@ export function apiFileRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<FileAnswer>,
   options: ApiOptions,
 ) {
-  return guardedRoute(handler, options, (file, cors) => fileResponse(file, { headers: cors }));
-}
-
-/** Preflight handler for CORS-enabled routes. */
-export function corsPreflight() {
-  return async (request: Request): Promise<NextResponse> =>
-    new NextResponse(null, { status: 204, headers: corsHeaders(request, true) });
+  return guardedRoute(handler, options, (file) => fileResponse(file));
 }
 
 /** Parses a JSON body; throws VALIDATION on bad JSON. */

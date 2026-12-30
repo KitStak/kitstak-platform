@@ -5,7 +5,7 @@ const session = vi.hoisted(() => ({ getApiContext: vi.fn(async () => null) }));
 vi.mock('@/server/session', () => session);
 vi.mock('@/server/env', () => ({ trustedOrigins: () => [PORTAL] }));
 
-import { apiRoute, corsPreflight } from './api';
+import { apiRoute } from './api';
 
 const route = { params: Promise.resolve({}) };
 const write = (headers: Record<string, string>) =>
@@ -37,14 +37,5 @@ describe('the API wrapper uses the shared origin guard', () => {
     const response = await apiRoute(vi.fn(), { permission: 'role' })(write({ origin: PORTAL }), route);
     expect(response.status).toBe(401);
     expect(session.getApiContext).toHaveBeenCalledOnce();
-  });
-
-  it('answers a preflight from a trusted sibling only', async () => {
-    const preflight = (origin: string) =>
-      corsPreflight()(
-        new Request('https://ledger.kitstak.test/api/v1/things', { method: 'OPTIONS', headers: { origin } }),
-      );
-    expect((await preflight(PORTAL)).headers.get('access-control-allow-origin')).toBe(PORTAL);
-    expect((await preflight('https://evil.test')).headers.get('access-control-allow-origin')).toBeNull();
   });
 });

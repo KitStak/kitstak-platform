@@ -111,7 +111,7 @@ Hooks for each in `src/lib/hooks/use-data.ts`; keys in `src/lib/query-keys.ts` (
 `templates` · `dashboards?projectId` · `forms?projectId` · `forms/[id]/submissions` · `labels?projectId` · `custom-fields?projectId` ·
 `recents` · `time/running` · `integrations/status` · `integrations/search?type&q` · `attachments/[id]` (file).
 
-**Cross-app (CORS with credentials for Portal/CRM/WMS origins):**
+**Cross-app (same origin like every route: no CORS headers, a sibling app calls from its own server or links here):**
 
 - `GET /api/v1/links?type=crm_item&id=<id>` → `{target, projects: ProjectSummary[], tasks: TaskSummary[]}`; `?ids=a,b,c` → `{counts: {[id]: {tasks, projects}}}`.
 - `POST /api/v1/tasks` body `{project: key|id, title, description?, statusId?, priority?, assigneeId?, dueDate?, startDate?, labelIds?, link?: {targetType, targetId}}` → `{task, link, url}`.

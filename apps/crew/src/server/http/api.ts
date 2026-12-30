@@ -123,6 +123,7 @@ export function csvRoute<P = Record<string, never>>(
     return routes.handle({
       request,
       route,
+      guard: assertSafeOrigin,
       write: () => false,
       authorize: ({ ctx }) => requirePermission(ctx, options.permission),
       handler,
@@ -188,6 +189,7 @@ export function apiFileRoute<P = Record<string, never>>(
     return routes.handle({
       request,
       route,
+      guard: assertSafeOrigin,
       write: () => false,
       // Match readCard's response for an inaccessible card without reading the file.
       authorize: async ({ ctx }) => {

@@ -10,7 +10,7 @@ it is **not declared complete**. 34 of 182 requirements are not verified, and pr
 
 ## 1. Executive summary
 
-148 of 182 requirements are VERIFIED COMPLETE. 17 are IMPLEMENTED and not fully verified, 17 are PARTIALLY
+148 of 182 requirements are VERIFIED COMPLETE. 18 are IMPLEMENTED and not fully verified, 16 are PARTIALLY
 IMPLEMENTED, and none is missing or in conflict with the target. The six applications and the Portal run on one
 Core: sign in, organizations, permissions, subscriptions, master records, events and audit history. Notifications are
 shared by every application but the WMS, and new files by the CRM, Projects, Crew and Ledger. Each application works alone, and each combination of the six is tested.
@@ -258,7 +258,6 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles. That a sensitive action leaves a record is now tested (F-262).
 - **UX-02.** Inputs, select, combobox, date picker and table in the CRM and Projects, and the toast, drawer and page header of the WMS.
 - **UX-03.** The WMS report, rule, billing and permission grids, and nothing proves one set of layouts and interactions across the suite.
-- **MAINT-06.** The WMS keeps its older keys, and CORS and the origin rule of download routes differ per app.
 - **MAINT-07.** The WMS tells an outdated save from its other conflicts by code, and the sign in forms and the MCP server decide by hand.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.
 - **ME-12.** No app but Projects binds, and what the row counts is the choice of the owner (OR-134).
@@ -268,6 +267,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 **Partially verified: rows that are IMPLEMENTED**
 
 - **CORE-14, MAINT-03.** Every app sends its files through the shared module, held by a test. No one who did not build it has read the two rows again, and that no other copy is left was checked by reading.
+- **MAINT-06.** The WMS keeps its older keys next to the shared error, for its own screens. That no page outside the repo called Projects across origins was checked by reading.
 - **UX-01.** The sweep of the wizards was by reading, and the browser Back button does not ask in the CRM, Projects and Ledger.
 - **UX-05.** Loading, empty and error states have no test across the apps, and the browser check runs nightly only.
 - **DB-05.** The refund of a second plan that fails half way (F-261) is tested on the test gateway, not on the Stripe sandbox.

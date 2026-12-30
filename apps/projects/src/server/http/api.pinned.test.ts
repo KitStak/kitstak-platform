@@ -26,14 +26,6 @@ const CTX = {
 };
 const APP = 'https://projects.kitstak.test';
 const SIBLING = 'https://portal.kitstak.test';
-const CORS = {
-  'access-control-allow-origin': SIBLING,
-  'access-control-allow-credentials': 'true',
-  'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-  'access-control-allow-headers': 'Content-Type',
-  'access-control-max-age': '600',
-  vary: 'Origin',
-};
 const CROSS_SITE = 'This request came from a site that is not allowed to change your data.';
 
 const getApiContext = vi.fn<(...args: unknown[]) => Promise<typeof CONTEXT | null>>(
@@ -69,7 +61,7 @@ vi.mock('@kitstak/db/request-pool', () => ({
     (...args: A): R => (steps.push('request'), work(...args)),
 }));
 
-const { apiFileRoute, apiRoute, corsPreflight, errorResponse } = await import('./api');
+const { apiFileRoute, apiRoute, errorResponse } = await import('./api');
 const { DomainError, forbidden } = await import('@/server/errors');
 
 function call(method = 'GET', headers: Record<string, string> = {}, path = '/api/v1/people?job=J-1') {
@@ -306,25 +298,14 @@ describe('Projects apiRoute', () => {
     expect(auditDenied).not.toHaveBeenCalled();
   });
 
-  it('sends CORS headers only on a cors route and only to a trusted sibling, on success and on failure', async () => {
-    const open = apiRoute(async () => 1, { permission: 'core.org.read', cors: true });
-    expect((await answer(await open(call('GET', { origin: SIBLING }), NO_ROUTE))).headers).toEqual({
-      ...JSON_ONLY,
-      ...CORS,
-    });
-    expect(
-      (await answer(await open(call('GET', { origin: 'https://evil.example' }), NO_ROUTE))).headers,
-    ).toEqual(JSON_ONLY);
-    getApiContext.mockResolvedValueOnce(null);
-    expect(await answer(await open(call('GET', { origin: SIBLING }), NO_ROUTE))).toEqual({
-      status: 401,
-      body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in to KitStak to continue.' } },
-      headers: { ...JSON_ONLY, ...CORS },
-    });
-    const closed = apiRoute(async () => 1, { permission: 'core.org.read' });
-    expect((await answer(await closed(call('GET', { origin: SIBLING }), NO_ROUTE))).headers).toEqual(
+  it('sends no CORS headers, even to a trusted sibling, on success and on failure', async () => {
+    const route = apiRoute(async () => 1, { permission: 'core.org.read' });
+    expect((await answer(await route(call('GET', { origin: SIBLING }), NO_ROUTE))).headers).toEqual(
       JSON_ONLY,
     );
+    getApiContext.mockResolvedValueOnce(null);
+    const refused = await answer(await route(call('GET', { origin: SIBLING }), NO_ROUTE));
+    expect(refused).toMatchObject({ status: 401, headers: JSON_ONLY });
   });
 });
 
@@ -360,14 +341,12 @@ describe('Projects apiFileRoute', () => {
     expect(auditDenied).not.toHaveBeenCalled();
   });
 
-  it('sends a text body as it is, and the CORS headers of a cors route to a trusted sibling', async () => {
+  it('sends a text body as it is, with no CORS headers for a trusted sibling', async () => {
     const route = apiFileRoute(async () => ({ fileName: 'a.csv', contentType: 'text/csv', body: 'a,b' }), {
       permission: 'core.org.read',
-      cors: true,
     });
     const response = await route(call('GET', { origin: SIBLING }), NO_ROUTE);
     expect(Object.fromEntries(response.headers)).toEqual({
-      ...CORS,
       'cache-control': 'no-store',
       'content-disposition': 'attachment; filename="a.csv"',
       'content-type': 'text/csv',
@@ -417,14 +396,14 @@ describe('Projects apiFileRoute', () => {
 
   it('checks the sibling app before the permission, and audits a refused permission with the JSON envelope', async () => {
     const handler = vi.fn(async () => (steps.push('handler'), FILE));
-    const route = apiFileRoute(handler, { permission: 'core.org.read', provider: () => 'crm', cors: true });
+    const route = apiFileRoute(handler, { permission: 'core.org.read', provider: () => 'crm' });
     requirePermission.mockImplementationOnce(async () => {
       steps.push('permission');
       throw forbidden();
     });
     const refused = await route(call('GET', { origin: SIBLING }), NO_ROUTE);
     expect(refused.status).toBe(403);
-    expect(Object.fromEntries(refused.headers)).toEqual({ ...CORS, ...JSON_ONLY });
+    expect(Object.fromEntries(refused.headers)).toEqual(JSON_ONLY);
     expect(((await refused.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
     expect(steps).toEqual(['request', 'context', 'plan', 'provider', 'permission', 'audit']);
     expect(orgSiblingLevel).toHaveBeenCalledWith(CONTEXT.org.id, 'crm', 'read', 'crm.app');
@@ -448,18 +427,7 @@ describe('Projects apiFileRoute', () => {
   });
 });
 
-describe('Projects corsPreflight and errorResponse', () => {
-  it('answers a preflight with 204, and the CORS headers for a trusted sibling only', async () => {
-    const trusted = await corsPreflight()(call('OPTIONS', { origin: SIBLING }));
-    expect(trusted.status).toBe(204);
-    expect(await trusted.text()).toBe('');
-    expect(Object.fromEntries(trusted.headers)).toEqual(CORS);
-    const other = await corsPreflight()(call('OPTIONS', { origin: 'https://evil.example' }));
-    expect(other.status).toBe(204);
-    expect(Object.fromEntries(other.headers)).toEqual({});
-    expect(steps).toEqual([]);
-  });
-
+describe('Projects errorResponse', () => {
   it('maps an error to the one envelope, with the headers it is given', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await answer(errorResponse(new DomainError('NOT_FOUND', 'Gone.'), { 'x-test': '1' }))).toEqual({
@@ -497,17 +465,16 @@ describe('Projects file answers, byte for byte', () => {
     });
   const ZIP = [80, 75, 3, 4, 0, 255, 239, 187, 191];
   const UNSAFE = 'r\u00e9sum\u00e9 "final" \u{1F600}/..\\a;b\r\nX: 1';
-  const send = async (fileName: string, more: Record<string, unknown> = {}, cors = false) =>
+  const send = async (fileName: string, more: Record<string, unknown> = {}) =>
     whole(
       await apiFileRoute(
         async () => ({ fileName, contentType: 'application/zip', body: new Uint8Array(ZIP), ...more }),
-        { permission: 'core.org.read', cors },
-      )(call('GET', cors ? { origin: SIBLING } : {}), NO_ROUTE),
+        { permission: 'core.org.read' },
+      )(call('GET'), NO_ROUTE),
     );
-  const answer = (name: string, more: { bytes?: number[]; cors?: Record<string, string> } = {}) => ({
+  const answer = (name: string, more: { bytes?: number[] } = {}) => ({
     status: 200,
     headers: {
-      ...more.cors,
       'cache-control': 'no-store',
       'content-disposition': `attachment; filename="${name}"`,
       'content-type': 'application/zip',
@@ -529,9 +496,5 @@ describe('Projects file answers, byte for byte', () => {
     expect(await send(`projects-${UNSAFE}-2026-05-01.zip`)).toEqual(
       answer('projects-r-sum-final-..-a-b-X-1-2026-05-01.zip'),
     );
-  });
-
-  it('adds the CORS headers of a cors route for a trusted sibling', async () => {
-    expect(await send('projects-acme.zip', {}, true)).toEqual(answer('projects-acme.zip', { cors: CORS }));
   });
 });

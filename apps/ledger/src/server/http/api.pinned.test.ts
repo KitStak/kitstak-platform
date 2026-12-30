@@ -29,14 +29,6 @@ const ACCESS = {
 };
 const APP = 'https://ledger.kitstak.test';
 const SIBLING = 'https://portal.kitstak.test';
-const CORS = {
-  'access-control-allow-origin': SIBLING,
-  'access-control-allow-credentials': 'true',
-  'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-  'access-control-allow-headers': 'Content-Type',
-  'access-control-max-age': '600',
-  vary: 'Origin',
-};
 const CROSS_SITE = 'This request came from a site that is not allowed to change your data.';
 const JSON_ONLY = { 'content-type': 'application/json' };
 const SIGN_IN = { error: { code: 'UNAUTHENTICATED', message: 'Sign in to KitStak to continue.' } };
@@ -91,7 +83,6 @@ const {
   apiCsvRoute,
   apiFileRoute,
   apiUploadRoute,
-  corsPreflight,
   errorResponse,
   readJson,
   withMeta,
@@ -343,25 +334,14 @@ describe('Ledger apiRoute', () => {
     expect(auditDenied).not.toHaveBeenCalled();
   });
 
-  it('sends CORS headers only on a cors route and only to a trusted sibling, on success and on failure', async () => {
-    const open = apiRoute(async () => 1, { permission: 'role', cors: true });
-    expect((await answer(await open(call('GET', { origin: SIBLING }), NO_ROUTE))).headers).toEqual({
-      ...JSON_ONLY,
-      ...CORS,
-    });
-    expect(
-      (await answer(await open(call('GET', { origin: 'https://evil.example' }), NO_ROUTE))).headers,
-    ).toEqual(JSON_ONLY);
-    getApiContext.mockResolvedValueOnce(null);
-    expect(await answer(await open(call('GET', { origin: SIBLING }), NO_ROUTE))).toEqual({
-      status: 401,
-      body: SIGN_IN,
-      headers: { ...JSON_ONLY, ...CORS },
-    });
-    const closed = apiRoute(async () => 1, { permission: 'role' });
-    expect((await answer(await closed(call('GET', { origin: SIBLING }), NO_ROUTE))).headers).toEqual(
+  it('sends no CORS headers, even to a trusted sibling, on success and on failure', async () => {
+    const route = apiRoute(async () => 1, { permission: 'role' });
+    expect((await answer(await route(call('GET', { origin: SIBLING }), NO_ROUTE))).headers).toEqual(
       JSON_ONLY,
     );
+    getApiContext.mockResolvedValueOnce(null);
+    const refused = await answer(await route(call('GET', { origin: SIBLING }), NO_ROUTE));
+    expect(refused).toMatchObject({ status: 401, headers: JSON_ONLY });
   });
 });
 
@@ -392,10 +372,12 @@ describe('Ledger apiCsvRoute', () => {
     expectArgs(args, request);
   });
 
-  it('has no origin or JSON check, and asks the plan gate for a read whatever the method', async () => {
+  it('refuses another method from another site before the session, and asks the plan gate for a read', async () => {
     const route = apiCsvRoute(async () => file, { permission: 'role' });
-    const response = await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE);
-    expect(response.status).toBe(200);
+    const refused = await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE);
+    expect(await answer(refused)).toMatchObject({ status: 403, body: { error: { message: CROSS_SITE } } });
+    expect(getApiContext).not.toHaveBeenCalled();
+    expect((await route(call('POST', { origin: SIBLING }, 'a=1'), NO_ROUTE)).status).toBe(200);
     expect(assertPlanAllows).toHaveBeenCalledWith(CONTEXT.org, { write: false });
   });
 
@@ -472,7 +454,8 @@ describe('Ledger apiFileRoute', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const handler = vi.fn(async () => file);
     const route = apiFileRoute(handler, { permission: ['money:read'] });
-    expect((await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE)).status).toBe(200);
+    expect((await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE)).status).toBe(403);
+    expect((await route(call('POST', { origin: SIBLING }, 'a=1'), NO_ROUTE)).status).toBe(200);
     expect(assertPlanAllows).toHaveBeenCalledWith(CONTEXT.org, { write: false });
     handler.mockClear();
 
@@ -612,18 +595,7 @@ describe('Ledger apiUploadRoute', () => {
   });
 });
 
-describe('Ledger corsPreflight, errorResponse and readJson', () => {
-  it('answers a preflight with 204, and the CORS headers for a trusted sibling only', async () => {
-    const trusted = await corsPreflight()(call('OPTIONS', { origin: SIBLING }));
-    expect(trusted.status).toBe(204);
-    expect(await trusted.text()).toBe('');
-    expect(Object.fromEntries(trusted.headers)).toEqual(CORS);
-    const other = await corsPreflight()(call('OPTIONS', { origin: 'https://evil.example' }));
-    expect(other.status).toBe(204);
-    expect(Object.fromEntries(other.headers)).toEqual({});
-    expect(steps).toEqual([]);
-  });
-
+describe('Ledger errorResponse and readJson', () => {
   it('maps an error to the one envelope with the headers it is given, and logs what it could not map', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await answer(errorResponse(new DomainError('NOT_FOUND', 'Gone.'), { 'x-test': '1' }))).toEqual({

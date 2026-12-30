@@ -6,15 +6,13 @@
  *
  * Auth: the shared KitStak session cookie, same-org only (the active org of the session).
  * The Pulse API is same origin by design: sibling apps read through `@kitstak/pulse-bridge` on
- * their own servers, so routes send no CORS headers. `cors: true` exists for the rare route that
- * must answer a trusted sibling origin (Portal, CRM, WMS, Projects) with credentials; every other
- * origin gets nothing. Writes pass the CSRF guard (`assertSafeOrigin`).
+ * their own servers, so no route sends CORS headers. Writes pass the CSRF guard (`assertSafeOrigin`).
  *
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
  *
  * The order of the checks, the audit of a 403 and the error envelope live in
  * `@kitstak/auth/route-runner`. This file passes in what is Pulse's own: its session, plan gate,
- * org scope, permission check, sibling app check, address check, request guard and CORS headers.
+ * org scope, permission check, sibling app check, address check, and request guard.
  */
 import 'server-only';
 import { orgModuleAccess } from '@/server/entitlements';
@@ -27,12 +25,7 @@ import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertAddressRefsReadable } from '@/server/domain/deleted';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
-import {
-  jsonReader,
-  CROSS_SITE_WRITE_MESSAGE,
-  corsHeaders as trustedCorsHeaders,
-  isAllowedWriteOrigin,
-} from '@kitstak/auth/request-guards';
+import { jsonReader, CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
 import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { auditDenied, getApiContext, type PulseContext } from '@/server/session';
 
@@ -48,17 +41,11 @@ export interface ApiOptions {
   /** X-4. Only for explicitly requested sibling data, never ambient app summaries. */
   readonly provider?: (query: URLSearchParams) => 'crm' | 'wms' | 'projects' | undefined;
   readonly permission: Permission;
-  /** Allow credentialed calls from trusted sibling origins (Portal, CRM, WMS, Projects). */
-  readonly cors?: boolean;
   /**
    * Marks a route that is not GET or HEAD but changes no business data (a query or an export sent
    * as POST). It keeps working while the plan is view only. Every other write method is refused.
    */
   readonly planRead?: boolean;
-}
-
-function corsHeaders(request: Request, enabled: boolean): Record<string, string> {
-  return enabled ? trustedCorsHeaders(request, trustedOrigins) : {};
 }
 
 /** CSRF guard: writes must come from this app or a trusted sibling origin. */
@@ -95,7 +82,6 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    const cors = corsHeaders(request, Boolean(options.cors));
     return routes.handle({
       request,
       route,
@@ -116,17 +102,11 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
         return handler(args);
       },
       respond: (data): NextResponse => {
-        return NextResponse.json(successBody(data), { headers: cors });
+        return NextResponse.json(successBody(data));
       },
-      fail: (error) => errorResponse(error, cors),
+      fail: (error) => errorResponse(error),
     });
   };
-}
-
-/** Preflight handler for CORS-enabled routes. */
-export function corsPreflight() {
-  return async (request: Request): Promise<NextResponse> =>
-    new NextResponse(null, { status: 204, headers: corsHeaders(request, true) });
 }
 
 /** Parses a JSON body; throws VALIDATION on bad JSON. */

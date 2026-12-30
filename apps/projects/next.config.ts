@@ -76,13 +76,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
-      // Cross-app API (CRM/WMS embed panels) answers CORS itself; never cache API responses.
+      // Never cache API responses.
       { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
-      // Cross-origin embeds (CRM item panel, WMS order page) fetch JSON from /api/v1/*.
-      {
-        source: '/api/v1/:path*',
-        headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'same-site' }],
-      },
     ];
   },
 };

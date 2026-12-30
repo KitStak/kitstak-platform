@@ -31,7 +31,7 @@ export interface RouteErrorOptions<Res> {
 }
 
 export interface RouteErrorAnswer {
-  /** Headers for the answer (CORS for a trusted origin). */
+  /** Extra headers for the answer. */
   readonly headers?: Record<string, string>;
   /** What to log next to the app tag for an unknown error. Left out, the error itself. */
   readonly logged?: (error: unknown) => unknown;
@@ -94,7 +94,7 @@ export interface RouteCall<Context, Ctx, Params, Granted, Prepared, Data, Res> {
   /** What Next passes as the second argument of a route handler. */
   readonly route: { readonly params?: Promise<Params> } | undefined;
   /** Checks on the request alone (origin, content type), before the session is read. Throws to refuse. */
-  readonly guard?: (request: Request) => void;
+  readonly guard: (request: Request) => void;
   /**
    * What the plan gate is asked: a write needs full access, a read passes in view only. Read when
    * the gate is asked, after the session.
@@ -128,7 +128,7 @@ export function createRouteRunner<Context, Ctx>(runner: RouteRunnerOptions<Conte
     ): Promise<Res> {
       let verified: { readonly context: Context } | null = null;
       try {
-        call.guard?.(call.request);
+        call.guard(call.request);
         const context = await runner.getContext(call.request);
         if (!context) throw runner.unauthenticated(ROUTE_SIGN_IN_MESSAGE);
         verified = { context };
