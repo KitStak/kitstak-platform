@@ -19,6 +19,7 @@ import { planRows, type FileRow, type PlannedRow, type PlanAction } from '@/serv
 import { KEY_COLUMN, STREAMS, type RowIssue, type SetupStream } from '@/server/csv/streams';
 import { DOC_STREAM_DEFS, type DocStream } from '@/server/csv/doc-streams';
 import { requireRight } from './access';
+import { seesPayables } from './payables-view';
 import { logActivity } from './activity';
 import {
   applyPlannedRow,
@@ -230,6 +231,23 @@ function toView(row: BatchDbRow): ImportBatchView {
   };
 }
 
+/** Files that hold vendors, bills or expenses. Reading them needs `ap:read` (SPEC 3.3). */
+const PAYABLE_STREAMS: ReadonlySet<string> = new Set<SetupStream | DocStream>([
+  'vendors',
+  'open_bills',
+  'bills',
+  'expenses',
+]);
+
+/** Someone without `ap:read` still sees the payables file they brought in, and no one else's (F-219). */
+async function mayReadBatch(
+  ctx: DomainContext,
+): Promise<(row: Pick<BatchDbRow, 'stream' | 'created_by'>) => boolean> {
+  const payables = await seesPayables(ctx);
+  const self = actorUserId(ctx);
+  return (row) => payables || !PAYABLE_STREAMS.has(row.stream) || (self !== null && row.created_by === self);
+}
+
 export const listImportBatches = scoped(async function listImportBatches(
   ctx: DomainContext,
 ): Promise<readonly ImportBatchView[]> {
@@ -237,7 +255,8 @@ export const listImportBatches = scoped(async function listImportBatches(
   const result = await db.execute<BatchDbRow>(
     sql`${BATCH_SELECT} where b.org_id = ${ctx.orgId}::uuid order by b.created_at desc limit 50`,
   );
-  return result.rows.filter((row) => isKnownStream(row.stream)).map(toView);
+  const readable = await mayReadBatch(ctx);
+  return result.rows.filter((row) => isKnownStream(row.stream) && readable(row)).map(toView);
 });
 
 export const getImportBatch = scoped(async function getImportBatch(
@@ -250,7 +269,7 @@ export const getImportBatch = scoped(async function getImportBatch(
     sql`${BATCH_SELECT} where b.org_id = ${ctx.orgId}::uuid and b.id = ${batchId}::uuid`,
   );
   const row = found.rows[0];
-  if (!row || !isKnownStream(row.stream)) throw notFound('That import');
+  if (!row || !isKnownStream(row.stream) || !(await mayReadBatch(ctx))(row)) throw notFound('That import');
   const rows = await db.execute<{
     row_number: number;
     action: PlanAction | 'skip';

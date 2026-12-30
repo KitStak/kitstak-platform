@@ -49,6 +49,8 @@ const { bankAccountView, bankOverview, lineOptions, reconcileView } = await impo
 const { saveBankRule } = await import('./bank-settings');
 const { importStatement } = await import('./bank-import');
 const { confirmMatch } = await import('./bank-match');
+const { checkSetupImport, getImportBatch, importErrorReport, listImportBatches } =
+  await import('./setup-import');
 const { accountingPage } = await import('./sync-reads');
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
@@ -311,6 +313,41 @@ describe.skipIf(!ready)('the books without the payables right (F-212)', () => {
         message: (refused as Error).message,
       });
       await expect(apAgingReport(reader, END)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    } finally {
+      custom = before;
+    }
+  });
+
+  it('keeps the payables files of others out of the import pages (F-219)', async () => {
+    const bring = async (ctx: DomainContext, stream: 'vendors' | 'items', text: string) =>
+      (await checkSetupImport(ctx, { stream, fileName: `${stream}.csv`, text })).batchId;
+    const vendors = await bring(owner, 'vendors', `Vendor,Kinds\n${VENDOR} West,spaceship\n`);
+    const items = await bring(
+      owner,
+      'items',
+      'item_code,name,default_price,account_number\nKIT,Kit assembly,2.75,4000\n',
+    );
+    const before = custom;
+    custom = {
+      userId: reader.userId,
+      access: projectLedgerAccess(NO_ACCESS, [
+        {
+          app: 'ledger',
+          role: 'custom:import',
+          permissions: [LEDGER_PERMISSION['import:run'], LEDGER_PERMISSION['bill:enter']],
+        },
+      ]),
+    };
+    try {
+      names((await importErrorReport(owner, vendors)).csv, VENDOR);
+      await expect(getImportBatch(reader, vendors)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(importErrorReport(reader, vendors)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      const own = await bring(reader, 'vendors', 'Vendor,Kinds\nMy Own Vendor,carrier\n');
+      expect((await getImportBatch(reader, own)).rows).toHaveLength(1);
+      const listed = (await listImportBatches(reader)).map((batch) => batch.id);
+      expect(listed).toContain(own);
+      expect(listed).toContain(items);
+      expect(listed).not.toContain(vendors);
     } finally {
       custom = before;
     }
