@@ -257,7 +257,9 @@ export async function createUpdate(
 }
 
 function assertAuthorOrModerator(ctx: ServiceContext, row: UpdateRow): void {
-  if (ctx.userId !== null && row.authorId !== ctx.userId && !adminMay(ctx, 'crm.updates.moderate')) {
+  if (ctx.userId === null || row.authorId === ctx.userId) return;
+  // No token scope covers moderation, so a token removes only what its owner wrote (F-222).
+  if (ctx.viaToken || !adminMay(ctx, 'crm.updates.moderate')) {
     throw new ForbiddenError('Only the author can change this update');
   }
 }

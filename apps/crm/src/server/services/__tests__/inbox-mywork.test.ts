@@ -338,4 +338,16 @@ describe.skipIf(!available)('inbox + my work (integration)', async () => {
     await deleteUpdate(owner, update.id);
     expect(await hasIt()).toBe(false);
   });
+
+  it('lets a token of an admin delete only what the admin wrote (F-222)', async () => {
+    const rep = await ctxFor(orgA, 'rep');
+    const owner = await ctxFor(orgA, 'owner');
+    const token = { ...owner, viaToken: true };
+    const theirs = await createUpdate(rep, assignedItemId, { body: doc('Written by someone else') });
+    await expect(deleteUpdate(token, theirs.id)).rejects.toThrow('Only the author can change this update');
+    const own = await createUpdate(token, assignedItemId, { body: doc('Written with the token') });
+    expect(await deleteUpdate(token, own.id)).toEqual({ id: own.id });
+    // Signed in, the admin may still moderate.
+    expect(await deleteUpdate(owner, theirs.id)).toEqual({ id: theirs.id });
+  });
 });
