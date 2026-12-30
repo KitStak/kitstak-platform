@@ -1,5 +1,7 @@
 import 'server-only';
+import { requestAddress } from '@kitstak/auth/request-address';
 import { canAccess, CAPABILITIES } from '@kitstak/capabilities';
+import { crmNetworkAllows } from '@kitstak/db/crm-viewer';
 import { templateAssignment, unscopedAssignments } from '@kitstak/db/member-roles';
 import { sql } from 'drizzle-orm';
 import { approvedProjectSource, salesEnabled } from '@kitstak/db/sales-workflows';
@@ -59,6 +61,8 @@ export async function quoteProject(ctx: DomainContext, quoteId: string, confirmR
       ).allow
     )
       throw forbidden();
+    // The quote is CRM data: outside the CRM's allowed network it reads like a quote that is not there.
+    if (!(await crmNetworkAllows(tx, orgId, requestAddress))) throw notFound();
     const source = await approvedProjectSource(tx, orgId, userId, quote);
     if (!source) throw notFound();
     const { title, customer, revision } = source;

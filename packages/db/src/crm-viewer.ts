@@ -52,7 +52,8 @@ export async function crmNetworkAllows(
     db,
     sql`select metadata from core.organization where id = ${orgId}::uuid`,
   );
-  return allowedFrom(org?.metadata, clientIp);
+  // An organization that cannot be read has no list to ask, which is not the same as a list that is off.
+  return org !== undefined && allowedFrom(org.metadata, clientIp);
 }
 
 async function allowedFrom(metadata: string | null | undefined, clientIp: ClientAddress): Promise<boolean> {
