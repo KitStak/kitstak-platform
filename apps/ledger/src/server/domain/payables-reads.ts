@@ -244,6 +244,14 @@ export const apAgingReport = scoped(async function apAgingReport(
   asOf?: string | null,
 ): Promise<ApAgingReport> {
   await requireRight(ctx, 'ap:read');
+  return readApAging(ctx, asOf);
+});
+
+/** The same report without the reader's right: only for the month end close, which stores it. */
+export const readApAging = scoped(async function readApAging(
+  ctx: DomainContext,
+  asOf?: string | null,
+): Promise<ApAgingReport> {
   const today = await orgToday(ctx);
   const date = asOf && isIsoDate(asOf) ? asOf : today;
   if (asOf && !isIsoDate(asOf)) throw invalid('Pick the as of date again.', { asOf: 'Not a date.' });

@@ -42,7 +42,7 @@ const { ensureLedgerSetup } = await import('./setup');
 const { getJournalEntry, listJournal, postManualEntry } = await import('./journal');
 const { auditLog, auditLogCsv, generalLedger, generalLedgerCsv } = await import('./report-reads');
 const { exportBookFile } = await import('./doc-exports');
-const { closeMonthView } = await import('./close');
+const { closeMonth, closeMonthView } = await import('./close');
 const { apAgingReport } = await import('./payables-reads');
 const { overheadReport } = await import('./overhead-report');
 const { bankAccountView, bankOverview, lineOptions, reconcileView } = await import('./bank-reads');
@@ -291,6 +291,28 @@ describe.skipIf(!ready)('the books without the payables right (F-212)', () => {
         `update ledger.periods set status = 'open', closed_at = null, closed_by = null, snapshot = null where org_id = $1`,
         [org.orgId],
       );
+    }
+  });
+
+  it('lets a role with only the close right close a month (F-220)', async () => {
+    const before = custom;
+    custom = {
+      userId: reader.userId,
+      access: projectLedgerAccess(NO_ACCESS, [
+        { app: 'ledger', role: 'custom:close', permissions: [LEDGER_PERMISSION['period:close']] },
+      ]),
+    };
+    try {
+      // The month still has steps to do, which is the answer the owner gets too.
+      const refused = await closeMonth(owner, MONTH).catch((error: unknown) => error);
+      expect(refused).toMatchObject({ code: 'CONFLICT' });
+      await expect(closeMonth(reader, MONTH)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: (refused as Error).message,
+      });
+      await expect(apAgingReport(reader, END)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    } finally {
+      custom = before;
     }
   });
 
