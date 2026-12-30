@@ -20,6 +20,7 @@ export {
   visibleProjects,
   type BridgeErrorCode,
 } from './access';
+export { projectRoleAllows, projectsAllowing } from './authorize';
 export {
   countLinkedWork,
   listLinkedWork,

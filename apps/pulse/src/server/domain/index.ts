@@ -23,7 +23,13 @@ export * from './job-shipments';
 export { programCloseCheck, type ProgramCloseCheck, type ProgramSettleRow } from './periods';
 export { syncPrograms, EDGE_READ_FAILED } from './sync-programs';
 export * from './cancelled-builds';
-export { linkProgramToJob, listProgramsToLink, programForNewJob, programJobTaken } from './program-links';
+export {
+  linkProgramToJob,
+  listProgramsToLink,
+  programForNewJob,
+  programJobTaken,
+  programLinkNotAllowed,
+} from './program-links';
 export {
   convertToProgramJob,
   countTrackedPrograms,

@@ -40,6 +40,7 @@ import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain/_shared';
 import { siblingDb, tableExists } from './detect';
 import { logSoftFail } from './log';
+import { projectsAllowing } from '@kitstak/pm-bridge/authorize';
 import { integration } from '@kitstak/capabilities/registry';
 import { orgSiblingLevel } from '@/server/entitlements';
 import { projectAccessWhere, projectsReady } from './projects';
@@ -161,6 +162,24 @@ export const existingEdgeIds = scoped(async function existingEdgeIds(
     sql`select id::text as id from core.record_links where org_id = ${ctx.orgId}::uuid and id in (${uuidList(clean)})`,
   );
   return new Set(found.map((row) => row.id));
+});
+
+/**
+ * The programs this person manages prices on in Projects (`pricing:manage`, the right Projects asks for the same
+ * link). Linking a job to a program needs it (F-257). A failed read is none of them, so nothing is linked.
+ */
+export const programsToPrice = scoped(async function programsToPrice(
+  ctx: DomainContext,
+  programIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const ids = [...new Set(programIds.filter((id) => UUID.test(id)))];
+  if (ctx.actorKind !== 'user') return new Set(ids);
+  try {
+    return await projectsAllowing(siblingDb, ctx, ids, 'projects.pricing.manage');
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'programs.programsToPrice', error);
+    return new Set();
+  }
 });
 
 /** The `bills_to` edge of one program, if it has one (live or not). Fail soft: null. */

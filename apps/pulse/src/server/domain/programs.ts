@@ -30,6 +30,7 @@ import {
   programDirectory,
   programMonth,
   programsReady,
+  programsToPrice,
   programTimeByPerson,
   programVariants,
   readPrograms,
@@ -1319,6 +1320,10 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(
       program.status !== 'completed',
   );
   const clients = await matchedClients(db, ctx, untracked);
+  const priced = await programsToPrice(
+    ctx,
+    untracked.map((program) => program.id),
+  );
   const notTracked: ProgramNotTrackedDTO[] = untracked.map((program) => {
     const status = statusOf(program.status);
     return {
@@ -1330,6 +1335,7 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(
       statusLabel: PROGRAM_STATUS_LABELS[status],
       unit: { singular: program.unitSingular, plural: program.unitPlural },
       matchedClient: clients.get(program.id) ?? null,
+      canLink: priced.has(program.id),
       projectsPath: program.path,
     };
   });
@@ -1430,7 +1436,8 @@ function jobStatusFor(status: string): 'active' | 'on_hold' | 'planned' {
  * `clientId` when none matches: it asks with a `clientId` field error), no quote, no budget, no
  * typed price. With `jobRef` it links that existing job instead. Either way `canLinkJob` runs
  * first (a job that is not per unit is refused), then the `bills_to` edge, the mirror and
- * `program_job` are written in one transaction, and a program sync is queued. Needs `job:manage`.
+ * `program_job` are written in one transaction, and a program sync is queued. Needs `job:manage`,
+ * and `pricing:manage` on the program in Projects (`attachProgramInTx`).
  * A program that already has a Pulse job is refused.
  */
 export const trackProgram = scoped(async function trackProgram(

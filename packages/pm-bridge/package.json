@@ -6,6 +6,7 @@
   "exports": {
     "./recovery": "./src/recovery.ts",
     ".": "./src/index.ts",
+    "./authorize": "./src/authorize.ts",
     "./permissions": "./src/permissions.ts",
     "./types": "./src/types.ts",
     "./programs": "./src/programs.ts",

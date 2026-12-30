@@ -53,7 +53,9 @@ export async function ProgramsPage({
   ]);
   const currentMonth = todayInZone(settings?.timezone ?? 'UTC').slice(0, 7);
   // The client picker of "Track in Pulse" is only needed when a program has no matched client.
-  const needsClients = Boolean(list?.canTrack && list.notTracked.some((program) => !program.matchedClient));
+  const needsClients = Boolean(
+    list?.canTrack && list.notTracked.some((program) => program.canLink && !program.matchedClient),
+  );
   const clients = needsClients ? await soft<ClientDTO[]>(listClients(page.ctx, {})) : undefined;
   return (
     <Page

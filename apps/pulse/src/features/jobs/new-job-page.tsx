@@ -20,6 +20,7 @@ import {
   listVasServices,
   programForNewJob,
   programJobTaken,
+  programLinkNotAllowed,
   todayInZone,
 } from '@/server/domain';
 import { pulsePage } from '@/server/page';
@@ -94,6 +95,9 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
   const program = programId ? await soft(programForNewJob(ctx, programId), null) : null;
   // A program that already bills to a job cannot take this one: say so, with a link to that job.
   const taken = programId && !program ? await soft(programJobTaken(ctx, programId), null) : null;
+  // Someone who may not link this program is told before they save, not after.
+  const notAllowed =
+    programId && !program && !taken ? await soft(programLinkNotAllowed(ctx, programId), null) : null;
   const hint = first(query, 'clientHint', 64) || program?.coreCustomerId || '';
   const clientRef = {
     pulseClientId: first(query, 'client') || null,
@@ -140,6 +144,19 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
               {taken.jobNumber}
             </Link>
             . This job will not link to it. A program bills to one job.
+          </p>
+        </div>
+      ) : null}
+      {notAllowed ? (
+        <div
+          role="status"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-border-subtle bg-sunken px-3 py-2.5 text-sm text-fg-secondary"
+          data-testid="new-job-program-not-allowed"
+        >
+          <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
+          <p>
+            This job will not link to {notAllowed.key}. Only someone who manages the prices of{' '}
+            {notAllowed.key} in Projects can link it to a job. Ask its owner.
           </p>
         </div>
       ) : null}
