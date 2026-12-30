@@ -23,13 +23,13 @@ import type {
   UpdateProfileInput,
 } from './admin-contracts';
 import { defaultChannels } from './admin-contracts';
+import { networkAllows, type NetworkPolicy } from '@kitstak/contracts/network-policy';
 import {
   decodeMemberRole,
   emailDomainAllowed,
   invalidIpRules,
   ipAllowed,
   mergeSettings,
-  type NetworkPolicy,
   profileFor,
   readKitstakMetadata,
   writeKitstakMetadata,
@@ -274,9 +274,7 @@ export async function assertInviteEmailAllowed(
  * stays usable; in production they are denied.
  */
 export function enforceNetworkPolicy(policy: NetworkPolicy, ip: string | null): void {
-  if (!policy.enabled) return;
-  if (!ip && process.env.NODE_ENV !== 'production') return;
-  if (!ipAllowed(ip, policy.rules)) {
+  if (!networkAllows(policy, ip)) {
     throw new ForbiddenError('Access from your network is blocked by your organization’s IP allow-list', {
       reason: 'ip_not_allowed',
     });

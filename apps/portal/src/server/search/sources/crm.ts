@@ -1,3 +1,5 @@
+import { requestAddress } from '@kitstak/auth/request-address';
+import { crmNetworkAllows } from '@kitstak/db/crm-viewer';
 import { crmBoardViewer, crmRead, crmVisibleBoards } from '@kitstak/db/crm-read';
 import { membershipRoles } from '@/lib/org-permissions';
 /**
@@ -38,6 +40,8 @@ function itemKind(boardKind: unknown): SearchKind {
 export const searchCrm: SearchSource = async (ctx) => {
   const membership = parseOrgRole(ctx.orgRoleRaw);
   if (!membership) return [];
+  // The network allow list of the CRM covers its rows here too (F-258).
+  if (!(await crmNetworkAllows(ctx.db, ctx.orgId, requestAddress))) return [];
   const {
     check: can,
     active,

@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import type { SQL } from 'drizzle-orm';
+import { requestAddress } from '@kitstak/auth/request-address';
 import { domainAccess } from '@kitstak/capabilities';
 import type { Executor } from '@kitstak/db/crm-deal-facts';
 import type { CrmBoardViewer } from '@kitstak/db/crm-read';
@@ -32,6 +33,7 @@ function crmViewer(ctx: DomainContext): Promise<CrmBoardViewer> {
   if (!viewer) {
     viewer = loadCrmViewer(reader, ctx, {
       parseOrgRole,
+      clientIp: requestAddress,
       can: (who, permission) => domainAccess('crm', who, permission, { orgId: ctx.orgId }).allow,
     });
     viewers.set(ctx, viewer);

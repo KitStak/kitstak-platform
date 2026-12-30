@@ -3,8 +3,10 @@
  * page's CRM card, its account pickers and the client panel. The board rule is the CRM's own (`crmVisibleBoards`).
  */
 import { sql, type SQL } from 'drizzle-orm';
+import { requestAddress } from '@kitstak/auth/request-address';
 import { domainAccess } from '@kitstak/capabilities';
 import { crmBoardAllowsWrite, crmBoardViewer, crmVisibleBoards } from '@kitstak/db/crm-read';
+import { crmNetworkAllows } from '@kitstak/db/crm-viewer';
 import { resolveAppAssignments, templateAssignment, usesCoreRoles } from '@kitstak/db/member-roles';
 import { isSuspendedMembership, unscopedAssignments } from '@kitstak/permissions/effective';
 import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
@@ -18,7 +20,8 @@ export interface CrmReader {
 
 /**
  * The person's CRM roles: their Core role rows when CRM reads them, else the CRM template of their
- * organization membership, as CRM itself decides. A suspended or missing membership grants nothing.
+ * organization membership, as CRM itself decides. A suspended or missing membership grants nothing, and nor
+ * does a request from an address the network allow list of the CRM turns away (F-258).
  */
 export async function crmMember(db: AppDb, who: CrmReader) {
   const [member] = rowsOf<{ role: string }>(
@@ -28,6 +31,7 @@ export async function crmMember(db: AppDb, who: CrmReader) {
   );
   const membership = parseOrgRole(member?.role);
   if (!member?.role || isSuspendedMembership(member.role) || !membership) return null;
+  if (!(await crmNetworkAllows(db as never, who.orgId, requestAddress))) return null;
   const legacy = member.role
     .split(',')
     .flatMap((role) => templateAssignment('crm', 'crm.' + role.trim()) ?? []);

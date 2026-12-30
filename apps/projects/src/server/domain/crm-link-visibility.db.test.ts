@@ -26,6 +26,9 @@ import { getProgramDetail, listPrograms } from './programs/programs';
 import { createProject } from './projects';
 import { createTask, getTaskDetail } from './tasks';
 
+const from = vi.hoisted(() => ({ address: null as string | null }));
+vi.mock('@kitstak/auth/request-address', () => ({ requestAddress: async () => from.address }));
+
 const ready = await databaseReady([
   'pm.projects',
   'pm.program_variants',
@@ -218,6 +221,32 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
       'CRM record',
       'Spring order',
     ]);
+  });
+
+  it('hides every name from an address the network allow list of the CRM turns away (F-258)', async () => {
+    const list = JSON.stringify({
+      kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+    });
+    const network = (metadata: string | null) =>
+      org.query('update core.organization set metadata = $2 where id = $1', [org.orgId, metadata]);
+    const readers = () => crmNameReaders({ ...owner }, crm.open, [owner.userId, onBoard.userId]);
+    expect((await readers()).size).toBe(2);
+    await network(list);
+    try {
+      from.address = '198.51.100.7';
+      const outside = await reads({ ...owner });
+      for (const links of linksOf(outside))
+        expect(Object.values(names(links)).every((title) => title === 'CRM record')).toBe(true);
+      expect(JSON.stringify(outside)).not.toContain(SECRET);
+      // A notice is read later, from an address nobody knows yet.
+      expect((await readers()).size).toBe(0);
+      from.address = '203.0.113.9';
+      for (const links of linksOf(await reads({ ...owner }))) expect(names(links)).toEqual(all());
+      expect((await readers()).size).toBe(0);
+    } finally {
+      from.address = null;
+      await network(null);
+    }
   });
 
   it('names the client of a program, and the record a task came from, by the same rule', async () => {

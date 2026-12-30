@@ -390,7 +390,7 @@ function IpAllowListCard() {
           )}
         </span>
       }
-      description="When on, API and app requests from addresses outside these ranges are blocked."
+      description="When on, the CRM and its API are blocked from addresses outside these ranges, and other KitStak apps show no CRM records there."
       testId="ip-card"
       footer={
         <>

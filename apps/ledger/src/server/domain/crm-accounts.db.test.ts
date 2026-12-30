@@ -24,6 +24,9 @@ import { connectedApps } from '@/server/domain/connected-apps';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
 
+const from = vi.hoisted(() => ({ address: null as string | null }));
+vi.mock('@kitstak/auth/request-address', () => ({ requestAddress: async () => from.address }));
+
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 
 async function crmHere(org: TestOrg): Promise<boolean> {
@@ -192,6 +195,28 @@ describe.skipIf(!ready)('CRM accounts become Ledger customers (SPEC 9.6)', () =>
     } finally {
       await org.query('delete from crm.board_members where user_id = $1', [books.userId]);
       for (const id of [accounts, contacts, deals]) await privacy(id, 'main');
+    }
+  }, 60_000);
+
+  it('offers and adds nothing from an address the CRM turns away (F-258)', async () => {
+    if (!has) return;
+    const list = JSON.stringify({
+      kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+    });
+    const names = async () => {
+      const found = await crmAccountsToAdd(owner);
+      return found.available ? found.accounts.map((account) => account.name) : null;
+    };
+    await org.query('update core.organization set metadata = $2 where id = $1', [org.orgId, list]);
+    try {
+      from.address = '198.51.100.7';
+      expect(await names()).toEqual([]);
+      await expect(addCustomerFromCrm(owner, beacon)).rejects.toThrow(/already a customer, or it is gone/);
+      from.address = '203.0.113.9';
+      expect(await names()).toEqual(['Beacon Pharma', 'Meridian Industries']);
+    } finally {
+      from.address = null;
+      await org.query('update core.organization set metadata = null where id = $1', [org.orgId]);
     }
   }, 60_000);
 

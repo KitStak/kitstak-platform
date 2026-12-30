@@ -5,6 +5,7 @@
  */
 import 'server-only';
 import type { SQL } from 'drizzle-orm';
+import { requestAddress } from '@kitstak/auth/request-address';
 import { domainAccess } from '@kitstak/capabilities';
 import type { CrmBoardViewer } from '@kitstak/db/crm-read';
 import {
@@ -26,6 +27,7 @@ const viewers = new WeakMap<DomainContext, Promise<CrmBoardViewer>>();
 
 const parts: CrmViewerParts = {
   parseOrgRole,
+  clientIp: requestAddress,
   can: (who, permission) => domainAccess('crm', who, permission, { orgId: who.orgId }).allow,
 };
 

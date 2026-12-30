@@ -7,10 +7,14 @@
  * (or their organization role while the CRM does not use Core roles) and the CRM read permissions.
  * A person who holds no CRM read permission is shown no CRM row.
  *
+ * The network allow list of the CRM counts here too (F-258): from an address the CRM would turn away, a
+ * person is shown no CRM row in any other app.
+ *
  * Jobs, automations and integrations act for the organization, not for a person, and keep reading
  * every board, as the CRM does for a caller with no user.
  */
 import { sql, type SQL } from 'drizzle-orm';
+import { networkAllows, readNetworkPolicy } from '@kitstak/contracts/network-policy';
 import { dealFactsMany } from './crm-deal-facts';
 import {
   crmBoardViewer,
@@ -35,9 +39,42 @@ export interface CrmReader {
   readonly actorKind: string;
 }
 
+/** Reads the address of the current request. Null when there is none. */
+export type ClientAddress = () => Promise<string | null>;
+
+/** Would the CRM let this organization's people in from the address of this request? */
+export async function crmNetworkAllows(
+  db: Pick<Executor, 'execute'>,
+  orgId: string,
+  clientIp: ClientAddress,
+): Promise<boolean> {
+  const [org] = await queryRows<{ metadata: string | null }>(
+    db,
+    sql`select metadata from core.organization where id = ${orgId}::uuid`,
+  );
+  return allowedFrom(org?.metadata, clientIp);
+}
+
+async function allowedFrom(metadata: string | null | undefined, clientIp: ClientAddress): Promise<boolean> {
+  const policy = readNetworkPolicy(metadata);
+  return !policy.enabled || networkAllows(policy, await clientIp());
+}
+
+/** A person the CRM shows nothing to. */
+const seesNothing = (who: { readonly orgId: string; readonly userId: string }): CrmBoardViewer => ({
+  ...who,
+  role: 'guest',
+  readAll: false,
+  boards: false,
+  items: false,
+  writes: false,
+});
+
 export interface CrmViewerParts {
   /** The organization role in a stored member role, or null when it names none. */
   readonly parseOrgRole: (raw: string | null | undefined) => CrmBoardRole | null;
+  /** The address of this request (`requestAddress`). Asked only when the allow list is on. */
+  readonly clientIp: ClientAddress;
   /** The CRM permission check of the capability registry over these assignments. */
   readonly can: (
     who: {
@@ -61,10 +98,12 @@ export async function loadCrmViewer(
     return { orgId, userId, role: 'owner', readAll: true, boards: true, items: true, writes: true };
   // The organization membership, read here: with Core roles the role on the app's own context is the
   // person's role in that app, and the CRM rule goes by the organization role.
-  const [row] = await queryRows<{ role: string }>(
+  const [row] = await queryRows<{ role: string; metadata: string | null }>(
     db,
-    sql`select role from core.member where organization_id = ${orgId} and user_id = ${userId} limit 1`,
+    sql`select m.role, o.metadata from core.member m join core.organization o on o.id = m.organization_id
+         where m.organization_id = ${orgId} and m.user_id = ${userId} limit 1`,
   );
+  if (!(await allowedFrom(row?.metadata, parts.clientIp))) return seesNothing({ orgId, userId });
   const loaded = await resolveAppAssignments(db, { app: 'crm', orgId, userId }, orgRoleGrants(row?.role));
   return viewerOf({ orgId, userId }, row?.role, loaded, parts);
 }
@@ -80,11 +119,10 @@ function viewerOf(
   { orgId, userId }: { readonly orgId: string; readonly userId: string },
   orgRole: string | undefined,
   loaded: readonly RoleAssignment[],
-  parts: CrmViewerParts,
+  parts: Omit<CrmViewerParts, 'clientIp'>,
 ): CrmBoardViewer {
   const membership = parts.parseOrgRole(orgRole);
-  if (!membership)
-    return { orgId, userId, role: 'guest', readAll: false, boards: false, items: false, writes: false };
+  if (!membership) return seesNothing({ orgId, userId });
   const who = {
     kind: 'session',
     orgId,
@@ -139,21 +177,24 @@ export const isCrmLinkType = (type: string): boolean => CRM_LINK_TYPES.has(type)
 
 /**
  * Who among these people may be shown one CRM record, for a text made for each of them (F-199). Three
- * reads at most, however many people there are. Throws when a read fails: never a grant.
+ * reads at most, however many people there are. Throws when a read fails: never a grant. Nobody, while
+ * the network allow list is on: where each of them will read the text is not known (F-258).
  */
 export async function crmRecordReaders(
   db: Pick<Executor, 'execute'>,
   input: { readonly orgId: string; readonly itemId: string; readonly userIds: readonly string[] },
-  parts: CrmViewerParts,
+  parts: Omit<CrmViewerParts, 'clientIp'>,
 ): Promise<Set<string>> {
   const { orgId, itemId } = input;
   const userIds = [...new Set(input.userIds.filter(isUuid))];
   if (userIds.length === 0 || !isUuid(itemId)) return new Set();
-  const members = await queryRows<{ user_id: string; role: string }>(
+  const members = await queryRows<{ user_id: string; role: string; metadata: string | null }>(
     db,
-    sql`select user_id::text as user_id, role from core.member
-         where organization_id = ${orgId}::uuid and user_id in ${sqlUuidList(userIds)}`,
+    sql`select m.user_id::text as user_id, m.role, o.metadata
+          from core.member m join core.organization o on o.id = m.organization_id
+         where m.organization_id = ${orgId}::uuid and m.user_id in ${sqlUuidList(userIds)}`,
   );
+  if (readNetworkPolicy(members[0]?.metadata).enabled) return new Set();
   const granted = usesCoreRoles('crm') ? await assignmentsByMember(db, orgId, 'crm') : null;
   const viewers = members
     .map(({ user_id: userId, role }) =>

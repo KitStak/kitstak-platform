@@ -13,6 +13,9 @@ import type { DomainContext } from './_shared';
 import { appendImportRows, checkImportBatch, createImportBatch, listImportRows } from './imports';
 import { addJobLink, createClient, createJob, getJob, listLinkedJobs, updateClient } from './test-exports';
 
+const from = vi.hoisted(() => ({ address: null as string | null }));
+vi.mock('@kitstak/auth/request-address', () => ({ requestAddress: async () => from.address }));
+
 const ready = await databaseReady();
 const REFUSED = /That CRM record is not available in this workspace/;
 const CRM_ON = {
@@ -152,6 +155,24 @@ describe.skipIf(!ready)('F-173: CRM links follow the CRM board rule', () => {
     );
     expect(titles(await listLinkedJobs(owner, { limit: 1 }))).toEqual(['Quiet Harbor merger']);
     expect(titles(await listLinkedJobs(manager, { limit: 1 }))).toEqual(['Open deal']);
+  });
+
+  it('shows and links nothing from an address the CRM turns away (F-258)', async () => {
+    const list = JSON.stringify({
+      kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+    });
+    await org.query('update core.organization set metadata = $2 where id = $1', [org.orgId, list]);
+    try {
+      from.address = '198.51.100.7';
+      expect((await getJob({ ...owner }, jobId)).links).toEqual([]);
+      const link = { targetType: 'crm_deal', targetId: openDeal, title: 'Open deal' } as const;
+      await expect(addJobLink({ ...owner }, jobId, link)).rejects.toThrow(REFUSED);
+      from.address = '203.0.113.9';
+      expect(titles((await getJob({ ...owner }, jobId)).links)).toEqual(['Open deal', 'Quiet Harbor merger']);
+    } finally {
+      from.address = null;
+      await org.query('update core.organization set metadata = null where id = $1', [org.orgId]);
+    }
   });
 
   it('hides CRM links when the look for the CRM tables fails', async () => {
