@@ -5,9 +5,10 @@
  * The archive is a stream, so the status is 200 before the server knows whether every read will
  * work, and a connection that is cut can look like a normal end. A plain link would save the broken
  * file and call it done. The end record of a ZIP is its last bytes, so an archive that has it is
- * whole; a comment in it says that files are missing rows (`INCOMPLETE_COMMENT` in `./zip-stream`).
+ * whole; a comment in it says that files are missing rows and why (`./readme`).
  */
 import { apiErrorSentence } from '@kitstak/contracts/api-error';
+import { TOO_LARGE_COMMENT, type ExportEnding } from './readme';
 
 /** The toast helper of the app. */
 export interface ExportNotify {
@@ -20,7 +21,7 @@ const FAILED = 'Export failed';
 const STOPPED = 'The download stopped before the end, so nothing was saved. Please try again.';
 
 /** How an archive ends. `broken`: it has no end record, so unzip tools cannot open it. */
-export type ArchiveEnd = 'complete' | 'incomplete' | 'broken';
+export type ArchiveEnd = ExportEnding | 'broken';
 
 const END_RECORD = 22;
 
@@ -31,7 +32,10 @@ export async function archiveEnd(archive: Blob): Promise<ArchiveEnd> {
   for (let at = tail.length - END_RECORD; at >= 0; at -= 1) {
     if (view.getUint32(at, true) !== 0x06054b50) continue;
     const comment = view.getUint16(at + 20, true);
-    if (at + END_RECORD + comment === tail.length) return comment === 0 ? 'complete' : 'incomplete';
+    if (at + END_RECORD + comment !== tail.length) continue;
+    if (comment === 0) return 'complete';
+    const text = new TextDecoder().decode(tail.subarray(at + END_RECORD));
+    return text === TOO_LARGE_COMMENT ? 'too_large' : 'incomplete';
   }
   return 'broken';
 }
@@ -69,6 +73,11 @@ export async function saveExport(
     const disposition = response.headers.get('content-disposition') ?? '';
     save(archive, /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'export.zip');
     if (end === 'complete') notify.success('Export downloaded', 'A ZIP of CSV files');
+    else if (end === 'too_large')
+      notify.warning(
+        'Your data is too large for one download',
+        'Part of it was saved, and README.txt in the ZIP lists what is missing. Ask KitStak support for a full export.',
+      );
     else
       notify.warning(
         'Export downloaded, but it is not complete',

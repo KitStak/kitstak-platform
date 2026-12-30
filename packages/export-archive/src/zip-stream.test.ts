@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collector, readZip } from './read-zip.test-helper';
-import { INCOMPLETE_COMMENT, streamFromSink, ZipStream } from './zip-stream';
+import { INCOMPLETE_COMMENT } from './readme';
+import { streamFromSink, ZipStream } from './zip-stream';
 
 const encoder = new TextEncoder();
 
@@ -47,7 +48,7 @@ describe('ZipStream', () => {
     });
     expect(failure).toEqual({ error: boom });
     expect(await zip.tryFile('after.csv', async (push) => push(encoder.encode('b')))).toBeNull();
-    await zip.end(false);
+    await zip.end('incomplete');
     const files = readZip(out.bytes());
     expect([...files]).toEqual([
       ['before.csv', 'a'],

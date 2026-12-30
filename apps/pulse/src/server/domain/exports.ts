@@ -12,6 +12,7 @@
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
+import { exportEnding } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -495,7 +496,7 @@ export const exportEverything = scoped(async function exportEverything(
         files: done,
       }),
     );
-    await zip.end(done.every((file) => file.state === 'complete'));
+    await zip.end(exportEnding(done));
   };
 
   // Started here, inside the workspace scope: every later read of the stream keeps that scope.

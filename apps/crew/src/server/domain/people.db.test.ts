@@ -763,6 +763,22 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
       }
       await expect(exportPeopleCsv(lead)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     });
+
+    it('leaves nobody out of the file of a large workspace, and keeps to the filters (OR-115)', async () => {
+      const before = (await exportPeopleCsv(supervisor)).rows;
+      await org.query(
+        `insert into crew.people (org_id, number, first_name, last_name, home_site_id)
+         select $1, 'BULK' || n, 'Bulk', 'Person ' || n, case when n > 5001 then $3::uuid else $2::uuid end
+           from generate_series(1, 5003) n`,
+        [owner.orgId, mainSite, otherSite],
+      );
+      try {
+        expect((await exportPeopleCsv(supervisor)).rows).toBe(before + 5001);
+        expect((await exportPeopleCsv(owner, { q: 'Bulk', siteId: otherSite })).rows).toBe(2);
+      } finally {
+        await org.query("delete from crew.people where org_id = $1 and number like 'BULK%'", [owner.orgId]);
+      }
+    });
   });
 
   describe('agency links (SPEC 5.2, 6.1 /join/a)', () => {

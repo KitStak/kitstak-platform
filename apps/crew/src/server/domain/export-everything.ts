@@ -25,6 +25,7 @@ import { member, user, vendors } from '@kitstak/db/schema';
 import { pageDocuments } from '@kitstak/documents';
 import { and, asc, eq, gt, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { exportEnding } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 import { escapeCell, toCsv, type CsvCell } from '@/lib/csv/write';
 import {
@@ -1469,7 +1470,7 @@ export const exportEverything = scoped(async function exportEverything(
     }
     // The last entry, because it reports how the reading went.
     await zip.text('README.txt', buildReadme({ orgName: ctx.orgSlug, madeAt, files: done, leftOut }));
-    await zip.end(done.every((file) => file.state === 'complete'));
+    await zip.end(exportEnding(done));
   };
 
   // Started here, inside the workspace scope: every later read of the stream keeps that scope.

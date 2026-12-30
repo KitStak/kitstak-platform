@@ -17,6 +17,7 @@ import { scoped } from '@/server/db/scope';
 import { DomainError } from '@/server/errors';
 import { centsCsv } from '@/lib/calc/report-math';
 import { exportFileName, toCsv, type CsvCell } from '@/lib/csv/write';
+import { exportEnding } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 import { everythingReadme, type ReadmeFile } from '@/lib/export-readme';
 import type { LedgerRight } from '@/lib/permissions';
@@ -547,7 +548,7 @@ export const exportEverything = scoped(async function exportEverything(
     }
     // The last entry, because it reports how the reading went.
     await zip.text('README.txt', everythingReadme({ orgName: ctx.orgSlug, madeAt, files: done }));
-    await zip.end(done.every((file) => file.state === 'complete'));
+    await zip.end(exportEnding(done));
   };
 
   // Started here, inside the workspace scope: every later read of the stream keeps that scope.
