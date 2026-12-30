@@ -5,6 +5,9 @@ import { tenantSettings } from '@kitstak/db/tenant-settings';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 
+const from = vi.hoisted(() => ({ address: null as string | null }));
+vi.mock('@kitstak/auth/request-address', () => ({ requestAddress: async () => from.address }));
+
 vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 const ready = await databaseReady(['crm.commercial_quotes', 'core.capability_settings', 'pm.projects']);
 describe.skipIf(!ready)('an approved commercial quote is converted only by its approver', () => {
@@ -115,6 +118,22 @@ describe.skipIf(!ready)('an approved commercial quote is converted only by its a
       org.orgId,
     ]);
     expect(await org.query('select id from pm.projects where org_id=$1', [org.orgId])).toHaveLength(0);
+    // Outside the allowed network of the CRM the quote reads like one that is not there (F-258).
+    const network = (metadata: string | null) =>
+      org.query('update core.organization set metadata = $2 where id = $1', [org.orgId, metadata]);
+    await network(
+      JSON.stringify({
+        kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+      }),
+    );
+    from.address = '198.51.100.7';
+    await expect(quoteProject(owner, quote)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(quoteProject(owner, quote, current.revision)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await org.query('select id from pm.projects where org_id=$1', [org.orgId])).toHaveLength(0);
+    from.address = '203.0.113.9';
+    expect(await quoteProject(owner, quote)).toMatchObject({ title: 'Approved' });
+    from.address = null;
+    await network(null);
     const create = (id: string) => quoteProject(owner, id, current.revision);
     const [a, b] = await Promise.all([create(quote), create(quote.toUpperCase())]);
     expect(a.key).toBeTruthy();

@@ -98,6 +98,7 @@ const db = {
           .map((grant) => ({ ...grant, scopes: {}, permissions: null })),
       };
     if (text.includes('core.member')) return { rows: state.member ? [{ role: state.member }] : [] };
+    if (text.includes('select metadata from core.organization')) return { rows: [{ metadata: null }] };
     throw new Error('unexpected statement: ' + text);
   },
 } as unknown as AppDb;

@@ -249,11 +249,14 @@ async function linkedRecordChanges(
     .limit(500);
   if (links.length === 0) return [];
   const { resolveTargets } = await import('@/server/integrations');
+  // Read for the org, as the scheduled run does: the boards and the network of the person whose request
+  // started the sweep must not decide which rules run (F-258).
+  const reader: DomainContext = { ...ctx, actorKind: 'automation' };
   const changes: LinkStatusChange[] = [];
   for (const type of types) {
     const ofType = links.filter((link) => link.targetType === type);
     if (ofType.length === 0) continue;
-    const resolved = await resolveTargets(ctx, type, [...new Set(ofType.map((link) => link.targetId))]);
+    const resolved = await resolveTargets(reader, type, [...new Set(ofType.map((link) => link.targetId))]);
     for (const link of ofType) {
       const target = resolved.get(link.targetId);
       if (!target || norm(target.status) === norm(link.cachedStatus)) continue;

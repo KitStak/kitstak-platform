@@ -7,6 +7,8 @@ import { searchCrm } from './crm';
 import { searchProjects } from './projects';
 
 vi.mock('server-only', () => ({}));
+const from = vi.hoisted(() => ({ address: null as string | null }));
+vi.mock('@kitstak/auth/request-address', () => ({ requestAddress: async () => from.address }));
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString && (process.env.CI === 'true' || process.env.REQUIRE_DB === '1'))
@@ -83,6 +85,21 @@ test.skipIf(!connectionString)(
       await check('member', false);
       await check('member,admin', true);
 
+      // The network allow list of the CRM covers its rows here, and no other app's (F-258).
+      const list = JSON.stringify({
+        kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+      });
+      await pool.query('update core.organization set metadata = $2 where id = $1', [orgId, list]);
+      from.address = '198.51.100.7';
+      expect(await searchCrm({ ...ctx, orgRoleRaw: 'admin' })).toEqual([]);
+      expect((await searchProjects({ ...ctx, orgRoleRaw: 'admin' })).some((r) => r.id === project)).toBe(
+        true,
+      );
+      from.address = '203.0.113.9';
+      await check('member,admin', true);
+      from.address = null;
+      await pool.query('update core.organization set metadata = null where id = $1', [orgId]);
+
       // With storage enabled, the session's old admin label cannot recreate a removed grant.
       vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crm,projects');
       await check('member,admin', false);
@@ -151,6 +168,7 @@ test.skipIf(!connectionString)(
       ]);
       expect((await records()).map((r) => r.id)).toEqual([board]);
     } finally {
+      from.address = null;
       vi.unstubAllEnvs();
       await pool.query('ROLLBACK');
       await pool.end();

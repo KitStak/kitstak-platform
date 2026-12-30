@@ -16,6 +16,8 @@ import { crmRoles, financials, ledgerRoles, relationship } from './client-reads'
 
 const warehouse = vi.hoisted(() => ({ org: '' }));
 vi.mock('@/server/auth/credentials', () => ({ warehouseOrgId: async () => warehouse.org }));
+const from = vi.hoisted(() => ({ address: null as string | null }));
+vi.mock('@kitstak/auth/request-address', () => ({ requestAddress: async () => from.address }));
 vi.mock('@/server/auth/entitlements', () => ({ wmsSiblingLevel: async () => 'full' }));
 
 const url = process.env.DATABASE_URL ?? '';
@@ -123,6 +125,23 @@ describe.skipIf(!run)('the client panel reads on the real database', () => {
       expect(await seen(people.guest)).toEqual(['Private account']);
       await write(sql`update crm.boards set archived_at = now() where org_id = ${org}::uuid`);
       expect(await seen(people.owner)).toBeNull();
+    });
+  });
+
+  it('shows no CRM account from an address the CRM turns away (F-258)', async () => {
+    const list = JSON.stringify({
+      kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+    });
+    await inWorld(async ({ db, org, customer, people, write }) => {
+      const who = { orgId: org, userId: people.owner };
+      await write(sql`update core.organization set metadata = ${list} where id = ${org}::uuid`);
+      from.address = '198.51.100.7';
+      expect(await relationship(db, who, customer)).toBeNull();
+      expect(await crmRoles(db, who)).toEqual([]);
+      from.address = '203.0.113.9';
+      expect(names(await relationship(db, who, customer))).toEqual(['Open account', 'Private account']);
+    }).finally(() => {
+      from.address = null;
     });
   });
 

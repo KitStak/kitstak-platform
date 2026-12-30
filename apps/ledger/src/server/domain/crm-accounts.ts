@@ -18,6 +18,7 @@
 import { crmRead, crmWritableBoards } from '@kitstak/db/crm-read';
 import { crmVisibleItems, loadCrmViewer } from '@kitstak/db/crm-viewer';
 import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
+import { requestAddress } from '@kitstak/auth/request-address';
 import { domainAccess } from '@kitstak/capabilities';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
@@ -100,6 +101,7 @@ async function readAccounts(ctx: DomainContext, itemId: string | null): Promise<
     async () => {
       const viewer = await loadCrmViewer(db, ctx, {
         parseOrgRole,
+        clientIp: requestAddress,
         can: (who, permission) => domainAccess('crm', who, permission, { orgId: ctx.orgId }).allow,
       });
       const visible = crmVisibleItems(viewer);

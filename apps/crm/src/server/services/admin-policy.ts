@@ -44,19 +44,7 @@ export function readKitstakMetadata(raw: string | null | undefined): KitstakMeta
   return { settings, profiles };
 }
 
-/** The IP allow list of an organization, as every request reads it. */
-export interface NetworkPolicy {
-  readonly enabled: boolean;
-  readonly rules: readonly string[];
-}
-
-/** The allow list out of the raw `core.organization.metadata`, without parsing the profiles in it. */
-export function readNetworkPolicy(raw: string | null | undefined): NetworkPolicy {
-  const root = parseMetadataJson(raw);
-  const section = isObject(root.kitstak) ? root.kitstak : {};
-  const settings = orgSettingsSchema.parse(isObject(section.settings) ? section.settings : {});
-  return { enabled: settings.ipAllowListEnabled, rules: settings.ipAllowList };
-}
+export { readNetworkPolicy, type NetworkPolicy } from '@kitstak/contracts/network-policy';
 
 /** Returns the new metadata JSON string with the `kitstak` section replaced. */
 export function writeKitstakMetadata(raw: string | null | undefined, next: KitstakMetadata): string {
@@ -109,105 +97,13 @@ export function decodeMemberRole(raw: string): { role: OrgRole; deactivated: boo
 // IP allow-list
 // ---------------------------------------------------------------------------------------------
 
-function parseIpv4(value: string): bigint | null {
-  const parts = value.split('.');
-  if (parts.length !== 4) return null;
-  let out = BigInt(0);
-  for (const part of parts) {
-    if (!/^\d{1,3}$/.test(part)) return null;
-    const n = Number(part);
-    if (n > 255) return null;
-    out = (out << BigInt(8)) | BigInt(n);
-  }
-  return out;
-}
-
-function parseIpv6(value: string): bigint | null {
-  let input = value.toLowerCase();
-  // IPv4-mapped / embedded tail (::ffff:1.2.3.4)
-  const v4Tail = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(input);
-  if (v4Tail?.[1]) {
-    const v4 = parseIpv4(v4Tail[1]);
-    if (v4 === null) return null;
-    const hi = Number((v4 >> BigInt(16)) & BigInt(0xffff)).toString(16);
-    const lo = Number(v4 & BigInt(0xffff)).toString(16);
-    input = `${input.slice(0, input.length - v4Tail[1].length)}${hi}:${lo}`;
-  }
-  const halves = input.split('::');
-  if (halves.length > 2) return null;
-  const head = halves[0] ? halves[0].split(':') : [];
-  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
-  const missing = 8 - head.length - tail.length;
-  if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
-  const groups = [...head, ...Array<string>(halves.length === 2 ? missing : 0).fill('0'), ...tail];
-  let out = BigInt(0);
-  for (const group of groups) {
-    if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
-    out = (out << BigInt(16)) | BigInt(parseInt(group, 16));
-  }
-  return out;
-}
-
-interface ParsedIp {
-  readonly version: 4 | 6;
-  readonly value: bigint;
-}
-
-/** Parses an address, unwrapping IPv4-mapped IPv6 (`::ffff:a.b.c.d`) to IPv4. */
-export function parseIp(raw: string): ParsedIp | null {
-  const value = raw
-    .trim()
-    .replace(/^\[|\]$/g, '')
-    .replace(/%.*$/, '');
-  const v4 = parseIpv4(value);
-  if (v4 !== null) return { version: 4, value: v4 };
-  const v6 = parseIpv6(value);
-  if (v6 === null) return null;
-  if (v6 >> BigInt(32) === BigInt(0xffff)) return { version: 4, value: v6 & BigInt(0xffffffff) };
-  return { version: 6, value: v6 };
-}
-
-export interface ParsedRule {
-  readonly version: 4 | 6;
-  readonly network: bigint;
-  readonly prefix: number;
-}
-
-export function parseIpRule(raw: string): ParsedRule | null {
-  const [address, prefixText] = raw.trim().split('/');
-  if (!address) return null;
-  const ip = parseIp(address);
-  if (!ip) return null;
-  const bits = ip.version === 4 ? 32 : 128;
-  const prefix = prefixText === undefined ? bits : Number(prefixText);
-  if (!Number.isInteger(prefix) || prefix < 0 || prefix > bits) return null;
-  if (prefixText !== undefined && !/^\d{1,3}$/.test(prefixText)) return null;
-  const mask =
-    prefix === 0 ? BigInt(0) : ((BigInt(1) << BigInt(prefix)) - BigInt(1)) << BigInt(bits - prefix);
-  return { version: ip.version, network: ip.value & mask, prefix };
-}
-
-export function ipMatchesRule(ip: string, rule: string): boolean {
-  const address = parseIp(ip);
-  const parsed = parseIpRule(rule);
-  if (!address || !parsed || address.version !== parsed.version) return false;
-  const bits = parsed.version === 4 ? 32 : 128;
-  const mask =
-    parsed.prefix === 0
-      ? BigInt(0)
-      : ((BigInt(1) << BigInt(parsed.prefix)) - BigInt(1)) << BigInt(bits - parsed.prefix);
-  return (address.value & mask) === parsed.network;
-}
-
-export function ipAllowed(ip: string | null, rules: readonly string[]): boolean {
-  if (!ip) return false;
-  return rules.some((rule) => ipMatchesRule(ip, rule));
-}
-
-/** Rules that are syntactically valid; used to report bad entries back to the admin. */
-export function invalidIpRules(rules: readonly string[]): string[] {
-  return rules.filter((rule) => parseIpRule(rule) === null);
-}
+export {
+  invalidIpRules,
+  ipAllowed,
+  ipMatchesRule,
+  parseIp,
+  parseIpRule,
+} from '@kitstak/contracts/network-policy';
 
 // ---------------------------------------------------------------------------------------------
 // Email domain policy

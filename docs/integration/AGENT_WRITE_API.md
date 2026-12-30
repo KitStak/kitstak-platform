@@ -150,7 +150,7 @@ Code: `apps/projects/src/server/agent/` (allowlist, guards), `src/server/operati
 - **Money that reaches Pulse.** A program that bills to a Pulse job posts its output, charges and prices to that job, as it does from the screens. So a Projects token can change what a linked job earns, by changing the program.
 - **Misspelled fields** are refused. The screens' schemas drop unknown fields without a word, which would make a wrong write look complete.
 - **Limits.** As for the CRM (section 9), and two writes of one token at once (each holds a database connection), a schedule line counts as 10 records, a write ends after 30 seconds without progress. Writes end at 60 seconds.
-- **Log, password, membership, plan:** as for the CRM (section 9). A batch logs the ids it named or made. Projects has no IP allow list of its own.
+- **Log, password, membership, plan:** as for the CRM (section 9). A batch logs the ids it named or made. Projects has no IP allow list of its own; the CRM's list covers the CRM records Projects shows (F-258).
 - **Fixed on the way:** a schedule change that left fields out reset them to the create defaults (days, skipped dates, lead time, holidays). The schedule tab always sends every field, so people were not hit.
 - **Not reachable:** `links.add` and `records.link` need the id of a record in another app; the tools take ids, not names.
 

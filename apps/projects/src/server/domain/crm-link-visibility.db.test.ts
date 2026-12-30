@@ -17,6 +17,7 @@ import { drainIntegrationEvents } from '@/server/integrations/events';
 import { listRecordTriggers } from '@/server/integrations/record-triggers';
 import { listProjectActivity, listTaskActivity } from './activity';
 import { createAutomation } from './automations';
+import { sweepAutomations } from './automation-sweep';
 import { exportEverything } from './export-everything';
 import { addLink, listLinks, listProjectTaskLinks, refreshLinks, removeLink } from './links';
 import { shared } from './programs/_program';
@@ -25,6 +26,9 @@ import { listRecordLinksFor } from './programs/links';
 import { getProgramDetail, listPrograms } from './programs/programs';
 import { createProject } from './projects';
 import { createTask, getTaskDetail } from './tasks';
+
+const from = vi.hoisted(() => ({ address: null as string | null }));
+vi.mock('@kitstak/auth/request-address', () => ({ requestAddress: async () => from.address }));
 
 const ready = await databaseReady([
   'pm.projects',
@@ -220,6 +224,32 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
     ]);
   });
 
+  it('hides every name from an address the network allow list of the CRM turns away (F-258)', async () => {
+    const list = JSON.stringify({
+      kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+    });
+    const network = (metadata: string | null) =>
+      org.query('update core.organization set metadata = $2 where id = $1', [org.orgId, metadata]);
+    const readers = () => crmNameReaders({ ...owner }, crm.open, [owner.userId, onBoard.userId]);
+    expect((await readers()).size).toBe(2);
+    await network(list);
+    try {
+      from.address = '198.51.100.7';
+      const outside = await reads({ ...owner });
+      for (const links of linksOf(outside))
+        expect(Object.values(names(links)).every((title) => title === 'CRM record')).toBe(true);
+      expect(JSON.stringify(outside)).not.toContain(SECRET);
+      // A notice is read later, from an address nobody knows yet.
+      expect((await readers()).size).toBe(0);
+      from.address = '203.0.113.9';
+      for (const links of linksOf(await reads({ ...owner }))) expect(names(links)).toEqual(all());
+      expect((await readers()).size).toBe(0);
+    } finally {
+      from.address = null;
+      await network(null);
+    }
+  });
+
   it('names the client of a program, and the record a task came from, by the same rule', async () => {
     const read = async (ctx: DomainContext) => ({
       listed: (await listPrograms({ ...ctx })).find((row) => row.key === 'CLNT')?.customer,
@@ -403,6 +433,48 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
     ]);
     expect(JSON.stringify(comments)).toContain('Check CRM record');
     expect(JSON.stringify([notes, comments])).not.toContain(SECRET);
+  });
+
+  it('runs a stage rule whoever starts the sweep, from any network (F-258)', async () => {
+    const target = await createTask(owner, { projectId, title: 'Watch the stage' });
+    await addLink(owner, { taskId: target.id, targetType: 'crm_item', targetId: crm.hidden });
+    await createAutomation(owner, {
+      projectId,
+      name: 'Sweep note',
+      trigger: { type: 'crm_stage_changed' },
+      conditions: [],
+      actions: [{ type: 'add_comment', body: 'Swept to {stage}' }],
+    });
+    await org.query(
+      `insert into crm.columns(org_id,board_id,key,type,title,position,settings)
+       values($1,$2,'stage','status','Stage','a0','{"labels":[{"id":"won","name":"Won"}]}'::jsonb)`,
+      [org.orgId, boards.deals],
+    );
+    await org.query(`update crm.items set "values" = '{"stage":{"labelId":"won"}}'::jsonb where id = $1`, [
+      crm.hidden,
+    ]);
+    await org.query('update core.organization set metadata = $2 where id = $1', [
+      org.orgId,
+      JSON.stringify({
+        kitstak: { settings: { ipAllowListEnabled: true, ipAllowList: ['203.0.113.0/24'] } },
+      }),
+    ]);
+    from.address = '198.51.100.7';
+    try {
+      // A person who may not open the board, at an address outside the list.
+      await sweepAutomations({ ...member }, { force: true });
+      const comments = await org.query<{ body: string }>('select body from pm.comments where task_id = $1', [
+        target.id,
+      ]);
+      expect(comments.map((row) => row.body).join()).toContain('Swept to Won');
+      expect(names(await listLinks({ ...member }, { taskId: target.id }))).toEqual({
+        [crm.hidden]: 'CRM record',
+      });
+    } finally {
+      from.address = null;
+      await org.query('update core.organization set metadata = null where id = $1', [org.orgId]);
+      await org.query(`update crm.items set "values" = '{}'::jsonb where id = $1`, [crm.hidden]);
+    }
   });
 
   it('checks the readers of a notice by the rule of each person, and names nothing when it fails', async () => {
