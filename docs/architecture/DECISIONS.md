@@ -494,3 +494,19 @@ checks before the shared services were done, and some Projects features in betwe
 
 **Consequences** PROC-04 is complete with this accepted difference. The shared services that are still partial stay
 open under their own rows (CORE-14 to CORE-17).
+
+## ADR-031: Rule engines and domain code stay in the apps
+
+**Status** Decided December 30, 2026 by the owner (OR-140, MAINT-10).
+
+**Context** `TARGET.md` names one shared workflow engine and shared packages for domain, integration and master data code.
+The shared engine exists and the WMS reads its rule conditions through it, but the CRM, the WMS and Projects run their
+own rules on their own tables. Moving one rule table changes the guard runner, the work queue and a bridge in one release
+(`CAPABILITY_REGISTRY.md` 8.3). Domain logic lives in the app that owns it.
+
+**Decision** The rule engines of the CRM, the WMS and Projects stay where they are, and `@kitstak/workflow` stays for the
+rule conditions of the WMS and for new rules that need more than one app. Domain code stays in its app. No packages are made for
+the domain, integration and master data groups.
+
+**Consequences** CORE-15 and MAINT-10 close as accepted limitations once an independent reviewer has read them against this
+decision. A rule that has to be shared later is moved on its own, with its own proposal.
