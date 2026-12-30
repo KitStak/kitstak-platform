@@ -36,6 +36,9 @@
  * owns nothing and may only become the plain role) and the owner work uses the owner URL. Unset,
  * both are the same pool.
  *
+ * A second connection asked for inside a transaction comes from a reserve, so transactions that hold
+ * every connection never wait for each other (`reserve-pool.ts`).
+ *
  * Every name that reaches SQL text here is a constant of the binding and is checked against a
  * plain identifier pattern: `app` and `probeTable` when the guard is made, the role on each check.
  */
@@ -45,6 +48,7 @@ import { createPgPool } from './client-pg';
 import { DbGuardError } from './db-scope';
 import { previewConnection } from './preview-tls';
 import { restrictedLogin, scopePool } from './request-pool';
+import { countTransactions, poolWithReserve, transactionDepth } from './reserve-pool';
 
 type QueryArgs = [config: string | pg.QueryConfig, values?: unknown[]];
 
@@ -68,7 +72,8 @@ export interface GuardRoleCheck {
 interface GuardRoleState {
   check: GuardRoleCheck | null;
   at: number;
-  pending: Promise<GuardRoleCheck> | null;
+  /** The check on its way, by transaction depth: a transaction never waits for a check that waits for its connection. */
+  readonly pending: Map<number, Promise<GuardRoleCheck>>;
 }
 
 /** A unit of work the handle may join (`@kitstak/db/unit-of-work`). */
@@ -387,7 +392,7 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
     >;
     let state = states.get(pool);
     if (!state) {
-      state = { check: null, at: 0, pending: null };
+      state = { check: null, at: 0, pending: new Map() };
       states.set(pool, state);
     }
     return state;
@@ -429,6 +434,17 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
     return found;
   }
 
+  /** Statements of one transaction depth that start at the same moment share one check. */
+  function sharedCheck(state: GuardRoleState, check: () => Promise<GuardRoleCheck>): Promise<GuardRoleCheck> {
+    const depth = transactionDepth();
+    let pending = state.pending.get(depth);
+    if (!pending) {
+      pending = check().finally(() => state.pending.delete(depth));
+      state.pending.set(depth, pending);
+    }
+    return pending;
+  }
+
   /**
    * True when guarded statements may use the plain role. Standard: a ready answer is kept until a
    * statement is refused the role; a failed one for 30 seconds. An unsure answer (the database did
@@ -440,27 +456,20 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
     const state = guardRoleState(pool);
     if (strict) {
       if (state.check && Date.now() - state.at < GUARD_RECHECK_MS) return state.check.ready;
-      state.pending ??= refreshGuardRole(pool).finally(() => {
-        state.pending = null;
-      });
-      const found = await state.pending;
+      const found = await sharedCheck(state, () => refreshGuardRole(pool));
       return found.ready || (!scope.dbGuardRequired() && !found.definite);
     }
     if (state.check?.ready) return true;
     if (state.check && Date.now() - state.at < GUARD_RECHECK_MS) return false;
-    state.pending ??= checkGuardRole(pool)
-      .then((found) => {
-        if (found.definite) {
-          state.check = found;
-          state.at = Date.now();
-        }
-        if (!found.ready && found.definite) logGuardNotInForce(found);
-        return found;
-      })
-      .finally(() => {
-        state.pending = null;
-      });
-    const found = await state.pending;
+    const found = await sharedCheck(state, async () => {
+      const checked = await checkGuardRole(pool);
+      if (checked.definite) {
+        state.check = checked;
+        state.at = Date.now();
+      }
+      if (!checked.ready && checked.definite) logGuardNotInForce(checked);
+      return checked;
+    });
     return found.ready || !found.definite;
   }
 
@@ -497,11 +506,13 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
   function getPool(): pg.Pool {
     options.assertPool();
     const transport = previewConnection(process.env, options.databaseUrl(), app);
-    slots[slot('Pool')] ??= createPgPool(transport.connectionString, {
-      ...(transport.ssl ? { trustedCa: transport.ssl.ca } : {}),
-      max: options.poolMax(),
-      applicationName: `kitstak-${app}`,
-    });
+    slots[slot('Pool')] ??= poolWithReserve(options.poolMax(), (max) =>
+      createPgPool(transport.connectionString, {
+        ...(transport.ssl ? { trustedCa: transport.ssl.ca } : {}),
+        max,
+        applicationName: `kitstak-${app}`,
+      }),
+    );
     return slots[slot('Pool')] as pg.Pool;
   }
 
@@ -522,16 +533,15 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
     }
     const url = options.ownerDatabaseUrl();
     if (!url) return getPool();
-    slots[slot('OwnerPool')] ??= createPgPool(url, {
-      max: options.poolMax(),
-      applicationName: `kitstak-${app}-owner`,
-    });
+    slots[slot('OwnerPool')] ??= poolWithReserve(options.poolMax(), (max) =>
+      createPgPool(url, { max, applicationName: `kitstak-${app}-owner` }),
+    );
     return slots[slot('OwnerPool')] as pg.Pool;
   }
 
   /** A guarded Drizzle handle over two pools (`getDb` uses the app's; tests pass probe logins). */
   function createGuardedHandle(appPool: pg.Pool, ownerPool: () => pg.Pool = () => appPool): Database {
-    return drizzle(
+    const handle: Database = drizzle(
       new GuardedPool(appPool, ownerPool, {
         setupFor,
         notePermissionDenied: scope.notePermissionDenied,
@@ -539,6 +549,7 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
       }),
       { schema: options.schema },
     );
+    return countTransactions(handle);
   }
 
   function getDb(): Database {
