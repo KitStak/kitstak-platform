@@ -87,8 +87,8 @@ export function WorkOrdersPage({ initial }: { readonly initial: WorkOrdersDTO })
       {data.rows.length === 0 ? (
         <EmptyState title="No work orders yet" description="Plan builds and they show here as work orders." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border-subtle bg-panel">
-          <Table className="min-w-[760px]">
+        <div className="overflow-hidden rounded-xl border border-border-subtle bg-panel">
+          <Table aria-label="Work orders" className="min-w-[760px]">
             <TableHead>
               <TableRow>
                 <TableHeaderCell>WO</TableHeaderCell>

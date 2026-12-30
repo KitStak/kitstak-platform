@@ -68,7 +68,7 @@ export function LinesPage({ initial }: { readonly initial: readonly LineDTO[] })
           actions={canEdit ? <Button onClick={() => setEditing('new')}>Add line</Button> : undefined}
         />
       ) : (
-        <Table>
+        <Table aria-label="Production lines">
           <TableHead>
             <TableRow>
               <TableHeaderCell>Line</TableHeaderCell>

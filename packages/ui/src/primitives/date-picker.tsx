@@ -58,8 +58,7 @@ export interface CalendarProps {
   readonly disabled?: Matcher | Matcher[];
 }
 
-/** Inline single-date calendar. */
-/** Weeks start on Monday, like the project Calendar and Workload views. */
+/** Inline single-date calendar. Weeks start on Monday unless the app says otherwise (the CRM starts on Sunday). */
 export function Calendar({
   selected,
   onSelect,
@@ -92,9 +91,15 @@ export interface RangeCalendarProps {
   readonly selected: DateRange | undefined;
   readonly onSelect: (range: DateRange | undefined) => void;
   readonly numberOfMonths?: number;
+  readonly weekStartsOn?: 0 | 1;
 }
 
-export function RangeCalendar({ selected, onSelect, numberOfMonths = 2 }: RangeCalendarProps) {
+export function RangeCalendar({
+  selected,
+  onSelect,
+  numberOfMonths = 2,
+  weekStartsOn = 1,
+}: RangeCalendarProps) {
   return (
     <DayPicker
       mode="range"
@@ -102,7 +107,7 @@ export function RangeCalendar({ selected, onSelect, numberOfMonths = 2 }: RangeC
       onSelect={onSelect}
       defaultMonth={selected?.from}
       numberOfMonths={numberOfMonths}
-      weekStartsOn={1}
+      weekStartsOn={weekStartsOn}
       showOutsideDays
       classNames={dayPickerClassNames}
       components={components}
@@ -132,6 +137,7 @@ export interface DatePickerProps {
   readonly minDate?: Date;
   /** The shortcut rows next to the calendar. Default: Today, Tomorrow, Next week, In 2 weeks. */
   readonly quickPicks?: readonly QuickPick[];
+  readonly weekStartsOn?: 0 | 1;
   /** Start with the calendar open (a table cell that turns into a picker on a click). */
   readonly defaultOpen?: boolean;
   /** Told each time the calendar opens or closes. */
@@ -167,6 +173,7 @@ export function DatePicker({
   maxDate,
   minDate,
   quickPicks = QUICK_PICKS,
+  weekStartsOn,
   defaultOpen = false,
   onOpenChange,
   'data-testid': testId,
@@ -250,6 +257,7 @@ export function DatePicker({
           <Calendar
             selected={valid ?? undefined}
             onSelect={(date) => choose(date ?? null)}
+            weekStartsOn={weekStartsOn}
             disabled={[...(maxDate ? [{ after: maxDate }] : []), ...(minDate ? [{ before: minDate }] : [])]}
           />
         </div>
