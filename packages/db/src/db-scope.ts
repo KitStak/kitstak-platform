@@ -16,6 +16,7 @@
  * the workspace setting. A statement with no scope is refused there (`DbGuardError`).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { countTransactions } from './reserve-pool';
 
 /** The scope or the required database role could not be established. */
 export class DbGuardError extends Error {
@@ -225,7 +226,7 @@ export function createDbScope(options: DbScopeOptions) {
  */
 export function createOwnerHandle<Db extends object>(slot: string, open: () => Db): Db {
   const globalSlot = globalThis as unknown as Record<string, Db | undefined>;
-  const resolve = (): Db => (globalSlot[slot] ??= open());
+  const resolve = (): Db => (globalSlot[slot] ??= countTransactions(open()));
   return new Proxy({} as Db, {
     get(_target, property, receiver) {
       const instance = resolve();
