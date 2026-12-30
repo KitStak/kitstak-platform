@@ -3,6 +3,7 @@
  * in the CRM as one ZIP of CSV files. Owners and admins only (checked in the service). A GET, so it
  * keeps working while the plan is view only; an app that is not in the plan stays locked.
  */
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { withApi } from '@/server/api';
 import { exportEverything } from '@/server/services/export-everything';
 import { svc } from '../../_lib/route-helpers';
@@ -33,13 +34,5 @@ export const GET = withApi({ permission: 'data:export', rateLimit: 'heavy' }, as
     throw error;
   }
   // Streamed (F-138): a serverless function may not answer with a buffer of more than 4.5 MB.
-  return new Response(zip.body, {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${zip.fileName}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return fileResponse({ fileName: zip.fileName, contentType: 'application/zip', body: zip.body });
 });

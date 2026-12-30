@@ -1,9 +1,9 @@
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { streamFromSink, ZipStream } from '@kitstak/export-archive/zip-stream';
 import { mayPulse, pulseAccessFor } from '@/server/domain';
 import { notFound } from '@/server/errors';
 import { csvResponse } from '@/server/http/api';
 import { fileRoute } from '@/features/reports/server/file-route';
-import { zipResponse } from '@/features/export/server/zip-response';
 import { howToFillCsv, templateCsv } from '@/lib/csv/template';
 import { STREAMS, streamInfo } from '@/lib/streams';
 
@@ -40,7 +40,7 @@ export const GET = fileRoute<{ file: string }>(
         for (const entry of entries) await zip.text(entry.name, entry.content);
         await zip.end();
       });
-      return zipResponse('pulse-templates.zip', body);
+      return fileResponse({ fileName: 'pulse-templates.zip', contentType: 'application/zip', body: body });
     }
     const match = /^([a-z_]+?)(-how-to|-lines)?\.csv$/.exec(file);
     const info = match

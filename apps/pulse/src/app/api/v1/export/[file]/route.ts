@@ -1,3 +1,4 @@
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { db } from '@/server/db';
 import {
   exportEverything,
@@ -9,7 +10,6 @@ import {
 import { notFound } from '@/server/errors';
 import { csvResponse } from '@/server/http/api';
 import { dateParam, flag, oneOf, str, uuidParam } from '@/server/http/params';
-import { zipResponse } from '@/features/export/server/zip-response';
 import { fileRoute } from '@/features/reports/server/file-route';
 import { AUDIT_CSV_HEADERS, auditCsvRow } from '@/features/settings/audit-format';
 import { JOB_STATUS_VALUES } from '@/lib/constants';
@@ -45,7 +45,7 @@ export const GET = fileRoute<{ file: string }>(
     };
     if (file === 'everything.zip') {
       const zip = await exportEverything(ctx, filters);
-      return zipResponse(zip.fileName, zip.body);
+      return fileResponse({ fileName: zip.fileName, contentType: 'application/zip', body: zip.body });
     }
     if (file === 'audit.csv') {
       const rows: string[][] = [];

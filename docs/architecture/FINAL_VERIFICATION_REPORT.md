@@ -10,7 +10,7 @@ it is **not declared complete**. 34 of 182 requirements are not verified, and pr
 
 ## 1. Executive summary
 
-148 of 182 requirements are VERIFIED COMPLETE. 15 are IMPLEMENTED and not fully verified, 19 are PARTIALLY
+148 of 182 requirements are VERIFIED COMPLETE. 17 are IMPLEMENTED and not fully verified, 17 are PARTIALLY
 IMPLEMENTED, and none is missing or in conflict with the target. The six applications and the Portal run on one
 Core: sign in, organizations, permissions, subscriptions, master records, events and audit history. Notifications are
 shared by every application but the WMS, and new files by the CRM, Projects, Crew and Ledger. Each application works alone, and each combination of the six is tested.
@@ -34,11 +34,11 @@ environments, and some code. Section 22 has all three.
 | ------------------------------------------ | ---: | -------: | ----------: | ------: |
 | Independent and integrated operation (MOD) |    6 |        6 |           0 |       0 |
 | Shared data (DATA)                         |    8 |        7 |           0 |       1 |
-| Platform core (CORE)                       |   18 |       14 |           0 |       4 |
+| Platform core (CORE)                       |   18 |       14 |           1 |       3 |
 | Dynamic screens (DYN)                      |   25 |       24 |           0 |       1 |
 | Authorization (AZ)                         |   23 |       19 |           0 |       4 |
 | User experience (UX)                       |    9 |        4 |           3 |       2 |
-| Maintainability (MAINT)                    |   10 |        6 |           0 |       4 |
+| Maintainability (MAINT)                    |   10 |        6 |           1 |       3 |
 | Master entities (ME)                       |   12 |        9 |           2 |       1 |
 | Domain ownership (DOM)                     |    8 |        8 |           0 |       0 |
 | Capabilities (CAP)                         |    5 |        4 |           1 |       0 |
@@ -248,7 +248,6 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 **Unresolved: rows that are PARTIALLY IMPLEMENTED**
 
 - **DATA-07.** The hosted lost worker check, an owner step.
-- **CORE-14.** Some file answers are still built per app.
 - **CORE-15.** No rule is stored in the engine and no rule table has moved: the WMS, the CRM and Projects still run their own four engines (`CAPABILITY_REGISTRY.md` 8.3).
 - **CORE-16.** The WMS keeps its files per warehouse schema, with generated files over the 25 MB of the shared table. CRM and Projects files from before the move stay where they are, and expired files are hidden, not deleted.
 - **CORE-17.** The WMS keeps its table per warehouse schema, and its move needs a data step on production. The old tables of Crew, Pulse and Ledger go in a later release.
@@ -259,7 +258,6 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles. That a sensitive action leaves a record is now tested (F-262).
 - **UX-02.** Inputs, select, combobox, date picker and table in the CRM and Projects, and the toast, drawer and page header of the WMS.
 - **UX-03.** The WMS report, rule, billing and permission grids, and nothing proves one set of layouts and interactions across the suite.
-- **MAINT-03.** File answers built outside the shared module in the CRM, WMS, Portal, Pulse and Projects (ZIP exports, CSV templates, printouts, the invoice PDF, program downloads).
 - **MAINT-06.** The WMS keeps its older keys, and CORS and the origin rule of download routes differ per app.
 - **MAINT-07.** The WMS query client and its own codes, the kiosks, the sign in forms and the MCP server decide by hand.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.
@@ -269,6 +267,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 
 **Partially verified: rows that are IMPLEMENTED**
 
+- **CORE-14, MAINT-03.** Every app sends its files through the shared module, held by a test. No one who did not build it has read the two rows again, and that no other copy is left was checked by reading.
 - **UX-01.** The sweep of the wizards was by reading, and the browser Back button does not ask in the CRM, Projects and Ledger.
 - **UX-05.** Loading, empty and error states have no test across the apps, and the browser check runs nightly only.
 - **DB-05.** The refund of a second plan that fails half way (F-261) is tested on the test gateway, not on the Stripe sandbox.

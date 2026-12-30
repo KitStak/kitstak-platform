@@ -19,6 +19,7 @@
     "./operation": "./src/operation.ts",
     "./api-error": "./src/api-error.ts",
     "./api-client": "./src/api-client.ts",
+    "./content-disposition": "./src/content-disposition.ts",
     "./cut-text": "./src/cut-text.ts",
     "./network-policy": "./src/network-policy.ts"
   },

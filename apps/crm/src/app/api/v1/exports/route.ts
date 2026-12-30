@@ -1,15 +1,11 @@
 /** POST → board export as a CSV or XLSX download. Every export is audited. */
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { withApi } from '@/server/api';
 import { exportSchema } from '@/server/services/import-export-contracts';
 import { exportBoard } from '@/server/services/import-export-export';
 import { svc } from '../_lib/route-helpers';
 
 export const runtime = 'nodejs';
-
-function contentDisposition(fileName: string): string {
-  const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
-}
 
 export const POST = withApi(
   {
@@ -32,15 +28,9 @@ export const POST = withApi(
         scope: ctx.body.itemIds?.length ? 'selection' : ctx.body.groupId ? 'group' : 'board',
       },
     });
-    return new Response(file.body as BodyInit, {
-      status: 200,
-      headers: {
-        'Content-Type': file.contentType,
-        'Content-Disposition': contentDisposition(file.fileName),
-        'Cache-Control': 'no-store',
-        'X-Export-Rows': String(file.rowCount),
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
+    return fileResponse(
+      { fileName: file.fileName, contentType: file.contentType, body: file.body },
+      { keepName: true, headers: { 'X-Export-Rows': String(file.rowCount) } },
+    );
   },
 );

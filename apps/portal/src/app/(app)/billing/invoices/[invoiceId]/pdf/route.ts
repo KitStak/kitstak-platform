@@ -1,3 +1,4 @@
+import { fileResponse, underscoredFileName } from '@kitstak/auth/route-responses';
 import { NextResponse } from 'next/server';
 import { getInvoicePdf } from '@kitstak/billing/server';
 import { getBillingContext } from '@/server/billing/context';
@@ -34,14 +35,13 @@ export async function GET(
     });
   }
   if (result.data.kind === 'redirect') return NextResponse.redirect(result.data.url);
-  const filename = result.data.filename.replace(/[^A-Za-z0-9._-]/g, '_');
-  return new Response(new Uint8Array(result.data.bytes), {
-    status: 200,
-    headers: {
-      'content-type': 'application/pdf',
-      'content-disposition': `inline; filename="${filename}"`,
-      'cache-control': 'private, no-store',
-      'x-content-type-options': 'nosniff',
+  return fileResponse(
+    {
+      fileName: result.data.filename,
+      contentType: 'application/pdf',
+      body: new Uint8Array(result.data.bytes),
+      inline: true,
     },
-  });
+    { fileName: underscoredFileName },
+  );
 }

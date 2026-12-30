@@ -26,10 +26,10 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
       gate, origin rule, CSP builder, server action runner, API route runner and environment loader (#453, #463,
       #482, #489, #495, #503, #509, #514, #518, #527, #528). The Crew and Ledger database guard is one module, and
       so are the CSV and paged answers of Pulse and Ledger (#532, #533) and the browser API client of Pulse, Crew,
-      Ledger and Projects (#534). CORE-14, MAINT-03, MAINT-06 and MAINT-07 are partial. The stream ended with 15
+      Ledger and Projects (#534). CORE-14 and MAINT-03 are implemented, MAINT-06 and MAINT-07 are partial. The stream ended with 15
       PRs merged. Remaining: screens that act on the kind and recovery of an error, the CRM client and the MCP
       server, which do not read the contract, the Pulse `db.ts`, which waits for the guard policy choice OR-132,
-      the access readers, the Crew and Projects file answers (OR-135), the WMS and Portal wrappers, and the
+      the access readers, the WMS and Portal wrappers, and the
       `guard` that the route runner leaves optional.
 - [ ] T-14. Shared label primitives, one 403 screen, the Projects create menu as data, the view only lists, WMS
       dashboard permissions, palette and phone menu filtering, WMS sentence case and fewer offers of missing apps

@@ -121,3 +121,22 @@ describe('csvResponse options', () => {
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([97, 44, 98]);
   });
 });
+
+describe('a file that keeps the name a person wrote', () => {
+  const file = { contentType: 'text/csv; charset=utf-8', body: 'a' };
+  const disposition = (fileName: string, inline?: boolean) =>
+    fileResponse({ ...file, fileName, inline }, { keepName: true }).headers.get('content-disposition');
+
+  it('sends a plain fallback and the full name', () => {
+    expect(disposition("Ünit (A) l'été.csv")).toBe(
+      `attachment; filename="_nit (A) l'_t_.csv"; filename*=UTF-8''%C3%9Cnit%20%28A%29%20l%27%C3%A9t%C3%A9.csv`,
+    );
+    expect(disposition('plain.csv', true)).toBe(`inline; filename="plain.csv"; filename*=UTF-8''plain.csv`);
+  });
+
+  it('never lets a name close the quotes, start a header or stop the download', () => {
+    expect(disposition('a"; x="b\\\r\nSet-Cookie: c\uD800.csv')).toBe(
+      `attachment; filename="a_; x=_b___Set-Cookie: c_.csv"; filename*=UTF-8''a%22%3B%20x%3D%22b%5C%0D%0ASet-Cookie%3A%20c_.csv`,
+    );
+  });
+});

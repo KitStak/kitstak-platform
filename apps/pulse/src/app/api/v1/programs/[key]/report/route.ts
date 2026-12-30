@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { csvResponse } from '@/server/http/api';
 import { flag, oneOf, str } from '@/server/http/params';
 import { fileRoute, htmlResponse } from '@/features/reports/server/file-route';
@@ -42,14 +42,11 @@ export const GET = fileRoute<{ key: string }>(
         programReportToHtml(report, { orgName: context.org.name, autoPrint: flag(searchParams, 'print') }),
       );
     const pdf = programReportToPdf(report, { orgName: context.org.name });
-    return new NextResponse(pdf as unknown as BodyInit, {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': `${flag(searchParams, 'inline') ? 'inline' : 'attachment'}; filename="${programReportFileName(report, 'pdf')}"`,
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-      },
+    return fileResponse({
+      fileName: programReportFileName(report, 'pdf'),
+      contentType: 'application/pdf',
+      body: pdf,
+      inline: flag(searchParams, 'inline'),
     });
   },
   { permission: 'pulse:read' },

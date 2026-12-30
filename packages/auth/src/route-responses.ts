@@ -5,6 +5,7 @@
  * the names they had.
  * They hold no rule about who may call a route: that is `./route-runner` and `./request-guards`.
  */
+import { contentDisposition } from '@kitstak/contracts/content-disposition';
 import { NextResponse } from 'next/server';
 
 const META = Symbol('kitstak.api.meta');
@@ -47,6 +48,8 @@ export function underscoredFileNameWithSpaces(name: string): string {
   return name.replace(/[^A-Za-z0-9._ -]/g, '_');
 }
 
+export { contentDisposition };
+
 export interface FileAnswer {
   readonly fileName: string;
   readonly contentType: string;
@@ -59,19 +62,23 @@ export interface FileAnswer {
 export interface FileResponseOptions {
   /** The file name rule. Default `safeFileName`. */
   readonly fileName?: (name: string) => string;
+  /** Send the name as the person wrote it (`contentDisposition`), in place of the file name rule. */
+  readonly keepName?: boolean;
   /** More headers, set last: one with the same name and letter case replaces the fixed header. */
   readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** A file download with a safe file name, never cached and never sniffed. */
 export function fileResponse(file: FileAnswer, options: FileResponseOptions = {}): NextResponse {
-  const { fileName = safeFileName, headers } = options;
+  const { fileName = safeFileName, keepName = false, headers } = options;
   const body = file.body instanceof Uint8Array ? Buffer.from(file.body) : file.body;
   return new NextResponse(body, {
     status: 200,
     headers: {
       'Content-Type': file.contentType,
-      'Content-Disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${fileName(file.fileName)}"`,
+      'Content-Disposition': keepName
+        ? contentDisposition(file.fileName, file.inline)
+        : `${file.inline ? 'inline' : 'attachment'}; filename="${fileName(file.fileName)}"`,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       ...headers,

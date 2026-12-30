@@ -6,6 +6,7 @@
  * can still take their data out then. A locked WMS (not in the plan) stays refused by the gate.
  * Only a warehouse admin who sees all of the org's data may call it (`mayExportEverything`).
  */
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { defineRoute } from '@/server/api/define-route';
 import { forbiddenError } from '@/server/api/errors';
 import { RATE_LIMITS } from '@/server/auth/rate-limit';
@@ -57,14 +58,9 @@ export const GET = defineRoute({
         throw error;
       }
     });
-    return new Response(body, {
-      headers: {
-        'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${everythingFileName(now)}"`,
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-        'x-request-id': requestId,
-      },
-    });
+    return fileResponse(
+      { fileName: everythingFileName(now), contentType: 'application/zip', body },
+      { headers: { 'x-request-id': requestId } },
+    );
   },
 });
