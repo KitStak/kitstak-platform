@@ -54,8 +54,8 @@ import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import { requireRight } from './access';
 import { closeTaskLinks, type MadeTask } from './projects-tasks';
 import { logActivity } from './activity';
-import { agingReport, type AgingReport } from './aging-reads';
-import { apAgingReport, type ApAgingReport } from './payables-reads';
+import { readAging, type AgingReport } from './aging-reads';
+import { readApAging, type ApAgingReport } from './payables-reads';
 import { pulseEarnedBilled, pulseMonthState } from './pulse-jobs';
 import { seesPayables } from './payables-view';
 import { closeSteps, siblingFacts, type AccrualReviewState, type CloseStepView } from './close-checks';
@@ -714,11 +714,12 @@ export const closeMonth = scoped(async function closeMonth(
   if (!isMonth(month)) throw notFound('That month');
   const end = monthEnd(month);
   // Read outside the transaction: the sibling steps (fail soft) and the aging reports, which the
-  // close itself never changes (the accrual touches neither AR nor AP).
+  // close itself never changes (the accrual touches neither AR nor AP). They go into the snapshot and
+  // not to this person, so `period:close` is enough (F-220).
   const [siblings, arAging, apAging] = await Promise.all([
     siblingFacts(ctx, month, appUrls().pulse),
-    agingReport(ctx, end),
-    apAgingReport(ctx, end),
+    readAging(ctx, end),
+    readApAging(ctx, end),
   ]);
   try {
     return await db.transaction(async (tx) => {

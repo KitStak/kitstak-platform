@@ -220,6 +220,15 @@ export const agingReport = scoped(async function agingReport(
   customerId?: string | null,
 ): Promise<AgingReport> {
   await requireRight(ctx, 'money:read');
+  return readAging(ctx, asOf, customerId);
+});
+
+/** The same report without the reader's right: only for the month end close, which stores it. */
+export const readAging = scoped(async function readAging(
+  ctx: DomainContext,
+  asOf?: string | null,
+  customerId?: string | null,
+): Promise<AgingReport> {
   const today = await orgToday(ctx);
   const date = asOf && isIsoDate(asOf) ? asOf : today;
   const result = await agingAsOf(ctx, date, customerId && isUuid(customerId) ? customerId : null);
