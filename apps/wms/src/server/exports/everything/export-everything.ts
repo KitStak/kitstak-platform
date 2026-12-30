@@ -12,7 +12,7 @@ import { asc, gt, sql, type SQL } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { companySettings } from '@/server/db/schema';
 import { EXPORT_TABLES, exportColumnsOf, type ExportTable } from './tables';
-import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
+import { EXPORT_ERROR_LINES, exportEnding, failedFileText } from '@kitstak/export-archive/readme';
 import { ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 
 /** Rows read per statement. */
@@ -269,6 +269,6 @@ export async function writeEverything(
     'README.txt',
     readmeText({ company: company?.name ?? null, madeBy: options.madeBy, at: now, files }),
   );
-  await zip.end(complete);
+  await zip.end(exportEnding(files));
   return { files, complete, bytes: zip.bytesWritten };
 }

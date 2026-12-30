@@ -21,7 +21,7 @@ import { member, organization, user } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 import * as pm from '@/server/db/schema';
 import { forbidden } from '@/server/errors';
-import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
+import { EXPORT_ERROR_LINES, exportEnding, failedFileText } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 import { hiddenCrmTargets } from '@/server/integrations/crm-viewer';
 import { csvFile, csvLine } from '@/lib/csv';
@@ -1183,7 +1183,7 @@ export async function exportEverything(
     }
     // The last entry, because it reports how the reading went.
     await zip.text('README.txt', exportReadme({ orgName, exportedAt, files: done }));
-    await zip.end(done.every((file) => file.state === 'complete'));
+    await zip.end(exportEnding(done));
   };
 
   const body = streamFromSink(async (sink) => {

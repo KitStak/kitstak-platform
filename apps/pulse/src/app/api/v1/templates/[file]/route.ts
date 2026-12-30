@@ -38,7 +38,7 @@ export const GET = fileRoute<{ file: string }>(
       const body = streamFromSink(async (sink) => {
         const zip = new ZipStream(sink, new Date());
         for (const entry of entries) await zip.text(entry.name, entry.content);
-        await zip.end(true);
+        await zip.end();
       });
       return zipResponse('pulse-templates.zip', body);
     }

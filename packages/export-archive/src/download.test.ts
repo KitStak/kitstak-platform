@@ -1,21 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { archiveEnd, saveExport } from './download';
 import { collector } from './read-zip.test-helper';
+import type { ExportEnding } from './readme';
 import { ZipStream } from './zip-stream';
 
-async function archive(complete: boolean): Promise<Uint8Array<ArrayBuffer>> {
+async function archive(ending: ExportEnding): Promise<Uint8Array<ArrayBuffer>> {
   const out = collector();
   const zip = new ZipStream(out.sink);
   await zip.text('README.txt', 'hello');
-  await zip.end(complete);
+  await zip.end(ending);
   return new Uint8Array(out.bytes());
 }
 
 describe('archiveEnd', () => {
   it('tells a whole archive, an incomplete one and a broken one apart', async () => {
-    const whole = await archive(true);
+    const whole = await archive('complete');
     expect(await archiveEnd(new Blob([whole]))).toBe('complete');
-    expect(await archiveEnd(new Blob([await archive(false)]))).toBe('incomplete');
+    expect(await archiveEnd(new Blob([await archive('incomplete')]))).toBe('incomplete');
+    expect(await archiveEnd(new Blob([await archive('too_large')]))).toBe('too_large');
     expect(await archiveEnd(new Blob([whole.slice(0, -1)]))).toBe('broken');
     expect(await archiveEnd(new Blob([whole.slice(0, 40)]))).toBe('broken');
     expect(await archiveEnd(new Blob([]))).toBe('broken');
@@ -43,7 +45,9 @@ describe('saveExport', () => {
   });
 
   it('saves a whole archive under the name the server gave', async () => {
-    answer(await archive(true), { headers: { 'content-disposition': 'attachment; filename="crew-a.zip"' } });
+    answer(await archive('complete'), {
+      headers: { 'content-disposition': 'attachment; filename="crew-a.zip"' },
+    });
     await saveExport('/x.zip', notify);
     expect(link.download).toBe('crew-a.zip');
     expect(link.click).toHaveBeenCalledOnce();
@@ -51,15 +55,25 @@ describe('saveExport', () => {
   });
 
   it('saves an incomplete archive and says so', async () => {
-    answer(await archive(false));
+    answer(await archive('incomplete'));
     await saveExport('/x.zip', notify);
     expect(link.click).toHaveBeenCalledOnce();
     expect(notify.warning).toHaveBeenCalledOnce();
     expect(notify.success).not.toHaveBeenCalled();
   });
 
+  it('says that the data is too large for one download, and who can help', async () => {
+    answer(await archive('too_large'));
+    await saveExport('/x.zip', notify);
+    expect(link.click).toHaveBeenCalledOnce();
+    expect(notify.warning).toHaveBeenCalledExactlyOnceWith(
+      'Your data is too large for one download',
+      expect.stringContaining('Ask KitStak support'),
+    );
+  });
+
   it('saves nothing and shows an error when a 200 answer is cut off', async () => {
-    answer((await archive(true)).slice(0, 40));
+    answer((await archive('complete')).slice(0, 40));
     await saveExport('/x.zip', notify);
     expect(link.click).not.toHaveBeenCalled();
     expect(notify.error).toHaveBeenCalledWith('Export failed', expect.stringContaining('nothing was saved'));

@@ -9,7 +9,7 @@
  *
  * Once the first byte is sent an error can no longer be answered as one: the browser would save a
  * broken file and call it done. So a file whose reading fails is closed where it stands
- * (`tryFile`), the archive goes on, and `end(false)` marks it as not complete for the browser
+ * (`tryFile`), the archive goes on, and `end` marks it as not complete for the browser
  * (`./download`). Only a reader that went away stops the archive.
  *
  * Server code only. The guard is the imports below: `node:zlib` and `node:events` do not exist
@@ -19,6 +19,7 @@
  */
 import { once } from 'node:events';
 import { crc32, createDeflateRaw } from 'node:zlib';
+import { INCOMPLETE_COMMENT, TOO_LARGE_COMMENT, type ExportEnding } from './readme';
 
 /** Receives the bytes of the archive in order. May wait (backpressure) or throw (reader gone). */
 export type ZipSink = (chunk: Uint8Array) => Promise<void> | void;
@@ -26,9 +27,11 @@ export type ZipSink = (chunk: Uint8Array) => Promise<void> | void;
 /** Hands one piece of an entry's content to the archive. */
 export type ZipPush = (bytes: Uint8Array) => Promise<void>;
 
-/** What the end record of an archive that is not complete says. Some unzip tools show it. */
-export const INCOMPLETE_COMMENT =
-  'This export is not complete. README.txt says which files are missing rows.';
+const END_COMMENTS: Readonly<Record<ExportEnding, string>> = {
+  complete: '',
+  too_large: TOO_LARGE_COMMENT,
+  incomplete: INCOMPLETE_COMMENT,
+};
 
 interface Entry {
   readonly name: Uint8Array;
@@ -174,10 +177,10 @@ export class ZipStream {
   }
 
   /**
-   * Writes the directory of the archive. Nothing may be added after it. With `complete` false the
-   * end record carries `INCOMPLETE_COMMENT`, which is how the browser knows to say so.
+   * Writes the directory of the archive. Nothing may be added after it. An
+   * archive that is not complete says why in its end record, which is how the browser knows.
    */
-  async end(complete = true): Promise<void> {
+  async end(ending: ExportEnding = 'complete'): Promise<void> {
     const start = this.offset;
     for (const entry of this.entries) {
       const central = new Uint8Array(46 + entry.name.length);
@@ -198,7 +201,7 @@ export class ZipStream {
       await this.emit(central);
     }
     const size = this.offset - start;
-    const comment = encoder.encode(complete ? '' : INCOMPLETE_COMMENT);
+    const comment = encoder.encode(END_COMMENTS[ending]);
     const end = new Uint8Array(22 + comment.length);
     const ev = new DataView(end.buffer);
     ev.setUint32(0, 0x06054b50, true);

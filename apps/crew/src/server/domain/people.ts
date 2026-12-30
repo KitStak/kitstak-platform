@@ -229,6 +229,19 @@ export const listPersonRecords = scoped(async function listPersonRecords(
   return found.map(toRecord);
 });
 
+/** The ids of everyone in scope, with no limit: an export must not leave people out. */
+export const listPersonIds = scoped(async function listPersonIds(
+  ctx: DomainContext,
+  access: CrewAccess,
+  filters: PeopleFilters = {},
+): Promise<string[]> {
+  const found = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(filterWhere(ctx, access, filters));
+  return found.map((row) => row.id);
+});
+
 export interface PeopleList {
   readonly items: PersonListItemDto[];
   readonly privateHidden: boolean;

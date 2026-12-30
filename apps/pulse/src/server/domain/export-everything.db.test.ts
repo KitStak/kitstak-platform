@@ -5,7 +5,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PgDatabase } from 'drizzle-orm/pg-core';
-import { INCOMPLETE_COMMENT } from '@kitstak/export-archive/zip-stream';
+import { INCOMPLETE_COMMENT, TOO_LARGE_COMMENT } from '@kitstak/export-archive/readme';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { readZip, readZipStream } from '@/test/read-zip';
 import type { DomainContext } from './_shared';
@@ -117,7 +117,7 @@ describe.skipIf(!ready)('Pulse download everything, streamed (F-207)', { timeout
   it('names the files that did not fit the time and the size limit', async () => {
     for (const options of [{ maxMs: -1 }, { maxBytes: 0 }]) {
       const { files, comment } = await readZipStream((await exportEverything(owner, {}, options)).body);
-      expect(comment).toBe(INCOMPLETE_COMMENT);
+      expect(comment).toBe(TOO_LARGE_COMMENT);
       const readme = files.get('README.txt')!;
       expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
       expect(readme).toMatch(/jobs[^\n]*: NOT EXPORTED/);

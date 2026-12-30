@@ -11,7 +11,7 @@ import { exportFileName, toCsv } from '@/lib/csv/write';
 import { peopleColumnsFor } from '@/lib/csv/people';
 import { requireCrew } from './access';
 import { todayInZone, type DomainContext } from './_shared';
-import { listPersonRecords, sightOf, type PeopleFilters } from './people';
+import { listPersonIds, sightOf, type PeopleFilters } from './people';
 import { loadPeopleFile } from './people-file';
 
 export interface CsvFile {
@@ -28,9 +28,7 @@ export const exportPeopleCsv = scoped(async function exportPeopleCsv(
   const sight = sightOf(access);
   const columns = peopleColumnsFor(sight);
   // The reader's scope and filters pick the people; the file view gives their template values.
-  const visible = new Set(
-    (await listPersonRecords(ctx, access, { ...filters, limit: 5000 })).map((record) => record.id),
-  );
+  const visible = new Set(await listPersonIds(ctx, access, filters));
   const file = (await loadPeopleFile(db, ctx.orgId)).filter((row) => visible.has(row.id));
   const csv = toCsv(
     columns.map((column) => column.key),

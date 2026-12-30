@@ -36,6 +36,7 @@ import {
   user,
   workspaces,
 } from '@/server/db/schema';
+import { exportEnding } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 import {
   boardFileNames,
@@ -1022,14 +1023,15 @@ export async function exportEverything(
       'README.txt',
       readmeText({ orgName: org?.name ?? '', exportedAt: now, files: archive.done }),
     );
-    const complete = archive.done.every((file) => (file.state ?? 'complete') === 'complete');
-    await archive.zip.end(complete);
+    const ending = exportEnding(archive.done);
+    await archive.zip.end(ending);
     logger.info('export.everything', {
       orgId,
       userId: ctx.userId,
       files: archive.done.filter((file) => file.state !== 'skipped').length + 1,
       rows: archive.done.reduce((sum, file) => sum + file.rows, 0),
-      complete,
+      complete: ending === 'complete',
+      ending,
       bytes: archive.zip.bytesWritten,
     });
   };
