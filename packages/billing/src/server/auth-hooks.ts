@@ -43,6 +43,13 @@ function seatError(message: string): APIError {
   return new APIError('FORBIDDEN', { code: 'SEAT_LIMIT_REACHED', message });
 }
 
+/** An invite this young was written by the request that is asking. Longer than any request may take. */
+const NEW_INVITE_MS = 5 * 60_000;
+
+/** Refused after the write: another request took the last seat at the same moment (DB-05). */
+const SEAT_JUST_TAKEN_MESSAGE =
+  'Someone else took the last seat just now. Add a seat in Billing, then try again.';
+
 /**
  * Inviting needs a verified email (SPEC 5.4), and the rule sits here so it holds at every door, not
  * only in the Portal form. Without it anyone could make an account with a made up address and have
@@ -574,6 +581,11 @@ export function billingOrganizationOptions(input: {
    * as a key.
    */
   emailEnv?: NodeJS.ProcessEnv;
+  /**
+   * True for an app that checks and writes the invite in one transaction (`inviteDoor`). The seat is
+   * held by that transaction, so it is not counted again after the write.
+   */
+  seatHeldByCaller?: boolean;
 }): OrganizationPluginExtras {
   const { db } = input;
   const portalUrl = input.portalUrl.replace(/\/+$/, '');
@@ -666,6 +678,55 @@ export function billingOrganizationOptions(input: {
     if (!check.ok) throw seatError(check.message);
   }
 
+  /**
+   * The organization endpoints check the seat and write in separate steps, so two requests at the same
+   * moment can both find the last seat free (DB-05). So the seats are counted once more after the write,
+   * one request at a time, and the one that finds too many gives its own seat back. Returns the sentence
+   * to refuse with, or null when the seat is kept.
+   */
+  async function giveBackIfFull(
+    orgId: string,
+    role: string,
+    giveBack: (tx: Pick<BillingDb, 'update'>) => Promise<void>,
+  ): Promise<string | null> {
+    if (isFreeRole(role)) return null;
+    if (!(await hasPaidPlan(orgId))) return null;
+    return db.transaction(async (tx) => {
+      const check = await checkSeatAvailable(tx, { orgId, adding: 0, role });
+      if (check.ok) return null;
+      await giveBack(tx);
+      return check.message;
+    });
+  }
+
+  /**
+   * Asked before the invite email leaves, and again when the endpoint is about to answer. Once the
+   * email is in the outbox the seat was kept, so a later request can never take it away.
+   */
+  async function refuseInvite(invite: {
+    id: string;
+    organizationId: string;
+    role?: string | null;
+  }): Promise<string | null> {
+    if (input.seatHeldByCaller || isFreeRole(invite.role ?? 'member')) return null;
+    if (!UUID_SHAPE.test(invite.id) || !(await hasPaidPlan(invite.organizationId))) return null;
+    if ((await inviteEmailStatus(db, invite.id)) !== 'none') return null;
+    const [row] = await db
+      .select({ status: invitationTable.status, createdAt: invitationTable.createdAt })
+      .from(invitationTable)
+      .where(eq(invitationTable.id, invite.id));
+    // An older invite that is sent again was counted when it was made. It keeps its seat.
+    if (!row || row.createdAt.getTime() < Date.now() - NEW_INVITE_MS) return null;
+    // Given back a moment ago, before the email.
+    if (row.status === 'canceled') return SEAT_JUST_TAKEN_MESSAGE;
+    return giveBackIfFull(invite.organizationId, invite.role ?? 'member', async (tx) => {
+      await tx
+        .update(invitationTable)
+        .set({ status: 'canceled' })
+        .where(and(eq(invitationTable.id, invite.id), eq(invitationTable.status, 'pending')));
+    });
+  }
+
   const organizationHooks: Hooks = {
     beforeCreateInvitation: async ({ invitation, inviter, organization }) => {
       if (usesCoreRoles('core'))
@@ -688,6 +749,15 @@ export function billingOrganizationOptions(input: {
       await requireSeat(organization.id, invitation.role, { inviteEmail: invitation.email });
       // Last, so a refused invite does not use up the day's count.
       await countInvite(organization.id);
+    },
+
+    afterCreateInvitation: async ({ invitation, organization }) => {
+      const refusal = await refuseInvite({
+        id: invitation.id,
+        organizationId: organization.id,
+        role: invitation.role,
+      });
+      if (refusal) throw seatError(refusal);
     },
 
     beforeAddMember: async ({ member: adding, user: person, organization }) => {
@@ -724,12 +794,26 @@ export function billingOrganizationOptions(input: {
       if (usesSeat(current.role) || !usesSeat(newRole)) return;
       await requireSeat(organization.id, newRole);
     },
+
+    afterUpdateMemberRole: async ({ member: current, previousRole, organization }) => {
+      if (usesSeat(previousRole) || !usesSeat(current.role)) return;
+      const refusal = await giveBackIfFull(organization.id, current.role, async (tx) => {
+        // A role that someone changed again in between stays as they set it.
+        await tx
+          .update(member)
+          .set({ role: previousRole })
+          .where(and(eq(member.id, current.id), eq(member.role, current.role)));
+      });
+      if (refusal) throw seatError(refusal);
+    },
   };
 
   return {
     organizationHooks,
     guardPlugins: [billingRoleGuardPlugin(db)],
     sendInvitationEmail: async (data) => {
+      // No email for an invite that found no seat. The endpoint refuses it right after this.
+      if (await refuseInvite({ id: data.id, organizationId: data.organization.id, role: data.role })) return;
       const expiresAt =
         data.invitation.expiresAt instanceof Date
           ? data.invitation.expiresAt
@@ -777,7 +861,8 @@ export function billingOrganizationOptions(input: {
  *
  * `check` runs the very rules of `beforeCreateInvitation`: only an owner hands out the billing
  * role, the inviter's own email must be verified, the plan must have a seat, and the day's count
- * of invites. Call it before the row is written. It throws the same `APIError`s the endpoint gives.
+ * of invites. Call it before the row is written, in the same transaction: the seat it finds is held until
+ * that transaction ends. It throws the same `APIError`s the endpoint gives.
  * `send` mails the invite with the proof of the mailbox in its link, exactly as the endpoint does.
  * Call it after the row is committed.
  */
@@ -803,7 +888,7 @@ export interface InviteDoor {
 }
 
 export function inviteDoor(input: Parameters<typeof billingOrganizationOptions>[0]): InviteDoor {
-  const shared = billingOrganizationOptions(input);
+  const shared = billingOrganizationOptions({ ...input, seatHeldByCaller: true });
   const before = shared.organizationHooks?.beforeCreateInvitation;
   const mail = shared.sendInvitationEmail;
   return {

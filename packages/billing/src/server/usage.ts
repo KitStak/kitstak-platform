@@ -144,6 +144,10 @@ async function livePlan(db: BillingReadDb, orgId: string): Promise<LivePlan | nu
 /**
  * May `adding` more people with this role join? Always yes for a free role, with no paid plan (no
  * limits during trials), and when the plan has no seat limit.
+ *
+ * The count waits for its turn in the organization (DB-05). A caller that checks and then writes in one
+ * transaction holds the turn until it commits, so two of them never take the same last seat. Outside a
+ * transaction the turn ends with the count, and the caller counts again after its write.
  */
 export async function checkSeatAvailable(
   db: BillingReadDb,
@@ -163,6 +167,8 @@ export async function checkSeatAvailable(
   if (!plan) return { ok: true };
   const limit = seatLimitFor(plan.selection);
   if (limit === null) return { ok: true };
+  // On its own, so the count below sees what the holder before us committed.
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`kitstak-seats:${input.orgId}`}, 0))`);
   const { used, pendingInvites } = await countBillableSeats(db, input.orgId, {
     ...(input.ignoreInvitationId ? { ignoreInvitationId: input.ignoreInvitationId } : {}),
     ...(input.ignoreInviteEmail ? { ignoreInviteEmail: input.ignoreInviteEmail } : {}),

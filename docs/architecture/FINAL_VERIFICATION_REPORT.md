@@ -264,7 +264,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **MAINT-07.** The WMS query client and its own codes, the kiosks, the sign in forms and the MCP server decide by hand.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.
 - **ME-12.** No app but Projects binds, and what the row counts is the choice of the owner (OR-134).
-- **DB-05.** The seat count has no lock, and two billing paths call the gateway inside a transaction (`READINESS.md` 9.1).
+- **DB-05.** Two billing paths call the gateway inside a transaction (`READINESS.md` 9.1).
 - **DB-09.** Statements, aging, estimates and exports read live names (OR-07), and CRM quotes store the total without the lines.
 - **PROC-01.** The owner confirms that ADR-008 counts as the review.
 
@@ -294,7 +294,6 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
   application. Turning it on in production is on hold (V-018).
 - Open items of the fix list besides F-232, all P3 or P4: F-189, F-192, F-203, F-204, F-209, F-210, F-216, F-219 to F-223,
   F-230 and F-231. Another 193 items wait for a retest on the live site.
-- Two invites at the same moment can pass the seat limit (DB-05).
 - Limits of single rows are written next to them in V-053, V-054 and the matrix.
 
 ## 23. Independent review
