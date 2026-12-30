@@ -7,7 +7,7 @@
  * ships its CRM and WMS readers in `src/server/integrations`, swap the two queries for them.
  */
 import { dealFactsMany, type Executor } from '@kitstak/db/crm-deal-facts';
-import { crmRead, singleAccountId, visibleAccount } from '@kitstak/db/crm-read';
+import { crmRead, singleAccountId, visibleAccount, wonLabel } from '@kitstak/db/crm-read';
 import 'server-only';
 import { dealPricing } from './deal-pricing';
 import { sql } from 'drizzle-orm';
@@ -109,7 +109,7 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
        and exists (
          select 1 from ${crmRead.columns(ctx.orgId)} c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
           where c.board_id = b.id and c.key = 'stage' and c.deleted_at is null
-            and coalesce(l ->> 'isDone', 'false') = 'true' and l ->> 'id' = i.values #>> '{stage,labelId}')
+            and ${wonLabel(sql`l`)} and l ->> 'id' = i.values #>> '{stage,labelId}')
      order by left(i.values #>> '{close_date,date}', 10) desc nulls last, i.updated_at desc
      limit 40`);
   const deals = result.rows.map((row) => ({

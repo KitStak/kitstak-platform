@@ -27,6 +27,7 @@ import 'server-only';
 import { displayText } from '@kitstak/ui/text';
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
+import { isLostStage } from '@kitstak/programs-engine/deal';
 import { db } from '@/server/db';
 import { appUrls } from '@/server/env';
 import { integrationLinks } from '@/server/db/schema';
@@ -232,9 +233,9 @@ function outcomeOf(
   stageName: string | null,
   isDone: boolean,
 ): Customer360Deal['outcome'] {
-  const key = `${stageId ?? ''} ${stageName ?? ''}`.toLowerCase();
-  if (isDone || /\bwon\b|closed won/.test(key)) return 'won';
-  if (/\blost\b|closed lost/.test(key)) return 'lost';
+  // Lost comes first, as in the CRM: a stage "Lost" that is marked done is lost (F-254).
+  if (isLostStage({ id: stageId, name: stageName })) return 'lost';
+  if (isDone || /\bwon\b/i.test(`${stageId ?? ''} ${stageName ?? ''}`)) return 'won';
   return 'open';
 }
 

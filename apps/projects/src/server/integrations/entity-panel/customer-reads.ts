@@ -6,9 +6,10 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { SectionContent } from '@kitstak/capabilities/entity-panel';
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, wonLabel } from '@kitstak/db/crm-read';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { getTemplate, type RoleAssignment } from '@kitstak/permissions';
+import { isLostStage } from '@kitstak/programs-engine/deal';
 import { PROJECT_ROLES, type ProjectRole } from '@/lib/constants';
 import { formatMoney } from '@/lib/money';
 import { db } from '@/server/db';
@@ -21,7 +22,6 @@ import { customerWarehouse } from '../customer360';
 import { tableExists, wmsTenantSchemaFor } from '../detect';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LOST = /\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/i;
 
 export interface CustomerRow extends Record<string, unknown> {
   id: string;
@@ -66,7 +66,7 @@ export async function crmSection(ctx: DomainContext, customerId: string): Promis
   const deals = (
     await db.execute<DealRow>(sql`
       select d.id, d.board_id, d.name, d.amount, d.currency, d.stage_id,
-             d.label ->> 'name' as stage, coalesce(d.label ->> 'isDone', 'false') = 'true' as won
+             d.label ->> 'name' as stage, ${wonLabel(sql`d.label`)} as won
         from (
           select i.id::text as id, i.board_id::text as board_id, i.name, i.updated_at,
                  i.values #>> '{deal_value,amount}' as amount, i.values #>> '{deal_value,currency}' as currency,
@@ -82,7 +82,7 @@ export async function crmSection(ctx: DomainContext, customerId: string): Promis
   ).rows.map((row) => {
     const amount = row.amount && /^-?\d+(\.\d+)?$/.test(row.amount) ? Number(row.amount) : null;
     const won = row.won === true;
-    const lost = !won && LOST.test(`${row.stage_id ?? ''} ${row.stage ?? ''}`);
+    const lost = !won && isLostStage({ id: row.stage_id, name: row.stage });
     return { ...row, amount, won, open: !won && !lost };
   });
   const currency = deals.find((deal) => deal.currency)?.currency ?? 'USD';

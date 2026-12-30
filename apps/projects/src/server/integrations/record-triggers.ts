@@ -18,7 +18,7 @@ import 'server-only';
 import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
-import { isWonStage } from '@kitstak/programs-engine/deal';
+import { isWonStage, LOST_STAGE_SQL } from '@kitstak/programs-engine/deal';
 import { currentUnitOfWork, runUnitOfWork } from '@/server/db/unit-of-work';
 import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
@@ -467,6 +467,7 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
     amount: string | null;
     currency: string | null;
     customer_id: string | null;
+    label_id: string | null;
     label_name: string | null;
     label_done: boolean | null;
   }>(sql`
@@ -479,10 +480,10 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
               where cl.org_id = i.org_id and a.id::text = ${singleAccountId(sql`i.values`)} limit 1)`
                : sql`null::text`
            } as customer_id,
-           stage.name as label_name, stage.done as label_done
+           stage.id as label_id, stage.name as label_name, stage.done as label_done
     from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
     cross join lateral (
-      select label ->> 'name' as name,
+      select label ->> 'id' as id, label ->> 'name' as name,
              case when jsonb_typeof(label -> 'isDone') = 'boolean' then (label ->> 'isDone')::boolean end as done
         from ${crmRead.columns(ctx.orgId)} c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) label
        where c.board_id = b.id and c.key = 'stage' and c.deleted_at is null
@@ -491,12 +492,13 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
     ) stage
     where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and i.deleted_at is null and i.archived_at is null
       and i.parent_item_id is null and i.updated_at >= ${since.toISOString()}::timestamptz
+      and concat_ws(' ', stage.id, stage.name) !~* ${LOST_STAGE_SQL}
       and (stage.done is true or (stage.done is null and stage.name ~* '\\mwon\\M'))
       and b.deleted_at is null and b.archived_at is null
       and not exists(select from pm.record_trigger_runs r where r.org_id=i.org_id and r.trigger_id=${triggerId} and r.record_type='crm_item' and r.record_id=i.id::text)
     order by i.updated_at,i.id limit 50`);
   return result.rows
-    .filter((row) => isWonStage({ isDone: row.label_done, name: row.label_name }))
+    .filter((row) => isWonStage({ id: row.label_id, isDone: row.label_done, name: row.label_name }))
     .map((row) => {
       const amount = row.amount ? Number(row.amount) : null;
       const value =

@@ -8,6 +8,7 @@
 import { crmRead, singleAccountId } from '@kitstak/db/crm-read';
 import { CRM_RECORD_NAME } from '@kitstak/db/crm-viewer';
 import 'server-only';
+import { isLostStage } from '@kitstak/programs-engine/deal';
 import { displayText } from '@kitstak/ui/text';
 import { and, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -303,8 +304,8 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
     for (const row of result.rows) {
       const deal = deals.get(row.deal_id);
       const stage = `${deal?.status ?? ''}`.toLowerCase();
-      const won = /\bwon\b/.test(stage);
-      const lost = /\blost\b/.test(stage);
+      const lost = isLostStage({ name: stage });
+      const won = !lost && /\bwon\b/.test(stage);
       if (!deal || (!won && !lost)) continue;
       if (
         !closedDealTaskNeedsReview({

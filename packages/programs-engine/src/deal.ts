@@ -8,10 +8,23 @@ import { type Cents, type CentsLike, ZERO, divRound, toCents, toScaled } from '.
 /** The whole word "won", any case: a letter, digit or underscore next to it makes another word ("Wonderful"). */
 const WON_WORD = /(^|[^A-Za-z0-9_])won(?![A-Za-z0-9_])/i;
 
+const LOST_STAGE = /\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/i;
+
+/** The words of `isLostStage` for Postgres (`~*`). Keep the two in step. */
+export const LOST_STAGE_SQL = '\\mlost\\M|closed[[:space:]_-]?lost|\\mdead\\M|\\mdisqualified\\M';
+
+/**
+ * The shared lost rule (F-254): the id or the name of the stage says lost, dead or disqualified. It comes
+ * before the done flag in every app, so a stage "Lost" that is marked done is lost, never won.
+ */
+export function isLostStage(label: { readonly id?: string | null; readonly name?: string | null }): boolean {
+  return LOST_STAGE.test(`${label.id ?? ''} ${label.name ?? ''}`);
+}
+
 /**
  * The shared won rule (A12), exactly as the spec states it, so CRM, Projects and Pulse agree on
  * every label (the Projects record-triggers SQL uses the same word test, `~* '\\mwon\\M'`).
- * The board's done flag decides first: `isDone` true is won, false is not. Only when the board
+ * A lost stage is never won (`isLostStage`, F-254). Then the board's done flag decides: `isDone` true is won, false is not. Only when the board
  * has no flag for the label (null or missing) is its name read: it is won when it has the whole
  * word "won", in any case and anywhere in the name ("Won", "Closed won", "Closed-Won",
  * "Closed Won - Pending Signature"). Nothing else in the name is read: "Not won", "Won?" and
@@ -19,9 +32,11 @@ const WON_WORD = /(^|[^A-Za-z0-9_])won(?![A-Za-z0-9_])/i;
  * with such a label marks it not done, the way E31 does for "Won back later".
  */
 export function isWonStage(label: {
+  readonly id?: string | null;
   readonly isDone?: boolean | null;
   readonly name?: string | null;
 }): boolean {
+  if (isLostStage(label)) return false;
   if (label.isDone === true) return true;
   if (label.isDone === false) return false;
   return WON_WORD.test(label.name ?? '');
