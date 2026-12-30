@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { RETIRED_WMS_PERMISSIONS } from '@kitstak/db/wms-retired-permissions';
 import { ROLE_CATEGORIES, ROLE_RESTRICTIONS } from '@/lib/enums';
+import { screenLabel } from '@/lib/screen-label';
 import { PERMISSION_TREE, PERMISSIONS, isPermissionKey } from '@/server/auth/permission-catalog';
 import { bulkIdsSchema, requiredText, versionField, type AdminField } from './common';
 
@@ -111,21 +112,21 @@ export interface MatrixGroup {
   readonly keys: readonly string[];
 }
 
-/** The catalog arranged as group -> section -> page -> permission keys. */
+/** The catalog arranged as group -> section -> page -> permission keys, with its names as the screen shows them. */
 export const PERMISSION_MATRIX: readonly MatrixGroup[] = PERMISSION_TREE.map((group) => {
   const sections = group.sections.map((section) => ({
-    label: section.label,
+    label: screenLabel(section.label),
     pages: section.pages.map((pg) => ({
       key: pg.key,
-      label: pg.label,
+      label: screenLabel(pg.label),
       actions: PERMISSIONS.filter(
         (p) => p.groupKey === group.key && p.pageKey === pg.key && p.section === section.label,
-      ).map((p) => ({ key: p.key, label: p.label })),
+      ).map((p) => ({ key: p.key, label: screenLabel(p.label) })),
     })),
   }));
   return {
     key: group.key,
-    label: group.label,
+    label: screenLabel(group.label),
     sections,
     keys: sections.flatMap((s) => s.pages.flatMap((p) => p.actions.map((a) => a.key))),
   };
@@ -219,7 +220,7 @@ export function toggleWithViewRule(
         next.delete(other);
         cleared = true;
       }
-    if (cleared) clearedPages.push(def.pageLabel);
+    if (cleared) clearedPages.push(screenLabel(def.pageLabel));
   }
   return { keys: withImpliedViews([...next]), clearedPages };
 }

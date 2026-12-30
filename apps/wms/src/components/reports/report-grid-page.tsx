@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import type { PageTabGroupKey } from '@/config/page-tabs';
 import { useMe } from '@/lib/permissions-client';
 import { useFormat } from '@/lib/format';
+import { screenLabel } from '@/lib/screen-label';
 import { parseGridQuery, type QuickSearchMode } from '@/server/query/grid-query';
 import type { GridUrlState } from '@/lib/use-url-state';
 import { isGridKey } from '@/server/exports/grid-keys';
@@ -64,7 +65,7 @@ export function useReportFilterFields(fields: readonly ReportField[]): readonly 
         else if (f.options) choices = f.options.map((v) => ({ value: v, label: v }));
         return {
           field: f.field,
-          label: f.label,
+          label: screenLabel(f.label),
           type: f.type,
           ...(choices ? { options: choices } : {}),
           ...(f.allowEmpty ? { allowEmpty: true } : {}),
@@ -78,7 +79,7 @@ export function useReportFilterFields(fields: readonly ReportField[]): readonly 
 export interface ReportGridPageProps {
   readonly def: ReportDef;
   readonly tabs?: PageTabGroupKey;
-  /** Applied once when the page opens with no grid state (e.g. "Within 1 Day(s) Past"). */
+  /** Applied once when the page opens with no grid state (e.g. "Within 1 day(s) past"). */
   readonly defaultQuery?: string;
   readonly banner?: React.ReactNode;
   readonly cellOverrides?: Readonly<Record<string, (row: ReportRow) => React.ReactNode>>;

@@ -42,11 +42,11 @@ const rel = (key: RelativeDatePreset, label: string): DatePresetOption => ({
 
 export const DATE_PRESET_OPTIONS: readonly DatePresetOption[] = [
   fixed('today', 'Today'),
-  fixed('last3d', 'Last 3 Days'),
-  fixed('last7d', 'Last 7 Days'),
-  fixed('last30d', 'Last 30 Days'),
-  fixed('last90d', 'Last 90 Days'),
-  fixed('last12m', 'Last 12 Months'),
+  fixed('last3d', 'Last 3 days'),
+  fixed('last7d', 'Last 7 days'),
+  fixed('last30d', 'Last 30 days'),
+  fixed('last90d', 'Last 90 days'),
+  fixed('last12m', 'Last 12 months'),
   day('sun', 'Sunday'),
   day('mon', 'Monday'),
   day('tue', 'Tuesday'),
@@ -54,10 +54,10 @@ export const DATE_PRESET_OPTIONS: readonly DatePresetOption[] = [
   day('thu', 'Thursday'),
   day('fri', 'Friday'),
   day('sat', 'Saturday'),
-  rel('ahead', 'X Day(s) Ahead and More'),
-  rel('before', 'X Day(s) Before and More'),
-  rel('withinPast', 'Within X Day(s) Past'),
-  rel('withinNext', 'Within X Next Day(s)'),
+  rel('ahead', 'X day(s) ahead and more'),
+  rel('before', 'X day(s) before and more'),
+  rel('withinPast', 'Within X day(s) past'),
+  rel('withinNext', 'Within X next day(s)'),
   { key: 'custom', label: 'Custom', group: 'Custom', needsDays: false },
 ];
 
@@ -110,7 +110,7 @@ export function specToDateEditor(spec: DateSpec): DateEditorValue {
   }
 }
 
-/** Human label for a chip, e.g. "Within 3 Day(s) Past" or "2026/01/01 → 2026/01/31". */
+/** Human label for a chip, e.g. "Within 3 day(s) past" or "2026/01/01 → 2026/01/31". */
 export function describeDateSpec(spec: DateSpec): string {
   switch (spec.kind) {
     case 'fixed':

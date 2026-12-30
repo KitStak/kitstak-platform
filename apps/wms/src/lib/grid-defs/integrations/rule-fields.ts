@@ -100,15 +100,15 @@ export interface DatePresetDef {
 /** Logiwa order: Today, Last 3/7/30/90 Days, Last 12 Months, X Days Ahead/Before, Within Next/Past X Days, Monday to Sunday. */
 export const DATE_PRESETS: readonly DatePresetDef[] = [
   { key: 'today', label: 'Today', needsDays: false },
-  { key: 'last3d', label: 'Last 3 Days', needsDays: false },
-  { key: 'last7d', label: 'Last 7 Days', needsDays: false },
-  { key: 'last30d', label: 'Last 30 Days', needsDays: false },
-  { key: 'last90d', label: 'Last 90 Days', needsDays: false },
-  { key: 'last12m', label: 'Last 12 Months', needsDays: false },
-  { key: 'ahead', label: 'X Days Ahead and More', needsDays: true },
-  { key: 'before', label: 'X Days Before and More', needsDays: true },
-  { key: 'withinNext', label: 'Within Next X Days', needsDays: true },
-  { key: 'withinPast', label: 'Within Past X Days', needsDays: true },
+  { key: 'last3d', label: 'Last 3 days', needsDays: false },
+  { key: 'last7d', label: 'Last 7 days', needsDays: false },
+  { key: 'last30d', label: 'Last 30 days', needsDays: false },
+  { key: 'last90d', label: 'Last 90 days', needsDays: false },
+  { key: 'last12m', label: 'Last 12 months', needsDays: false },
+  { key: 'ahead', label: 'X days ahead and more', needsDays: true },
+  { key: 'before', label: 'X days before and more', needsDays: true },
+  { key: 'withinNext', label: 'Within next X days', needsDays: true },
+  { key: 'withinPast', label: 'Within past X days', needsDays: true },
   { key: 'mon', label: 'Monday', needsDays: false },
   { key: 'tue', label: 'Tuesday', needsDays: false },
   { key: 'wed', label: 'Wednesday', needsDays: false },
@@ -139,13 +139,13 @@ export function parseDatePresetValue(
   return { preset: PRESET_BY_KEY.get(m[1] as string) as DatePresetDef, days: Number(m[2]) };
 }
 
-/** "Within Next 5 Days", "Last 7 Days", "Monday". */
+/** "Within next 5 days", "Last 7 days", "Monday". */
 export function describeDatePreset(value: unknown): string {
   const p = parseDatePresetValue(value);
   if (!p) return String(value ?? '');
   if (!p.preset.needsDays) return p.preset.label;
   const n = p.days ?? 0;
-  return p.preset.label.replace('X Days', `${n} ${n === 1 ? 'Day' : 'Days'}`);
+  return p.preset.label.replace('X days', `${n} ${n === 1 ? 'day' : 'days'}`);
 }
 
 export function comparatorsFor(kind: RuleValueKind): readonly RuleComparator[] {
@@ -180,69 +180,69 @@ export const VALUELESS: ReadonlySet<RuleComparator> = new Set(['isEmpty', 'isNot
 /* ---------------- putaway conditions (spec 06 §3 "Add Condition") ---------------- */
 
 const SLOT_LABEL: Readonly<Record<(typeof CUSTOM_FIELD_SLOTS)[number], string>> = {
-  textBox1: 'Text Box 1',
-  textBox2: 'Text Box 2',
-  textBox3: 'Text Box 3',
-  dropDown1: 'Dropdown 1',
-  dropDown2: 'Dropdown 2',
-  date1: 'Date Picker 1',
-  date2: 'Date Picker 2',
-  date3: 'Date Picker 3',
-  toggle1: 'Toggle 1',
-  toggle2: 'Toggle 2',
+  textBox1: 'text box 1',
+  textBox2: 'text box 2',
+  textBox3: 'text box 3',
+  dropDown1: 'dropdown 1',
+  dropDown2: 'dropdown 2',
+  date1: 'date picker 1',
+  date2: 'date picker 2',
+  date3: 'date picker 3',
+  toggle1: 'toggle 1',
+  toggle2: 'toggle 2',
 };
 const slotKind = (slot: string): RuleValueKind =>
   slot.startsWith('date') ? 'date' : slot.startsWith('toggle') ? 'boolean' : 'text';
 
 /**
  * The 10 custom-field slots of one entity as putaway condition fields, e.g.
- * `locationCustomField.date1` "Location Custom Field Date Picker 1" (facts: REQ-AI-R5-3).
+ * `locationCustomField.date1` "Location custom field date picker 1" (facts: REQ-AI-R5-3).
  */
 export function customFieldConditions(
   prefix: 'location' | 'lpType' | 'product',
   entityLabel: string,
 ): readonly RuleFieldDef[] {
   return CUSTOM_FIELD_SLOTS.map((slot) =>
-    f(`${prefix}CustomField.${slot}`, `${entityLabel} Custom Field ${SLOT_LABEL[slot]}`, slotKind(slot), {
+    f(`${prefix}CustomField.${slot}`, `${entityLabel} custom field ${SLOT_LABEL[slot]}`, slotKind(slot), {
       group: `${entityLabel} custom fields`,
     }),
   );
 }
 
 const PUTAWAY_BASE_FIELDS: readonly RuleFieldDef[] = [
-  f('abcCode', 'ABC Code', 'enum', { options: ABC_CODES, group: 'Source location' }),
+  f('abcCode', 'ABC code', 'enum', { options: ABC_CODES, group: 'Source location' }),
   f('aisle', 'Aisle', 'text', { group: 'Source location' }),
-  f('allocatedTransferQuantity', 'Allocated Transfer Quantity', 'number', { group: 'Process' }),
-  f('isPreventAllocation', 'Is Prevent Allocation', 'boolean', { group: 'Source location' }),
-  f('lpCarrier', 'LP Carrier', 'text', { group: 'License plate' }),
+  f('allocatedTransferQuantity', 'Allocated transfer quantity', 'number', { group: 'Process' }),
+  f('isPreventAllocation', 'Is prevent allocation', 'boolean', { group: 'Source location' }),
+  f('lpCarrier', 'LP carrier', 'text', { group: 'License plate' }),
   f('isParentLpTransfer', 'Parent LP based transfer', 'boolean', { group: 'License plate' }),
-  f('areaType', 'Area Type', 'enum', { options: AREA_TYPES, group: 'Source location' }),
+  f('areaType', 'Area type', 'enum', { options: AREA_TYPES, group: 'Source location' }),
   f('client', 'Client', 'client', { group: 'Product' }),
   f('column', 'Column', 'text', { group: 'Source location' }),
-  f('damageReason', 'Damage Reason', 'text', { group: 'Inventory' }),
-  f('expiryDate', 'Expiry Date', 'date', { group: 'Inventory' }),
+  f('damageReason', 'Damage reason', 'text', { group: 'Inventory' }),
+  f('expiryDate', 'Expiry date', 'date', { group: 'Inventory' }),
   f('height', 'Height', 'number', { group: 'Product' }),
-  f('isReceivingProcess', 'Is Receiving Process', 'boolean', { group: 'Process' }),
+  f('isReceivingProcess', 'Is receiving process', 'boolean', { group: 'Process' }),
   f('length', 'Length', 'number', { group: 'Product' }),
   f('level', 'Level', 'text', { group: 'Source location' }),
   f('location', 'Location', 'text', { group: 'Source location' }),
-  f('locationGroup', 'Location Group', 'lookup', { lookup: 'location_group', group: 'Source location' }),
-  f('locationType', 'Location Type', 'enum', { options: LOCATION_TYPES, group: 'Source location' }),
-  f('locationZone', 'Location Zone', 'lookup', { lookup: 'location_zone', group: 'Source location' }),
-  f('lotBatchNumber', 'Lot Batch Number', 'text', { group: 'Inventory' }),
-  f('lpType', 'LP Type', 'text', { group: 'License plate' }),
-  f('productGroup', 'Product Group', 'lookup', { lookup: 'product_group', group: 'Product' }),
-  f('productPackType', 'Product Pack Type', 'text', { group: 'Product' }),
-  f('productType', 'Product Type', 'lookup', { lookup: 'product_type', group: 'Product' }),
-  f('productionDate', 'Production Date', 'date', { group: 'Inventory' }),
-  f('purchasePrice', 'Purchase Price', 'number', { group: 'Product' }),
-  f('receivingDate', 'Receiving Date', 'date', { group: 'Inventory' }),
-  f('replenishmentType', 'Replenishment Type', 'enum', {
+  f('locationGroup', 'Location group', 'lookup', { lookup: 'location_group', group: 'Source location' }),
+  f('locationType', 'Location type', 'enum', { options: LOCATION_TYPES, group: 'Source location' }),
+  f('locationZone', 'Location zone', 'lookup', { lookup: 'location_zone', group: 'Source location' }),
+  f('lotBatchNumber', 'Lot batch number', 'text', { group: 'Inventory' }),
+  f('lpType', 'LP type', 'text', { group: 'License plate' }),
+  f('productGroup', 'Product group', 'lookup', { lookup: 'product_group', group: 'Product' }),
+  f('productPackType', 'Product pack type', 'text', { group: 'Product' }),
+  f('productType', 'Product type', 'lookup', { lookup: 'product_type', group: 'Product' }),
+  f('productionDate', 'Production date', 'date', { group: 'Inventory' }),
+  f('purchasePrice', 'Purchase price', 'number', { group: 'Product' }),
+  f('receivingDate', 'Receiving date', 'date', { group: 'Inventory' }),
+  f('replenishmentType', 'Replenishment type', 'enum', {
     options: ['Source', 'Target'],
     group: 'Source location',
   }),
   f('sku', 'SKU', 'text', { group: 'Product' }),
-  f('transferQuantity', 'Transfer Quantity', 'number', { group: 'Process' }),
+  f('transferQuantity', 'Transfer quantity', 'number', { group: 'Process' }),
   f('volume', 'Volume', 'number', { group: 'Product' }),
   f('weight', 'Weight', 'number', { group: 'Product' }),
   f('width', 'Width', 'number', { group: 'Product' }),
@@ -252,7 +252,7 @@ const PUTAWAY_BASE_FIELDS: readonly RuleFieldDef[] = [
 export const PUTAWAY_CONDITION_FIELDS: readonly RuleFieldDef[] = [
   ...PUTAWAY_BASE_FIELDS,
   ...customFieldConditions('location', 'Location'),
-  ...customFieldConditions('lpType', 'LP Type'),
+  ...customFieldConditions('lpType', 'LP type'),
   ...customFieldConditions('product', 'Product'),
 ].sort((x, y) => x.label.localeCompare(y.label, 'en', { numeric: true }));
 
@@ -262,61 +262,61 @@ export const PUTAWAY_CONDITION_FIELDS: readonly RuleFieldDef[] = [
 export const PRECARTONIZATION_TYPES = ['None', 'Shipment Package', 'Own Box', 'Mixed'] as const;
 
 const cf = (slot: string, label: string, kind: RuleValueKind) =>
-  f(`customField.${slot}`, `SO Custom Field ${label}`, kind, { group: 'Custom fields' });
+  f(`customField.${slot}`, `SO custom field ${label}`, kind, { group: 'Custom fields' });
 
 export const ORDER_CONDITION_FIELDS: readonly RuleFieldDef[] = [
   f('client', 'Client', 'client', { group: 'Order' }),
   f('warehouse', 'Warehouse', 'warehouse', { group: 'Order' }),
-  f('orderType', 'Order Type', 'text', { group: 'Order' }),
+  f('orderType', 'Order type', 'text', { group: 'Order' }),
   f('channel', 'Channel', 'enum', { options: ORDER_CHANNELS, group: 'Order' }),
   f('store', 'Store', 'text', { group: 'Order' }),
   f('retailer', 'Retailer', 'retailer', { group: 'Order' }),
-  f('shipmentPackage', 'Shipment Package', 'package', { group: 'Shipping' }),
+  f('shipmentPackage', 'Shipment package', 'package', { group: 'Shipping' }),
   f('priority', 'Priority', 'enum', { options: PRIORITIES, group: 'Order' }),
   f('fraud', 'Fraud', 'boolean', { group: 'Order' }),
-  f('orderDate', 'Shipment Order Date', 'date', { group: 'Dates' }),
-  f('expectedShipmentDate', 'Expected Shipment Date', 'date', { group: 'Dates' }),
-  f('plannedShipmentDate', 'Planned Shipment Date', 'date', { group: 'Dates' }),
+  f('orderDate', 'Shipment order date', 'date', { group: 'Dates' }),
+  f('expectedShipmentDate', 'Expected shipment date', 'date', { group: 'Dates' }),
+  f('plannedShipmentDate', 'Planned shipment date', 'date', { group: 'Dates' }),
   f('carrier', 'Carrier', 'text', { group: 'Shipping' }),
-  f('shipmentMethod', 'Shipment Method', 'text', { group: 'Shipping' }),
-  f('carrierRate', 'Carrier Rate', 'number', { group: 'Shipping' }),
-  f('shipAddress', 'Address Line 1', 'text', { group: 'Ship to' }),
-  f('shipAddress2', 'Address Line 2', 'text', { group: 'Ship to' }),
+  f('shipmentMethod', 'Shipment method', 'text', { group: 'Shipping' }),
+  f('carrierRate', 'Carrier rate', 'number', { group: 'Shipping' }),
+  f('shipAddress', 'Address line 1', 'text', { group: 'Ship to' }),
+  f('shipAddress2', 'Address line 2', 'text', { group: 'Ship to' }),
   f('country', 'Country', 'text', { group: 'Ship to' }),
   f('state', 'State', 'text', { group: 'Ship to' }),
   f('city', 'City', 'text', { group: 'Ship to' }),
-  f('zip', 'Zip Code', 'text', { group: 'Ship to' }),
-  f('addressType', 'Address Type', 'enum', { options: ADDRESS_TYPES, group: 'Ship to' }),
-  f('customerName', 'Customer Name', 'text', { group: 'Ship to' }),
+  f('zip', 'ZIP code', 'text', { group: 'Ship to' }),
+  f('addressType', 'Address type', 'enum', { options: ADDRESS_TYPES, group: 'Ship to' }),
+  f('customerName', 'Customer name', 'text', { group: 'Ship to' }),
   f('sku', 'SKU', 'text', { group: 'Lines' }),
-  f('productGroup', 'Product Group', 'lookup', { lookup: 'product_group', group: 'Lines' }),
-  f('productType', 'Product Type', 'lookup', { lookup: 'product_type', group: 'Lines' }),
-  f('productPackType', 'Product Pack Type', 'text', { group: 'Lines' }),
-  f('orderTag', 'Order Tag', 'text', { group: 'Order' }),
-  f('orderQuantity', 'Order Quantity', 'number', { group: 'Lines' }),
-  f('lineCount', 'Number of Lines', 'number', { group: 'Lines' }),
-  f('orderPrice', 'Order Price', 'number', { group: 'Order' }),
-  f('isBackOrder', 'Is Back Order', 'boolean', { group: 'Order' }),
-  f('isGift', 'Is Gift', 'boolean', { group: 'Order' }),
-  f('isOversized', 'Is Oversized', 'boolean', { group: 'Lines' }),
-  f('isPrime', 'Is Prime', 'boolean', { group: 'Order' }),
-  f('status', 'Order Status', 'enum', { options: SO_STATUSES, group: 'Order' }),
+  f('productGroup', 'Product group', 'lookup', { lookup: 'product_group', group: 'Lines' }),
+  f('productType', 'Product type', 'lookup', { lookup: 'product_type', group: 'Lines' }),
+  f('productPackType', 'Product pack type', 'text', { group: 'Lines' }),
+  f('orderTag', 'Order tag', 'text', { group: 'Order' }),
+  f('orderQuantity', 'Order quantity', 'number', { group: 'Lines' }),
+  f('lineCount', 'Number of lines', 'number', { group: 'Lines' }),
+  f('orderPrice', 'Order price', 'number', { group: 'Order' }),
+  f('isBackOrder', 'Is back order', 'boolean', { group: 'Order' }),
+  f('isGift', 'Is gift', 'boolean', { group: 'Order' }),
+  f('isOversized', 'Is oversized', 'boolean', { group: 'Lines' }),
+  f('isPrime', 'Is prime', 'boolean', { group: 'Order' }),
+  f('status', 'Order status', 'enum', { options: SO_STATUSES, group: 'Order' }),
   // Facts: domain/facts.ts cartonFacts (partly allocated/shipped; pre-selected box; label or estimated box count).
-  f('isPartial', 'Is Partial', 'boolean', { group: 'Order' }),
-  f('precartonizationType', 'Precartonization Type', 'enum', {
+  f('isPartial', 'Is partial', 'boolean', { group: 'Order' }),
+  f('precartonizationType', 'Precartonization type', 'enum', {
     options: PRECARTONIZATION_TYPES,
     group: 'Shipping',
   }),
-  f('numberOfBoxes', 'Number of Boxes', 'number', { group: 'Shipping' }),
-  cf('textBox1', 'TextBox 1', 'text'),
-  cf('textBox2', 'TextBox 2', 'text'),
-  cf('textBox3', 'TextBox 3', 'text'),
-  cf('dropDown1', 'DropDown 1', 'text'),
-  cf('dropDown2', 'DropDown 2', 'text'),
-  cf('date1', 'DateTime 1', 'date'),
-  cf('date2', 'DateTime 2', 'date'),
-  cf('toggle1', 'Toggle 1', 'boolean'),
-  cf('toggle2', 'Toggle 2', 'boolean'),
+  f('numberOfBoxes', 'Number of boxes', 'number', { group: 'Shipping' }),
+  cf('textBox1', 'text box 1', 'text'),
+  cf('textBox2', 'text box 2', 'text'),
+  cf('textBox3', 'text box 3', 'text'),
+  cf('dropDown1', 'dropdown 1', 'text'),
+  cf('dropDown2', 'dropdown 2', 'text'),
+  cf('date1', 'date 1', 'date'),
+  cf('date2', 'date 2', 'date'),
+  cf('toggle1', 'toggle 1', 'boolean'),
+  cf('toggle2', 'toggle 2', 'boolean'),
 ];
 
 /* ---------------- purchase-order conditions (workflow trigger "Purchase Order Created") ---------------- */
@@ -324,51 +324,51 @@ export const ORDER_CONDITION_FIELDS: readonly RuleFieldDef[] = [
 export const PURCHASE_ORDER_CONDITION_FIELDS: readonly RuleFieldDef[] = [
   f('client', 'Client', 'client', { group: 'Purchase order' }),
   f('warehouse', 'Warehouse', 'warehouse', { group: 'Purchase order' }),
-  f('poType', 'PO Type', 'enum', { options: PO_TYPES, group: 'Purchase order' }),
+  f('poType', 'PO type', 'enum', { options: PO_TYPES, group: 'Purchase order' }),
   f('vendorName', 'Vendor', 'text', { group: 'Purchase order' }),
-  f('code', 'PO Code', 'text', { group: 'Purchase order' }),
-  f('referenceNumber', 'Reference Number', 'text', { group: 'Purchase order' }),
-  f('poDate', 'PO Date', 'date', { group: 'Dates' }),
-  f('plannedReceivingDate', 'Planned Receiving Date', 'date', { group: 'Dates' }),
-  f('plannedArrivalDate', 'Planned Arrival Date', 'date', { group: 'Dates' }),
+  f('code', 'PO code', 'text', { group: 'Purchase order' }),
+  f('referenceNumber', 'Reference number', 'text', { group: 'Purchase order' }),
+  f('poDate', 'PO date', 'date', { group: 'Dates' }),
+  f('plannedReceivingDate', 'Planned receiving date', 'date', { group: 'Dates' }),
+  f('plannedArrivalDate', 'Planned arrival date', 'date', { group: 'Dates' }),
   f('sku', 'SKU', 'text', { group: 'Lines' }),
-  f('orderQuantity', 'Total Quantity', 'number', { group: 'Lines' }),
-  f('lineCount', 'Number of Lines', 'number', { group: 'Lines' }),
-  f('purchasePrice', 'Purchase Price', 'number', { group: 'Lines' }),
+  f('orderQuantity', 'Total quantity', 'number', { group: 'Lines' }),
+  f('lineCount', 'Number of lines', 'number', { group: 'Lines' }),
+  f('purchasePrice', 'Purchase price', 'number', { group: 'Lines' }),
 ];
 
 /* ---------------- allocation inventory conditions (spec 06 §4 "Then*") ---------------- */
 
 export const INVENTORY_CONDITION_FIELDS: readonly RuleFieldDef[] = [
-  f('locationGroup', 'Location Group', 'lookup', { lookup: 'location_group', group: 'Location' }),
-  f('locationZone', 'Location Zone', 'lookup', { lookup: 'location_zone', group: 'Location' }),
-  f('areaType', 'Area Type', 'enum', { options: AREA_TYPES, group: 'Location' }),
-  f('isPreventInventorySync', 'Is Prevent Inventory Sync', 'boolean', { group: 'Location' }),
-  f('isPreventAllocation', 'Is Prevent Allocation', 'boolean', { group: 'Location' }),
-  f('isAllowOnlyDamaged', 'Is Allow Only Damaged', 'boolean', { group: 'Location' }),
-  f('isPreventMultiClient', 'Is Prevent Multi Client', 'boolean', { group: 'Location' }),
-  f('assignedClient', 'Assigned Client', 'client', { group: 'Location' }),
-  f('abcCode', 'ABC Code', 'enum', { options: ABC_CODES, group: 'Location' }),
-  f('replenishmentType', 'Replenishment Type', 'enum', { options: ['Source', 'Target'], group: 'Location' }),
-  f('locationType', 'Location Type', 'enum', { options: LOCATION_TYPES, group: 'Location' }),
+  f('locationGroup', 'Location group', 'lookup', { lookup: 'location_group', group: 'Location' }),
+  f('locationZone', 'Location zone', 'lookup', { lookup: 'location_zone', group: 'Location' }),
+  f('areaType', 'Area type', 'enum', { options: AREA_TYPES, group: 'Location' }),
+  f('isPreventInventorySync', 'Is prevent inventory sync', 'boolean', { group: 'Location' }),
+  f('isPreventAllocation', 'Is prevent allocation', 'boolean', { group: 'Location' }),
+  f('isAllowOnlyDamaged', 'Is allow only damaged', 'boolean', { group: 'Location' }),
+  f('isPreventMultiClient', 'Is prevent multi client', 'boolean', { group: 'Location' }),
+  f('assignedClient', 'Assigned client', 'client', { group: 'Location' }),
+  f('abcCode', 'ABC code', 'enum', { options: ABC_CODES, group: 'Location' }),
+  f('replenishmentType', 'Replenishment type', 'enum', { options: ['Source', 'Target'], group: 'Location' }),
+  f('locationType', 'Location type', 'enum', { options: LOCATION_TYPES, group: 'Location' }),
   f('level', 'Level', 'text', { group: 'Location' }),
   f('column', 'Column', 'text', { group: 'Location' }),
   f('aisle', 'Aisle', 'text', { group: 'Location' }),
   f('location', 'Location', 'text', { group: 'Location' }),
-  f('walkingPathPriority', 'Walking Path Priority', 'number', { group: 'Location' }),
-  f('lpNumber', 'LP Number', 'text', { group: 'Inventory' }),
-  f('inventoryDamageReason', 'Inventory Damage Reason', 'text', { group: 'Inventory' }),
-  f('inventoryLotBatchNumber', 'Inventory Lot Batch Number', 'text', { group: 'Inventory' }),
-  f('inventoryExpiryDate', 'Inventory Expiry Date', 'date', { group: 'Inventory' }),
-  f('inventoryUomPackType', 'Inventory UOM Pack Type', 'text', { group: 'Inventory' }),
-  f('inventoryPackType', 'Inventory Pack Type', 'text', { group: 'Inventory' }),
-  f('inventoryProductionDate', 'Inventory Production Date', 'date', { group: 'Inventory' }),
-  f('inventoryReceivingDate', 'Inventory Receiving Date', 'date', { group: 'Inventory' }),
-  f('freeInventory', 'Free Inventory', 'number', { group: 'Inventory' }),
+  f('walkingPathPriority', 'Walking path priority', 'number', { group: 'Location' }),
+  f('lpNumber', 'LP number', 'text', { group: 'Inventory' }),
+  f('inventoryDamageReason', 'Inventory damage reason', 'text', { group: 'Inventory' }),
+  f('inventoryLotBatchNumber', 'Inventory lot batch number', 'text', { group: 'Inventory' }),
+  f('inventoryExpiryDate', 'Inventory expiry date', 'date', { group: 'Inventory' }),
+  f('inventoryUomPackType', 'Inventory UOM pack type', 'text', { group: 'Inventory' }),
+  f('inventoryPackType', 'Inventory pack type', 'text', { group: 'Inventory' }),
+  f('inventoryProductionDate', 'Inventory production date', 'date', { group: 'Inventory' }),
+  f('inventoryReceivingDate', 'Inventory receiving date', 'date', { group: 'Inventory' }),
+  f('freeInventory', 'Free inventory', 'number', { group: 'Inventory' }),
   // Preferences (domain/allocation-preferences.ts): "Is Yes" switches them on for the rule.
-  f('prioritizeSamePackType', 'Prioritize Same Pack Type', 'boolean', { group: 'Preferences' }),
-  f('prioritizeHigherPackType', 'Prioritize Higher Pack Type', 'boolean', { group: 'Preferences' }),
-  f('onlyAllocateFullLps', 'Only Allocate Full LPs', 'boolean', { group: 'Preferences' }),
+  f('prioritizeSamePackType', 'Prioritize same pack type', 'boolean', { group: 'Preferences' }),
+  f('prioritizeHigherPackType', 'Prioritize higher pack type', 'boolean', { group: 'Preferences' }),
+  f('onlyAllocateFullLps', 'Only allocate full LPs', 'boolean', { group: 'Preferences' }),
   // Location custom-field slots (facts: domain/facts.ts bucketFacts).
   ...customFieldConditions('location', 'Location'),
 ];
@@ -382,31 +382,31 @@ export interface OrderByMethod {
 
 export const PUTAWAY_ORDER_BY: readonly OrderByMethod[] = [
   { key: 'aisle', label: 'Aisle' },
-  { key: 'allocatedQuantity', label: 'Allocated Quantity' },
+  { key: 'allocatedQuantity', label: 'Allocated quantity' },
   { key: 'column', label: 'Column' },
   { key: 'level', label: 'Level' },
-  { key: 'locationEmptyVolume', label: 'Location Empty Volume' },
-  { key: 'lpCountInLocation', label: 'LP Count in Location' },
-  { key: 'skuCountInLocation', label: 'SKU Count in Location' },
-  { key: 'totalInventoryQuantity', label: 'Total Inventory Quantity' },
-  { key: 'walkingPathPriority', label: 'Walking Path Priority' },
-  { key: 'zonePriority', label: 'Zone Priority' },
+  { key: 'locationEmptyVolume', label: 'Location empty volume' },
+  { key: 'lpCountInLocation', label: 'LP count in location' },
+  { key: 'skuCountInLocation', label: 'SKU count in location' },
+  { key: 'totalInventoryQuantity', label: 'Total inventory quantity' },
+  { key: 'walkingPathPriority', label: 'Walking path priority' },
+  { key: 'zonePriority', label: 'Zone priority' },
 ];
 
 export const ALLOCATION_ORDER_BY: readonly OrderByMethod[] = [
   { key: 'aisle', label: 'Aisle' },
   { key: 'level', label: 'Level' },
   { key: 'column', label: 'Column' },
-  { key: 'walkingPathPriority', label: 'Walking Path Priority' },
-  { key: 'abcCode', label: 'ABC Code' },
-  { key: 'areaType', label: 'Area Type' },
+  { key: 'walkingPathPriority', label: 'Walking path priority' },
+  { key: 'abcCode', label: 'ABC code' },
+  { key: 'areaType', label: 'Area type' },
   // Descending puts pick faces (Picking area or replenishment target) before bulk storage.
-  { key: 'isPickFace', label: 'Pick Face' },
-  { key: 'freeInventory', label: 'Free Inventory' },
-  { key: 'inventoryLotBatchNumber', label: 'Lot Batch Number' },
-  { key: 'inventoryExpiryDate', label: 'Expiry Date' },
-  { key: 'inventoryProductionDate', label: 'Production Date' },
-  { key: 'inventoryReceivingDate', label: 'Receiving Date' },
+  { key: 'isPickFace', label: 'Pick face' },
+  { key: 'freeInventory', label: 'Free inventory' },
+  { key: 'inventoryLotBatchNumber', label: 'Lot batch number' },
+  { key: 'inventoryExpiryDate', label: 'Expiry date' },
+  { key: 'inventoryProductionDate', label: 'Production date' },
+  { key: 'inventoryReceivingDate', label: 'Receiving date' },
 ];
 
 /* ---------------- putaway actions (38; keys match domain/putaway-actions.ts) ---------------- */
@@ -437,24 +437,24 @@ const a = (
 });
 
 export const PUTAWAY_ACTION_DEFS: readonly PutawayActionDef[] = [
-  a('checkAssignedSkus', 'Check Assigned SKUs'),
-  a('checkDamagedLocations', 'Check Damaged Locations'),
-  a('checkLocationCapacity', 'Check Location Capacity'),
-  a('checkLocationCapacityType', 'Check Location Capacity Type'),
-  a('checkMaxLocationsPerSku', 'Check Max Locations per SKU', 'number', {
+  a('checkAssignedSkus', 'Check assigned SKUs'),
+  a('checkDamagedLocations', 'Check damaged locations'),
+  a('checkLocationCapacity', 'Check location capacity'),
+  a('checkLocationCapacityType', 'Check location capacity type'),
+  a('checkMaxLocationsPerSku', 'Check max locations per SKU', 'number', {
     paramLabel: 'Max locations per SKU',
   }),
-  a('checkMaxSkuCount', 'Check Max Sku Count'),
-  a('checkProductGroupLocationZoneMatch', 'Check Product Group & Location Zone Match'),
-  a('checkSameClient', 'Check Same Client'),
-  a('checkSameDamagedReason', 'Check Same Damaged Reason'),
-  a('checkSameExpiryDate', 'Check Same Expiry Date'),
-  a('checkSameLotBatchNumber', 'Check Same Lot Batch Number'),
-  a('checkSameProductGroup', 'Check Same Product Group'),
-  a('checkSameProductType', 'Check Same Product Type'),
-  a('checkSameProductionDate', 'Check the Same Production Date'),
-  a('checkSameReceivingDate', 'Check the Same Receiving Date'),
-  a('configureVolumetricPutaway', 'Configure Volumetric Putaway'),
+  a('checkMaxSkuCount', 'Check max SKU count'),
+  a('checkProductGroupLocationZoneMatch', 'Check product group & location zone match'),
+  a('checkSameClient', 'Check same client'),
+  a('checkSameDamagedReason', 'Check same damaged reason'),
+  a('checkSameExpiryDate', 'Check same expiry date'),
+  a('checkSameLotBatchNumber', 'Check same lot batch number'),
+  a('checkSameProductGroup', 'Check same product group'),
+  a('checkSameProductType', 'Check same product type'),
+  a('checkSameProductionDate', 'Check the same production date'),
+  a('checkSameReceivingDate', 'Check the same receiving date'),
+  a('configureVolumetricPutaway', 'Configure volumetric putaway'),
   a('suggestSameSkuSamePackType', 'Suggest a location that has inventory of the same SKU & same pack type'),
   a(
     'suggestSelectedProductGroup',
@@ -481,7 +481,7 @@ export const PUTAWAY_ACTION_DEFS: readonly PutawayActionDef[] = [
   a('suggestLevel', 'Suggest a location with the entered level', 'text', { paramLabel: 'Level' }),
   a('suggestVolume', 'Suggest a location with the entered volume', 'number', { paramLabel: 'Volume' }),
   a('suggestWidth', 'Suggest a location with the entered width', 'number', { paramLabel: 'Width' }),
-  a('suggestAbcCode', 'Suggest a location with the selected ABC Code', 'enum', {
+  a('suggestAbcCode', 'Suggest a location with the selected ABC code', 'enum', {
     options: ABC_CODES,
     paramLabel: 'ABC code',
   }),

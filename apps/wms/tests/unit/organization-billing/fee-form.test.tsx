@@ -47,7 +47,7 @@ describe('FeeForm in create mode', () => {
 });
 
 describe('FeeForm Charge If weights', () => {
-  it.each(['Product Weight', 'Case Weight'])('takes %s in pounds and saves ounces', async (field) => {
+  it.each(['Product weight', 'Case weight'])('takes %s in pounds and saves ounces', async (field) => {
     const user = userEvent.setup();
     wrap(<FeeForm contractId="c1" fee={null} onDone={() => undefined} onCancel={() => undefined} />);
     await user.click(screen.getByRole('radio', { name: /Receiving/ }));
@@ -57,7 +57,7 @@ describe('FeeForm Charge If weights', () => {
     expect(screen.getByText('Value (lb) *')).toBeTruthy();
     expect(screen.getByText(/Use decimals for ounces/)).toBeTruthy();
     expect(Boolean(screen.queryByText(/Receipts without a recorded case weight/))).toBe(
-      field === 'Case Weight',
+      field === 'Case weight',
     );
     await user.type(screen.getByRole('spinbutton', { name: 'Value in pounds' }), '40');
     expect(screen.getByText(`${field} equals 40 lb (640 oz)`)).toBeTruthy();
@@ -72,10 +72,10 @@ describe('FeeForm Charge If weights', () => {
     wrap(<FeeForm contractId="c1" fee={null} onDone={() => undefined} onCancel={() => undefined} />);
     await user.click(screen.getByRole('radio', { name: /Receiving/ }));
     await user.click(screen.getByRole('button', { name: /Add condition/ }));
-    await user.type(screen.getByRole('combobox', { name: 'Charge if field' }), 'Product Volume');
-    await user.click(await screen.findByRole('option', { name: /Product Volume/ }));
+    await user.type(screen.getByRole('combobox', { name: 'Charge if field' }), 'Product volume');
+    await user.click(await screen.findByRole('option', { name: /Product volume/ }));
     expect(screen.getByText('Value *')).toBeTruthy();
     await user.type(screen.getByRole('spinbutton', { name: 'Value' }), '40');
-    expect(screen.getByText('Product Volume equals 40')).toBeTruthy();
+    expect(screen.getByText('Product volume equals 40')).toBeTruthy();
   });
 });

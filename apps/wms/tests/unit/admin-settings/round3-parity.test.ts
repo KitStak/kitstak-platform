@@ -81,7 +81,7 @@ describe('permission matrix: actions imply View', () => {
     expect(on.clearedPages).toEqual([]);
     const off = toggleWithViewRule(on.keys, [view]);
     expect(off.keys).toEqual([]);
-    expect(off.clearedPages).toEqual(['Shipment Orders']);
+    expect(off.clearedPages).toEqual(['Shipment orders']);
     // Unticking a single action keeps View.
     expect(toggleWithViewRule(on.keys, [actions[0]!]).keys).toEqual([view]);
   });

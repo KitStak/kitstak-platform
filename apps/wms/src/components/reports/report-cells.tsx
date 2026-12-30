@@ -11,6 +11,7 @@ import { StatusPill, TonePill } from '@/components/ui/status-pill';
 import { statusLabel, TONES, type StatusTone } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
 import { useFormat } from '@/lib/format';
+import { screenLabel } from '@/lib/screen-label';
 import type { ReportColumn } from '@/lib/grid-defs/reports/types';
 
 export type ReportRow = Readonly<Record<string, unknown>>;
@@ -265,7 +266,7 @@ export function buildReportColumns(
     // so they never run under the next column's header or its info icon.
     header: ({ column }) => (
       <HeaderLabel
-        label={c.label}
+        label={screenLabel(c.label)}
         width={column.getSize()}
         hasTip={Boolean(c.tip)}
         right={RIGHT_KINDS.has(c.kind ?? '')}
@@ -275,7 +276,7 @@ export function buildReportColumns(
     ...reportColumnWidth(c),
     enableSorting: c.sortable !== false,
     meta: {
-      label: c.label,
+      label: screenLabel(c.label),
       ...(c.tip ? { headerTip: c.tip } : {}),
       ...(c.alwaysVisible ? { alwaysVisible: true } : {}),
       ...(c.defaultHidden ? { defaultVisible: false } : {}),

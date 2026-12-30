@@ -125,6 +125,8 @@ export function feeToForm(f: FeeView): F {
 }
 
 const GROUP_LABEL: Readonly<Record<string, string>> = {
+  'Shipment Order': 'Shipment order',
+  'SO Detail': 'SO detail',
   'Location Custom': 'Location custom fields',
   'LP Type Custom': 'LP type custom fields',
   'Product Custom': 'Product custom fields',
