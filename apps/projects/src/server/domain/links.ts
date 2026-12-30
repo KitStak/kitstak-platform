@@ -14,7 +14,7 @@ import { integrationLinks, projects, tasks, type IntegrationLink } from '@/serve
 import { invalid, notFound } from '@/server/errors';
 import { assertCrmReference } from '@/server/integrations/crm';
 import { readableLinkDTOs } from '@/server/integrations/crm-viewer';
-import { resolveTarget, resolveTargets } from '@/server/integrations';
+import { mayLookUpWarehouse, resolveTarget, resolveTargets } from '@/server/integrations';
 import type { IntegrationTargetType } from '@/lib/constants';
 import { INTEGRATION_TARGET_LABELS } from '@/lib/constants';
 import type { IntegrationLinkDTO, ProjectSummary, TaskSummary } from '@/lib/types';
@@ -88,7 +88,9 @@ export async function addLink(ctx: DomainContext, input: AddLinkInput): Promise<
   // The customer lookup keeps archived customers so old links still show their names; a new link
   // needs a live customer of this workspace, the same as the project's own customer field (AF-33).
   if (input.targetType === 'core_customer') await assertCustomerInWorkspace(db, ctx, input.targetId);
-  const target = await resolveTarget(ctx, input.targetType, input.targetId);
+  // A guest finds no warehouse record, so they cannot link one either (F-253). Links that are there stay.
+  const hidden = input.targetType.startsWith('wms_') && !mayLookUpWarehouse(ctx);
+  const target = hidden ? null : await resolveTarget(ctx, input.targetType, input.targetId);
   const row = await db.transaction(async (tx) => {
     if (input.targetType === 'crm_item' || input.targetType === 'crm_account')
       await assertCrmReference(tx, ctx, input.targetId, input.targetType);
