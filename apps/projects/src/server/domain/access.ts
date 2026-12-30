@@ -156,9 +156,11 @@ export async function requireProject(
 ): Promise<ProjectAccess> {
   const kind = options.kind ?? 'any';
   const project = await loadProject(executor, ctx, ref, kind);
-  if (!project) throw notFound(kind === 'program' ? 'That program' : 'That project');
+  // A hidden record reads the same as one that does not exist (F-230).
+  const missing = kind === 'program' ? 'That program' : 'That project';
+  if (!project) throw notFound(missing);
   const role = await roleForProject(ctx, project, executor);
-  if (!role) throw notFound('That project');
+  if (!role) throw notFound(missing);
   if (!projectAllows(ctx, project.id, role, action)) throw forbidden(forbiddenMessage(action));
   return { project, role, capabilities: projectCapabilities(role) };
 }

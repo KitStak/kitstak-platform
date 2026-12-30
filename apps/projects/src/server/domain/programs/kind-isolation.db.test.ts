@@ -123,6 +123,21 @@ describe.skipIf(!ready)(
       expect((await listProjects(owner)).map((p) => p.key)).toEqual(['FRA']);
     });
 
+    it('a hidden, a missing and a wrong kind of program read the same (F-230)', async () => {
+      const { requireProgram } = await import('./access');
+      const guest = await org.member('guest', 'Gil Guest');
+      const answers = await Promise.all(
+        ['GLOVE', 'NOPE', 'FRA'].map((key) =>
+          requireProgram(guest, key).then(
+            () => 'opened',
+            (error: Error) => error.message,
+          ),
+        ),
+      );
+      expect(new Set(answers).size).toBe(1);
+      expect(answers[0]).toMatch(/^That program /);
+    });
+
     it('workload: a project lists its own work only, and My Work leaves builds out by default', async () => {
       const plainBuild = await programs.createBuild(owner, 'FRA', {
         buildDate: '2026-11-25',
