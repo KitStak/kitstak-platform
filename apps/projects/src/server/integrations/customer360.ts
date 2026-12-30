@@ -37,7 +37,8 @@ import type { ProgramListItemDTO } from '@/lib/program-types';
 import { crmItemUrl } from './crm';
 import { crmItemsVisible } from './crm-viewer';
 import { getCustomers } from './customers';
-import { integrationAvailability, tableExists, wmsSchemaFor, wmsTableExists } from './detect';
+import { tableExists, wmsSchemaFor, wmsTableExists } from './detect';
+import { summaryAvailability } from './wms';
 import {
   canSeeCarrierCost,
   readRecentOrders,
@@ -726,8 +727,8 @@ export async function customer360(
   options: { readonly recentOrders?: boolean } = {},
 ): Promise<Customer360> {
   const checkedAt = new Date().toISOString();
-  // A view only CRM or WMS still shows here, read only (CR-4, F-127).
-  const availability = await integrationAvailability(ctx, 'read');
+  // A view only CRM or WMS still shows here, read only (CR-4, F-127). A guest reads no warehouse (F-255).
+  const availability = await summaryAvailability(ctx);
   const links = await db
     .select({ type: integrationLinks.targetType, id: integrationLinks.targetId })
     .from(integrationLinks)
