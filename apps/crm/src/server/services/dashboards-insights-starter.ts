@@ -2,6 +2,7 @@
  * Starter widget sets for the dashboard creation flow. Pure: derives widget configs from the
  * columns of the chosen boards (a CRM deals board gets a full sales cockpit).
  */
+import { isLostStage } from '@kitstak/programs-engine/deal';
 import type { ColumnDto, WidgetType } from './contracts/dto';
 import {
   widgetTypeForKind,
@@ -54,8 +55,8 @@ export function starterWidgets(boards: readonly DashboardSourceBoard[]): Starter
   const close = first(cols, 'date');
   const owner = first(cols, 'people');
   const weighted = first(cols, 'formula');
-  const won = labelIds(stage, (label) => Boolean(label.isDone));
-  const lost = labelIds(stage, (label) => /lost/i.test(label.name));
+  const won = labelIds(stage, (label) => Boolean(label.isDone) && !isLostStage(label));
+  const lost = labelIds(stage, isLostStage);
   const closed = [...won, ...lost];
   const base = { boardIds: [deals.id] };
   const open = stage ? { filter: { columnKey: stage.key, labelIds: closed, exclude: true } } : {};

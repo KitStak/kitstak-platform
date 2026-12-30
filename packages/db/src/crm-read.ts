@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { isLostStage, LOST_STAGE_SQL } from '@kitstak/programs-engine/deal';
 import { isUuid, queryRows, sqlUuidList, type Executor } from './programs/executor';
 
 /**
@@ -153,8 +154,6 @@ export interface CrmAccountSummary {
   readonly coreCustomerId: string | null;
 }
 
-const LOST = /\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/i;
-
 interface DealRow {
   id: string;
   name: string;
@@ -171,6 +170,10 @@ interface DealRow {
 }
 
 /** The stage label object of deal `i` on its own board. */
+/** Is this stage label (jsonb) a won stage? Marked done, and not a lost stage by its id or name (F-254). */
+export const wonLabel = (label: SQL): SQL =>
+  sql`(coalesce(${label} ->> 'isDone', 'false') = 'true' and concat_ws(' ', ${label} ->> 'id', ${label} ->> 'name') !~* ${LOST_STAGE_SQL})`;
+
 const STAGE_LABEL = (orgId: string) => sql`(select l from ${crmRead.columns(orgId)} c,
     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
    where c.board_id = i.board_id and c.key = 'stage' and c.deleted_at is null and l ->> 'id' = i.values #>> '{stage,labelId}' limit 1)`;
@@ -208,7 +211,7 @@ export async function readDealSummaries(
       : text
         ? sql`(i.name ilike ${`%${text}%`} or a.name ilike ${`%${text}%`})`
         : sql`true`;
-  const won = sql`coalesce(d.label ->> 'isDone', 'false') = 'true'`;
+  const won = wonLabel(sql`d.label`);
   const order =
     selection.kind === 'ids'
       ? sql`d.name`
@@ -255,7 +258,7 @@ export async function readDealSummaries(
       boardId: row.board_id,
       stage: row.stage_name ?? row.stage_id,
       won,
-      lost: !won && LOST.test(`${row.stage_id ?? ''} ${row.stage_name ?? ''}`),
+      lost: !won && isLostStage({ id: row.stage_id, name: row.stage_name }),
       valueCents: cents !== null && Number.isSafeInteger(cents) ? cents : null,
       currency: row.currency || 'USD',
       closeDate: row.close_date && /^\d{4}-\d{2}-\d{2}$/.test(row.close_date) ? row.close_date : null,

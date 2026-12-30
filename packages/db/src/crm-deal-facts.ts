@@ -225,7 +225,7 @@ function termOf(value: string | number | null): number | undefined {
 function stageOf(
   columns: readonly ColumnFacts[],
   values: Record<string, unknown>,
-): { name: string | null; isDone: boolean | null } | null {
+): { id: string; name: string | null; isDone: boolean | null } | null {
   const column =
     columns.find((item) => item.key === 'stage') ??
     findColumn(columns, ['stage', 'deal stage', 'status'], ['status']);
@@ -235,8 +235,9 @@ function stageOf(
   if (!labelId) return null;
   const labels = asRecord(column.settings).labels;
   const label = Array.isArray(labels) ? labels.map(asRecord).find((item) => item.id === labelId) : undefined;
-  if (!label) return { name: null, isDone: null };
+  if (!label) return { id: labelId, name: null, isDone: null };
   return {
+    id: labelId,
     name: typeof label.name === 'string' ? label.name : null,
     isDone: typeof label.isDone === 'boolean' ? label.isDone : null,
   };
@@ -281,7 +282,7 @@ export function dealFactsFromRow(row: CrmDealRow): CrmDealFacts {
     boardKind: isDeal ? 'deal' : 'account',
     valueCents: boundedCents(valueNumber),
     currency: cellCurrency(valueCell),
-    won: stage ? isWonStage({ isDone: stage.isDone, name: stage.name }) : false,
+    won: stage ? isWonStage({ id: stage.id, isDone: stage.isDone, name: stage.name }) : false,
     stageLabel: stage?.name ?? null,
     closeDate: closeColumn ? cellDate(values[closeColumn.key]) : null,
     accountItemId: isDeal ? (row.account_id && isUuid(row.account_id) ? row.account_id : null) : row.id,

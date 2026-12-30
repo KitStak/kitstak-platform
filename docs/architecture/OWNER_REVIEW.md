@@ -448,7 +448,7 @@ Where a choice below was taken, it was the option that can be undone, and it sta
 | OR-146 | Whether the build order, which did not follow figure 9 of the brief step by step, is accepted. **Answered on December 24, 2026: accepted as it was** (ADR-030)                                   | PROC-04 |
 
 OR-07, OR-106, OR-109, OR-117, OR-120 to OR-125, OR-133, OR-134, OR-137 to OR-140, OR-143 to OR-145 stayed with the owner on
-December 24. They are answered in "Owner answers, 2026-12-30" below. OR-120 to OR-126 each take something away from people who have it today, so no option was taken.
+December 24. "Owner answers, 2026-12-30" below answers them, except OR-106, OR-134 and OR-137 to OR-139, which it leaves to the team. OR-120 to OR-126 each take something away from people who have it today, so no option was taken.
 
 **Release steps added by round two**
 
@@ -496,7 +496,7 @@ implementation: a row of the matrix moves only when its work is done and has its
 | OR-144           | The network allow list of the CRM also covers CRM data that other apps show                                                                                                    | Build                                                  |
 | OR-145           | A project keeps the name of the deal it came from, as today                                                                                                                    | Nothing to build                                       |
 | MAINT-10         | Domain code stays in the apps (ADR-031)                                                                                                                                        | Nothing to build                                       |
-| Lost stages      | A stage named "Lost" counts as lost in every app, also when it is marked Done                                                                                                  | Build                                                  |
+| Lost stages      | A stage named "Lost" counts as lost in every app, also when it is marked Done                                                                                                  | F-254                                                  |
 | MAINT-04         | The accountant confirms the 1099 amounts before they are entered                                                                                                               | Owner step                                             |
 | T-27, Core roles | Plan enforcement goes on once production is stable and every workspace has its apps granted. Core roles follow, one app at a time. The owner is asked again before each switch | AZ-04; owner step                                      |
 

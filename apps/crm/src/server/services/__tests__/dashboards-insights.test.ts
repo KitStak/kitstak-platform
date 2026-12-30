@@ -258,6 +258,32 @@ describe('computeInsight', () => {
     expect(result.series.map((point) => point.stack?.current)).toEqual([1, 2, 2]);
   });
 
+  it('counts a lost stage that is marked done as lost, in the funnel and the forecast (F-254)', () => {
+    const labels = (stage.settings as { labels: { id: string; isDone?: boolean }[] }).labels.map((label) =>
+      label.id === 'lost' ? { ...label, isDone: true } : label,
+    );
+    const marked = {
+      ...dataset,
+      columns: [column('stage', 'status', { labels }), ...dataset.columns.slice(1)],
+    };
+    const read = (kind: 'funnel' | 'forecast', config: Record<string, unknown>) =>
+      computeInsight({
+        kind,
+        settings: parseWidgetSettings({ groupByColumnKey: 'stage', valueColumnKey: 'value', ...config }),
+        filters: { personIds: [] },
+        dataset: marked,
+        now: NOW,
+      });
+    const funnel = read('funnel', { aggregate: 'sum' });
+    expect(funnel.series.map((point) => [point.key, point.count])).toEqual([
+      ['lead', 5],
+      ['proposal', 4],
+      ['won', 2],
+    ]);
+    const forecast = read('forecast', { dateColumnKey: 'close', months: 3 }).forecast;
+    expect(forecast.find((bucket) => bucket.key === '2026-11')).toMatchObject({ won: 500, pipeline: 100 });
+  });
+
   it('keeps every stage in the funnel when no stage is marked done', () => {
     const plain = column('stage', 'status', {
       labels: [

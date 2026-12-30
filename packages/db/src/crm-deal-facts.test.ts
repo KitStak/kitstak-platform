@@ -2,10 +2,13 @@
  * Shared CRM deal facts (SPEC 6.2): the pure row parser, and the SQL against a throwaway CRM board
  * when the CRM tables exist.
  */
-import { readAccountSummaries, readDealSummaries } from './crm-read';
+import { isWonStage } from '@kitstak/programs-engine/deal';
+import { sql } from 'drizzle-orm';
+import { readAccountSummaries, readDealSummaries, wonLabel } from './crm-read';
 import { requestOrder, fulfillOrder } from './order-requests';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dealFacts, dealFactsFromRow, dealFactsMany, toDealRates, type CrmDealRow } from './crm-deal-facts';
+import { queryRows } from './programs/executor';
 import { createTestOrg, databaseReady, type TestOrg } from './programs/test-support';
 
 const stageColumn = {
@@ -18,6 +21,7 @@ const stageColumn = {
       { id: 'won', name: 'Won', isDone: true },
       { id: 'closed_won', name: 'Closed won' },
       { id: 'later', name: 'Won back later', isDone: false },
+      { id: 'gone', name: 'Lost', isDone: true },
     ],
   },
 };
@@ -267,6 +271,10 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
       stage: { labelId: 'closed_lost' },
       deal_value: { amount: '1.125' },
     });
+    ids.gone = await deal('Went elsewhere', {
+      close_date: { date: recent!.date },
+      stage: { labelId: 'gone' },
+    });
     ids.legacy = await deal('Legacy name', { stage: { labelId: 'closed_won' } });
     ids.open = await deal('Spring gloves', {
       stage: { labelId: 'lead' },
@@ -289,6 +297,7 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
       coreCustomerId: ids.customer,
     });
     expect(deals.find((d) => d.id === ids.lost)).toMatchObject({ won: false, lost: true, valueCents: 113 });
+    expect(deals.find((d) => d.id === ids.gone)).toMatchObject({ stage: 'Lost', won: false, lost: true });
     expect(deals.find((d) => d.id === ids.legacy)).toMatchObject({
       stage: 'Closed won',
       won: false,
@@ -307,6 +316,30 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
     const other = crypto.randomUUID();
     expect(await readDealSummaries(org.db, other, true, search)).toEqual([]);
     expect(await readAccountSummaries(org.db, other, true, [ids.account!])).toEqual([]);
+  });
+
+  it('reads a lost stage the same in the database and in code, marked done or not (F-254)', async () => {
+    expect((await dealFacts(org.db, org.orgId, ids.gone!))?.won).toBe(false);
+    const names = [
+      'Lost',
+      'closed_lost',
+      'Closed-lost',
+      'DEAD',
+      'Disqualified',
+      'Won',
+      'Deadline',
+      'Done',
+      '',
+    ];
+    for (const name of names)
+      for (const isDone of [true, false]) {
+        const label = { id: 'a1', name, isDone };
+        const [found] = await queryRows<{ won: boolean }>(
+          org.db,
+          sql`select ${wonLabel(sql`${JSON.stringify(label)}::jsonb`)} as won`,
+        );
+        expect([name, isDone, found?.won]).toEqual([name, isDone, isDone && isWonStage(label)]);
+      }
   });
 
   it('guesses no account when a deal names two, and names none that is archived (F-248)', async () => {

@@ -2,6 +2,7 @@
  * Pure per-widget-kind insight builders. `computeInsight()` is the single entry point used by
  * the service and by unit tests (it never touches the database).
  */
+import { isLostStage } from '@kitstak/programs-engine/deal';
 import type { ItemDto } from './contracts/dto';
 import {
   GROUP_BY_DATE,
@@ -365,14 +366,18 @@ function buildLeaderboard(ctx: BuildContext): Built {
 // having reached Won (KS-07).
 // ------------------------------------------------------------------------------------------------
 
-/** Labels after the last done label that are not done themselves (e.g. Lost after Won). */
-function closedOutcomes(labels: readonly { id: string; position: number; isDone?: boolean }[]): Set<string> {
-  const done = labels.filter((label) => label.isDone);
-  if (done.length === 0) return new Set();
+/** Labels after the last done label that are not done themselves, and a lost label that is (F-254). */
+function closedOutcomes(
+  labels: readonly { id: string; name: string; position: number; isDone?: boolean }[],
+): Set<string> {
+  const lost = labels.filter((label) => label.isDone && isLostStage(label)).map((label) => label.id);
+  const done = labels.filter((label) => label.isDone && !lost.includes(label.id));
+  if (done.length === 0) return new Set(lost);
   const lastDone = Math.max(...done.map((label) => label.position));
-  return new Set(
-    labels.filter((label) => !label.isDone && label.position > lastDone).map((label) => label.id),
-  );
+  return new Set([
+    ...lost,
+    ...labels.filter((label) => !label.isDone && label.position > lastDone).map((label) => label.id),
+  ]);
 }
 
 function buildFunnel(ctx: BuildContext): Built {
@@ -452,6 +457,8 @@ function buildForecast(ctx: BuildContext): Built {
     const date = itemDate(item, dateColumnFor(dataset, item.boardId, settings));
     if (!date) continue;
     const value = numericValue(item, columnFor(dataset, item.boardId, settings.valueColumnKey)) ?? 0;
+    // A lost deal is neither won nor open, also when its stage is marked done (F-254).
+    if (label?.isDone && isLostStage(label)) continue;
     const isWon = Boolean(label?.isDone);
     const key = bucketKey(date, 'month');
     const target = buckets.get(key) ?? (!isWon && date < start && !range.from ? overdue : undefined);

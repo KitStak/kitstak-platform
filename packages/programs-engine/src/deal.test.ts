@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dealCallout, dealPrefill, dealValueToCents, isWonStage, monthlyFromDeal } from './deal';
+import { dealCallout, dealPrefill, dealValueToCents, isLostStage, isWonStage, monthlyFromDeal } from './deal';
 
 describe('isWonStage (A12)', () => {
   it('E31 done flag first, then the word won', () => {
@@ -20,19 +20,28 @@ describe('isWonStage (A12)', () => {
   });
   it('A12 adds no other rule: labels with the whole word won are won unless the board flag says no', () => {
     // These read like not won, but A12 reads only the word. The board marks such a label not done.
-    for (const name of [
-      'Not won',
-      'Not yet won',
-      'Won?',
-      'Lost to Acme who won',
-      "Won't renew",
-      'Won\u2019t renew',
-    ]) {
+    for (const name of ['Not won', 'Not yet won', 'Won?', "Won't renew", 'Won\u2019t renew']) {
       expect(isWonStage({ isDone: null, name })).toBe(true);
       expect(isWonStage({ isDone: false, name })).toBe(false);
     }
     expect(isWonStage({ isDone: true, name: 'Not won' })).toBe(true);
     expect(isWonStage({ isDone: null, name: 'Lost' })).toBe(false);
+  });
+  it('F-254 reads a lost stage first, by id or name, also when the board marks it done', () => {
+    for (const name of [
+      'Lost',
+      'Closed lost',
+      'closed-lost',
+      'Dead',
+      'Disqualified',
+      'Lost to Acme who won',
+    ]) {
+      expect(isLostStage({ name })).toBe(true);
+      for (const isDone of [true, false, null]) expect(isWonStage({ isDone, name })).toBe(false);
+    }
+    expect(isWonStage({ id: 'lost', isDone: true, name: 'Closed' })).toBe(false);
+    for (const name of ['Won', 'Lostwithiel', 'Deadline set', 'Closed'])
+      expect([isLostStage({ name }), isWonStage({ isDone: true, name })]).toEqual([false, true]);
   });
   it('matches the whole word only, like the Postgres \\mwon\\M test', () => {
     expect(isWonStage({ name: 'Closed won' })).toBe(true);
