@@ -8,9 +8,10 @@ import type { DomainContext } from '@/server/domain/_shared';
 import { getCrmItems, searchCrmItems } from './crm';
 import { getCustomers, searchCustomers } from './customers';
 import { integrationAvailability } from './detect';
-import { getWmsRecords, searchWms, type WmsTargetType } from './wms';
+import { getWmsRecords, mayLookUpWarehouse, searchWms, type WmsTargetType } from './wms';
 
 export { integrationAvailability } from './detect';
+export { mayLookUpWarehouse } from './wms';
 
 export interface ResolvedTarget {
   readonly type: IntegrationTargetType;
@@ -136,11 +137,12 @@ export async function searchTargets(
   return [];
 }
 
-/** Which target types the org can link right now (UI hides the rest). */
+/** Which target types this person can link right now (UI hides the rest). */
 export async function availableTargetTypes(ctx: DomainContext): Promise<IntegrationTargetType[]> {
   const availability = await integrationAvailability(ctx);
   const types: IntegrationTargetType[] = ['core_customer'];
   if (availability.crm) types.push('crm_item', 'crm_account');
-  if (availability.wms) types.push('wms_order', 'wms_work_order', 'wms_receipt', 'wms_count');
+  if (availability.wms && mayLookUpWarehouse(ctx))
+    types.push('wms_order', 'wms_work_order', 'wms_receipt', 'wms_count');
   return types;
 }

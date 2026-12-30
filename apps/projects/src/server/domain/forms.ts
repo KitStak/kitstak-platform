@@ -9,7 +9,9 @@ import { bindOrg, runRequest, restrictedLogin } from '@kitstak/db/request-pool';
 import { env } from '@/server/env';
 import { randomBytes } from 'node:crypto';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { organization } from '@kitstak/db/schema';
+import { member, organization } from '@kitstak/db/schema';
+import { resolveAppAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
+import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import { db } from '@/server/db';
 import { orgProjectsAccess } from '@/server/entitlements';
 import { formSubmissions, forms, projects, tasks, type Form } from '@/server/db/schema';
@@ -19,6 +21,7 @@ import { resolveWmsCodes, wmsCodesIn, type WmsCodeTarget } from '@/server/integr
 import { PRIORITIES, type Priority } from '@/lib/constants';
 import { isIsoDate } from '@/lib/dates';
 import type { FormField, FormSettings } from '@/lib/form-types';
+import { parseOrgRole } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { FormDTO, PublicFormDTO } from '@/lib/types';
@@ -303,11 +306,31 @@ function answerText(field: FormField, value: unknown): string {
   return String(value);
 }
 
+/** Is this signed in person a guest of the form's workspace? Someone outside it is not. */
+async function isGuestOf(orgId: string, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, orgId), eq(member.userId, userId)));
+  const role = parseOrgRole(row?.role);
+  if (!role) return false;
+  const assignments = usesCoreRoles('projects')
+    ? await resolveAppAssignments(db, { orgId, userId, app: 'projects' }, [])
+    : undefined;
+  return projectOrgRole(assignments, role) === 'guest';
+}
+
 /** The WMS records named in the answers. Never throws: a lookup failure links nothing. */
-async function formWmsTargets(ctx: DomainContext, texts: readonly string[]): Promise<WmsCodeTarget[]> {
+async function formWmsTargets(
+  ctx: DomainContext,
+  texts: readonly string[],
+  viewerId: string | null,
+): Promise<WmsCodeTarget[]> {
   const matches = wmsCodesIn(texts);
   if (matches.length === 0) return [];
   try {
+    // The form acts for the workspace, so a guest's own limit is asked here (F-253).
+    if (viewerId && (await isGuestOf(ctx.orgId, viewerId))) return [];
     return await resolveWmsCodes(ctx, matches);
   } catch (error) {
     console.error('[forms] WMS code lookup failed', error);
@@ -427,10 +450,11 @@ export const submitForm = runRequest(async function submitForm(
     actorKind: input.viewer ? 'integration' : 'system',
   };
   // WMS codes in the answers ("SO000001") become linked records, like Quick add (F-44, KS-28).
-  const wmsTargets = await formWmsTargets(ctx, [
-    title,
-    ...form.fields.map((field) => answerText(field, answers[field.id])),
-  ]);
+  const wmsTargets = await formWmsTargets(
+    ctx,
+    [title, ...form.fields.map((field) => answerText(field, answers[field.id]))],
+    input.viewer?.userId ?? null,
+  );
   if (form.settings.sendToTriage) {
     // The answer waits in the project's Triage queue; someone accepts it into a task.
     const { insertTriageItem } = await import('./triage');

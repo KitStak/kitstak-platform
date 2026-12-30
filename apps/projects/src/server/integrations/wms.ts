@@ -10,6 +10,7 @@ import { db } from '@/server/db';
 import { env } from '@/server/env';
 import type { DomainContext } from '@/server/domain/_shared';
 import { wmsTable } from '@kitstak/db/wms-tenants';
+import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { wmsSchemaFor, wmsTableExists } from './detect';
 
@@ -81,12 +82,21 @@ async function schemaFor(
   return schema && (await wmsTableExists(schema, SOURCES[type].table)) ? schema : null;
 }
 
+/**
+ * May this person look records up in the warehouse? A guest sees the projects they were added to and the
+ * records linked there, never the rest of the warehouse (F-253).
+ */
+export function mayLookUpWarehouse(ctx: DomainContext): boolean {
+  return ctx.actorKind !== 'user' || projectOrgRole(ctx.assignments, ctx.orgRole) !== 'guest';
+}
+
 export async function searchWms(
   ctx: DomainContext,
   type: WmsTargetType,
   text = '',
   limit = 20,
 ): Promise<WmsRecordRef[]> {
+  if (!mayLookUpWarehouse(ctx)) return [];
   const schema = await schemaFor(ctx, type);
   if (!schema) return [];
   const term = `%${text.trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;
@@ -142,7 +152,7 @@ export async function findWmsRecordsByCode(
   type: WmsTargetType,
   codes: readonly string[],
 ): Promise<Map<string, WmsRecordRef>> {
-  if (codes.length === 0) return new Map();
+  if (codes.length === 0 || !mayLookUpWarehouse(ctx)) return new Map();
   const schema = await schemaFor(ctx, type);
   if (!schema) return new Map();
   try {

@@ -7,6 +7,13 @@
     "why": "A guest reads only rows that belong to a project they are on, so rows with no project are left out for them."
   },
   {
+    "file": "apps/projects/src/server/domain/forms.ts",
+    "compares": "projectOrgRole(assignments, role) === 'guest'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A signed in guest who sends a form gets no warehouse record looked up from the code they typed (F-253)."
+  },
+  {
     "file": "apps/projects/src/server/domain/owner-grant.ts",
     "compares": "heldRole === 'owner'",
     "count": 1,
@@ -75,5 +82,12 @@
     "count": 1,
     "kind": "screen",
     "why": "Picks the reason shown when the person has no Pulse role. The jobs are read through Pulse's own check."
+  },
+  {
+    "file": "apps/projects/src/server/integrations/wms.ts",
+    "compares": "projectOrgRole(ctx.assignments, ctx.orgRole) !== 'guest'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A guest reaches the warehouse records linked to their projects and looks up no others (F-253)."
   }
 ]
