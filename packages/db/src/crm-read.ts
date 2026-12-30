@@ -180,11 +180,11 @@ interface DealRow {
   core_customer_id: string | null;
 }
 
-/** The stage label object of deal `i` on its own board. */
 /** Is this stage label (jsonb) a won stage? Marked done, and not a lost stage by its id or name (F-254). */
 export const wonLabel = (label: SQL): SQL =>
   sql`(coalesce(${label} ->> 'isDone', 'false') = 'true' and concat_ws(' ', ${label} ->> 'id', ${label} ->> 'name') !~* ${LOST_STAGE_SQL})`;
 
+/** The stage label object of deal `i` on its own board. */
 const STAGE_LABEL = (orgId: string) => sql`(select l from ${crmRead.columns(orgId)} c,
     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
    where c.board_id = i.board_id and c.key = 'stage' and c.deleted_at is null and l ->> 'id' = i.values #>> '{stage,labelId}' limit 1)`;
