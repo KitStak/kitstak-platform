@@ -259,7 +259,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **UX-02.** Inputs, select, combobox, date picker and table in the CRM and Projects, and the toast, drawer and page header of the WMS.
 - **UX-03.** The WMS report, rule, billing and permission grids, and nothing proves one set of layouts and interactions across the suite.
 - **MAINT-06.** The WMS keeps its older keys, and CORS and the origin rule of download routes differ per app.
-- **MAINT-07.** The WMS query client and its own codes, the kiosks, the sign in forms and the MCP server decide by hand.
+- **MAINT-07.** The WMS tells an outdated save from its other conflicts by code, and the sign in forms and the MCP server decide by hand.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.
 - **ME-12.** No app but Projects binds, and what the row counts is the choice of the owner (OR-134).
 - **DB-09.** Statements, aging, estimates and exports read live names (OR-07), and CRM quotes store the total without the lines.

@@ -28,7 +28,14 @@ import { cn } from '@/components/ui/cn';
 import { formatHours, formatNumber, formatPace } from '@/lib/format';
 import { laborHoursFromCrew, productivityBp, unitsPerHour } from '@/lib/profit';
 import type { KioskJobDTO, KioskPersonDTO, KioskSaveDTO, KioskSessionDTO, KioskStateDTO } from '@/lib/types';
-import { kioskPost, loadQueue, newClientRef, storeQueue, type QueuedEntry } from './kiosk-client';
+import {
+  entryOutcome,
+  kioskPost,
+  loadQueue,
+  newClientRef,
+  storeQueue,
+  type QueuedEntry,
+} from './kiosk-client';
 
 type Screen = 'names' | 'pin' | 'jobs' | 'entry' | 'done';
 
@@ -112,12 +119,11 @@ export function KioskApp({ token, initial }: { readonly token: string; readonly 
           setOnline(true);
           continue;
         }
-        if (result.code === 'NETWORK_ERROR') {
-          setOnline(false);
-          break;
-        }
-        setOnline(true);
-        if (result.code === 'UNAUTHENTICATED') {
+        setOnline(result.code !== 'NETWORK_ERROR');
+        const outcome = entryOutcome(result);
+        // No connection, or the server was busy or failed: it stays in the queue, with those after it.
+        if (outcome === 'wait') break;
+        if (outcome === 'unlock') {
           // The session it was typed under ran out. It goes out after the next unlock.
           saveQueue(
             queueRef.current.map((item) =>
@@ -127,7 +133,6 @@ export function KioskApp({ token, initial }: { readonly token: string; readonly 
           if (!unlockedRef.current) break;
           continue;
         }
-        if (result.code === 'RATE_LIMITED') break;
         saveQueue(
           queueRef.current.map((item) =>
             item.clientRef === entry.clientRef ? { ...item, failed: result.message } : item,
@@ -284,15 +289,16 @@ export function KioskApp({ token, initial }: { readonly token: string; readonly 
       setScreen('done');
       return;
     }
-    if (result.code === 'NETWORK_ERROR') {
-      setOnline(false);
+    setOnline(result.code !== 'NETWORK_ERROR');
+    const outcome = entryOutcome(result);
+    if (outcome === 'wait') {
       setDone({ job, queued: true, result: null, units: input.units, hours });
       setScreen('done');
       return;
     }
     // The server said no (closed month, day marked complete, job closed). Nothing waits in the queue.
     saveQueue(queueRef.current.filter((item) => item.clientRef !== entry.clientRef));
-    if (result.code === 'UNAUTHENTICATED') {
+    if (outcome === 'unlock') {
       lock();
       return;
     }
@@ -330,7 +336,7 @@ export function KioskApp({ token, initial }: { readonly token: string; readonly 
         >
           {!online ? <CloudOff aria-hidden className="size-4" /> : <Wifi aria-hidden className="size-4" />}
           {waiting > 0
-            ? `${waiting} saved on this tablet. Will send when online.`
+            ? `${waiting} saved on this tablet. ${online ? 'Will send again soon.' : 'Will send when online.'}`
             : online
               ? 'Online'
               : 'No connection'}
@@ -427,6 +433,7 @@ export function KioskApp({ token, initial }: { readonly token: string; readonly 
         {screen === 'done' && done ? (
           <Done
             done={done}
+            online={online}
             sent={done.queued && waiting === 0 && failed.length === 0}
             onNext={() => {
               setDone(null);
@@ -912,11 +919,13 @@ function Entry({
 
 function Done({
   done: saved,
+  online,
   sent,
   onNext,
   onLock,
 }: {
   readonly done: DoneState;
+  readonly online: boolean;
   /** The entry waited on this tablet and has now reached the server. */
   readonly sent: boolean;
   readonly onNext: () => void;
@@ -950,11 +959,13 @@ function Done({
       </p>
       <p className="text-xl text-fg-secondary">
         {done.queued
-          ? 'There is no connection right now. It will send when the tablet is online. You can keep logging.'
+          ? online
+            ? 'The server is busy right now. The tablet will send it again soon. You can keep logging.'
+            : 'There is no connection right now. It will send when the tablet is online. You can keep logging.'
           : done.result
             ? `Today so far on this job: ${formatNumber(done.result.todayUnits, { maxDigits: 0 })} ${done.job.unitLabel} in ${formatHours(done.result.todayHours)} labor hours${done.result.uph ? `, ${formatPace(done.result.uph)} for each person each hour` : ''}.`
             : sent
-              ? 'The tablet is back online and this was sent.'
+              ? 'The tablet has now sent this.'
               : ''}
       </p>
       <div className="flex w-full flex-col gap-3 sm:flex-row">

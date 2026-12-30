@@ -381,7 +381,7 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
       </div>
     );
   if (q.isError || !c) {
-    const missing = isApiError(q.error) && q.error.code === 'NOT_FOUND';
+    const missing = isApiError(q.error) && q.error.kind === 'not_found';
     return (
       <div className="p-6">
         <EmptyState

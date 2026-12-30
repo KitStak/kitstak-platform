@@ -226,7 +226,7 @@ export function LocationGeneratorDrawer({
       } catch (error) {
         if (!cancelled)
           setPreviewError(
-            isApiError(error) && error.code === 'FORBIDDEN'
+            isApiError(error) && error.kind === 'forbidden'
               ? "You don't have permission to create locations."
               : "Couldn't check for existing codes.",
           );

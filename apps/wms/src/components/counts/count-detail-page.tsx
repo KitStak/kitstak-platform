@@ -146,7 +146,7 @@ export function CountDetailPage({ id }: { readonly id: string }) {
     );
   }
   if (detail.error) {
-    if (detail.error.code === 'NOT_FOUND') {
+    if (detail.error.kind === 'not_found') {
       return (
         <StatusScreen
           code="404"
@@ -168,7 +168,7 @@ export function CountDetailPage({ id }: { readonly id: string }) {
         />
       );
     }
-    if (detail.error.code === 'FORBIDDEN') {
+    if (detail.error.kind === 'forbidden') {
       return (
         <StatusScreen
           code="403"

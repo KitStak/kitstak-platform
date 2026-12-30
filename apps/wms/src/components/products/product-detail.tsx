@@ -122,7 +122,7 @@ export function ProductDetailPage({ id }: { readonly id: string }) {
   });
   const q = useApiQuery<ProductDetailData>(['product-detail', id], `/api/products/${id}`, {
     retry: (count, error) =>
-      !(isApiError(error) && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN')) && count < 2,
+      !(isApiError(error) && (error.kind === 'not_found' || error.kind === 'forbidden')) && count < 2,
   });
   const slow = useSlow(q.isPending);
   if (q.isPending) {
@@ -148,7 +148,7 @@ export function ProductDetailPage({ id }: { readonly id: string }) {
     );
   }
   if (q.error) {
-    const notFound = isApiError(q.error) && q.error.code === 'NOT_FOUND';
+    const notFound = isApiError(q.error) && q.error.kind === 'not_found';
     return (
       <div className="px-6 py-10">
         <EmptyState

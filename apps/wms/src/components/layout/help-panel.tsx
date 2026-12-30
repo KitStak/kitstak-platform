@@ -354,7 +354,7 @@ function FeedbackView({ onDone }: { readonly onDone: () => void }) {
     } catch (err) {
       toast.error(
         "Couldn't send feedback",
-        isApiError(err) && err.code === 'RATE_LIMITED'
+        isApiError(err) && err.kind === 'rate_limited'
           ? "You've sent a lot of feedback this hour. Try again later."
           : 'Check your connection and try again.',
       );

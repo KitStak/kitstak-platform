@@ -430,7 +430,7 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
           method: 'POST',
           query,
         }).catch((e: unknown) => {
-          if (isApiError(e) && e.code === 'FORBIDDEN')
+          if (isApiError(e) && e.kind === 'forbidden')
             return apiRequest<PackContext>(`/api/packing/orders/${id}`, { query });
           throw e;
         });

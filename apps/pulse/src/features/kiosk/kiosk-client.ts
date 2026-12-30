@@ -3,6 +3,7 @@
  * the tablet's own storage. An entry gets its `clientRef` once, when it is typed, and every retry
  * sends that same id, so the server never logs it twice.
  */
+import { ApiClientError } from '@kitstak/contracts/api-client';
 
 export interface QueuedEntry {
   readonly clientRef: string;
@@ -25,7 +26,30 @@ export interface QueuedEntry {
 
 export type KioskResult<T> =
   | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly code: string; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly message: string;
+      /** The same request may work a moment later (`ApiStatusError.temporary`, the rule of every app). */
+      readonly temporary: boolean;
+    };
+
+const refusal = (status: number, code: string, message: string) => ({
+  ok: false as const,
+  code,
+  message,
+  temporary: new ApiClientError(code, message, status).temporary,
+});
+
+/**
+ * What an answer means for an entry on the tablet: it was sent, it waits (no connection, or the server
+ * was busy or failed), it waits for the next unlock, or the server will never take it.
+ */
+export function entryOutcome(result: KioskResult<unknown>): 'sent' | 'wait' | 'unlock' | 'refused' {
+  if (result.ok) return 'sent';
+  if (result.temporary) return 'wait';
+  return result.code === 'UNAUTHENTICATED' ? 'unlock' : 'refused';
+}
 
 /** POST to `/api/v1/kiosk/<path>`. A dropped connection or a timeout comes back as `NETWORK_ERROR`. */
 export async function kioskPost<T>(
@@ -53,18 +77,18 @@ export async function kioskPost<T>(
     if (response.ok && payload && 'data' in payload) return { ok: true, data: payload.data as T };
     // A gateway or proxy error with no JSON body is treated like a dropped connection: try again later.
     if (!payload?.error && response.status >= 500)
-      return {
-        ok: false,
-        code: 'NETWORK_ERROR',
-        message: 'The server did not answer. The tablet will try again.',
-      };
-    return {
-      ok: false,
-      code: payload?.error?.code ?? 'INTERNAL',
-      message: payload?.error?.message ?? 'Something went wrong. Please try again.',
-    };
+      return refusal(
+        response.status,
+        'NETWORK_ERROR',
+        'The server did not answer. The tablet will try again.',
+      );
+    return refusal(
+      response.status,
+      payload?.error?.code ?? 'INTERNAL',
+      payload?.error?.message ?? 'Something went wrong. Please try again.',
+    );
   } catch {
-    return { ok: false, code: 'NETWORK_ERROR', message: 'No connection. The tablet will try again.' };
+    return refusal(0, 'NETWORK_ERROR', 'No connection. The tablet will try again.');
   } finally {
     clearTimeout(timer);
   }
