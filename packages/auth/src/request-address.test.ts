@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestAddress } from './request-address';
 
-const request = vi.hoisted(() => ({ headers: null as Headers | null }));
+const request = vi.hoisted(() => ({ headers: null as Headers | null, error: null as Error | null }));
 vi.mock('next/headers', () => ({
   headers: async () => {
+    if (request.error) throw request.error;
     if (!request.headers) throw new Error('`headers` was called outside a request scope.');
     return request.headers;
   },
@@ -11,6 +12,7 @@ vi.mock('next/headers', () => ({
 
 beforeEach(() => {
   request.headers = null;
+  request.error = null;
 });
 
 describe('requestAddress', () => {
@@ -21,5 +23,10 @@ describe('requestAddress', () => {
 
   it('is null outside a request', async () => {
     expect(await requestAddress()).toBeNull();
+  });
+
+  it('passes on what Next.js throws to leave a static render', async () => {
+    request.error = Object.assign(new Error('Dynamic server usage'), { digest: 'DYNAMIC_SERVER_USAGE' });
+    await expect(requestAddress()).rejects.toBe(request.error);
   });
 });
