@@ -253,7 +253,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **CORE-16.** The WMS keeps its files per warehouse schema, with generated files over the 25 MB of the shared table. CRM and Projects files from before the move stay where they are, and expired files are hidden, not deleted.
 - **CORE-17.** The WMS keeps its table per warehouse schema, and its move needs a data step on production. The old tables of Crew, Pulse and Ledger go in a later release.
 - **DYN-25.** Handheld picking is not built, an owner decision (OR-109).
-- **AZ-03.** Ledger lists every CRM account (OR-125), OR-124 and the live retest.
+- **AZ-03.** The live retest.
 - **AZ-04.** T-27 activation remains on hold.
 - **AZ-10.** Build or remove the permissions nothing checks yet, an owner decision (OR-109).
 - **AZ-22.** OR-120 to OR-123, and no test proves that every sensitive action writes an audit record (`PERMISSION_REGISTRY.md` 5.7).
@@ -294,7 +294,6 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
   application. Turning it on in production is on hold (V-018).
 - Open items of the fix list besides F-232, all P3 or P4: F-189, F-192, F-203, F-204, F-209, F-210, F-216, F-219 to F-223,
   F-230 and F-231. Another 193 items wait for a retest on the live site.
-- Ledger lists every CRM account without the board rule of the CRM (AZ-03, OR-125).
 - Two invites at the same moment can pass the seat limit (DB-05).
 - Limits of single rows are written next to them in V-053, V-054 and the matrix.
 

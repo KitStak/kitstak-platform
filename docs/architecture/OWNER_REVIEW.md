@@ -458,9 +458,8 @@ December 24. "Owner answers, 2026-12-30" below answers them, except OR-106, OR-1
 2. Apply `deploy/tenant-guards/runtime.sql` again after them. If it ends in a lock timeout or a deadlock nothing is kept, so run it again (F-227). Only then set `KITSTAK_PARKED_LIMIT=1`.
 3. Do not run the attachments backfill again once the new code is live. Drop the old attachment tables whole in a later
    release, never row by row.
-4. The F-144 audit and fix ran on 2026-12-28. Run both once more after the next WMS deploy, the fix with
-   `-v keep=admin@kitstak.io` again. Then check by hand: pending invitations, CRM webhooks, Pulse device links and kiosk PINs, Crew kiosk devices and agency links, and the Ledger
-   QuickBooks connection.
+4. **Done.** The F-144 audit and fix ran on 2026-12-28 and once more on 2026-12-30 after the WMS deploy. The second run had nothing
+   to change, and the checks by hand found nothing.
 5. Run the F-168 audit, then its links file, after its release. Until then do not delete an old CRM board for good.
 6. For every workspace connected to QuickBooks, compare the month totals in Accounting since it was connected (F-176).
 7. Programs copied before F-188 need the default rate added, and their templates saved again. Programs copied before
@@ -487,8 +486,8 @@ implementation: a row of the matrix moves only when its work is done and has its
 | OR-120           | One bookkeeper may approve and pay a bill, with the warning, while the team is small                                                                                           | Nothing to build                                       |
 | OR-121           | CRM admins still manage members. Only an organization admin grants sensitive rights                                                                                            | Build (AZ-22)                                          |
 | OR-122, OR-123   | The earlier role screens get the sensitive rule and the recent sign in when each app moves to Core roles                                                                       | With the move of each app                              |
-| OR-124           | A person with no CRM role sees "CRM record" in Projects                                                                                                                        | Build (AZ-03)                                          |
-| OR-125           | The Ledger and WMS customer lists follow the CRM board rule                                                                                                                    | Build (AZ-03)                                          |
+| OR-124           | A person with no CRM role sees "CRM record" in Projects                                                                                                                        | Was so already; a test holds it (F-256)                |
+| OR-125           | The Ledger and WMS customer lists follow the CRM board rule                                                                                                                    | F-256. The WMS did since F-179                         |
 | Guests           | A project guest looks up nothing in the warehouse                                                                                                                              | F-253, F-255                                           |
 | OR-133           | Closing a workspace, archiving and the export of a locked app go through support                                                                                               | Nothing to build                                       |
 | OR-140           | The WMS, the CRM and Projects keep their own rule engines (ADR-031)                                                                                                            | Nothing to build (CORE-15)                             |
