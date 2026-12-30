@@ -540,7 +540,12 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
                       Open in Projects
                       <SquareArrowOutUpRight aria-hidden className="size-3.5" />
                     </a>
-                    {list.canTrack ? (
+                    {list.canTrack && !program.canLink ? (
+                      <p className="text-xs text-fg-muted" data-testid="track-program-not-yours">
+                        Its owner in Projects can track it
+                      </p>
+                    ) : null}
+                    {list.canTrack && program.canLink ? (
                       <Button
                         variant="secondary"
                         leadingIcon={<Repeat2 aria-hidden />}

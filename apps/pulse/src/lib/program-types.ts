@@ -453,6 +453,8 @@ export interface ProgramNotTrackedDTO {
   readonly unit: ProgramUnitDTO;
   /** The Pulse client matched by core customer or CRM account. Null: "Track in Pulse" asks for a client. */
   readonly matchedClient: { readonly id: string; readonly name: string } | null;
+  /** The reader manages this program's prices in Projects, so they may link it to a job (F-257). */
+  readonly canLink: boolean;
   readonly projectsPath: string;
 }
 

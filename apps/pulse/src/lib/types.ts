@@ -1940,6 +1940,7 @@ export interface ProgramToLinkDTO {
     | 'has_typed_units'
     | 'other_program'
     | 'other_job'
+    | 'no_right'
     | null;
   /** Path in the Projects app. */
   readonly path: string;

@@ -4,7 +4,8 @@
  * typed units in an open month, no other program), then the `bills_to` edge is written into
  * `core.record_links` through `@kitstak/db/record-links`, mirrored into `pulse.job_links` and
  * `jobs.program_job` is set, in one transaction as `pulse_app` (0015 grants it the table for its
- * own org only).
+ * own org only). The person needs `job:manage` here and `pricing:manage` on the program in Projects,
+ * as the same link asks there (F-257).
  *
  * Nothing is sent to Projects: Projects reads the edge itself and moves the program's open days
  * to the job on its next change or sweep, and the next Pulse sync copies them in.
@@ -15,11 +16,12 @@ import { linkRecords, RecordLinkError, type Executor as LinkExecutor } from '@ki
 import { canLinkJob, LINK_JOB_MESSAGES, type LinkJobRefusal } from '@kitstak/programs-engine/accrual';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { conflict, invalid, isDomainError } from '@/server/errors';
+import { conflict, forbidden, invalid, isDomainError } from '@/server/errors';
 import {
   listProgramsForPicker,
   programEdgeOf,
   programsReady,
+  programsToPrice,
   readPrograms,
 } from '@/server/integrations/programs';
 import type { JobDetailDTO, ProgramToLinkDTO } from '@/lib/types';
@@ -66,6 +68,10 @@ async function linkFacts(executor: Executor, ctx: DomainContext, jobId: string):
   };
 }
 
+/** Why a person who can open the program may still not link it (F-257). */
+const notYours = (key: string): string =>
+  `Only someone who manages the prices of ${key} in Projects can link it to a job. Ask its owner.`;
+
 /** Programs for the picker, each with the reason it cannot be linked here (null when it can). */
 export const listProgramsToLink = scoped(async function listProgramsToLink(
   ctx: DomainContext,
@@ -81,14 +87,20 @@ export const listProgramsToLink = scoped(async function listProgramsToLink(
   );
   const facts = await linkFacts(db, ctx, job.id);
   const picks = await listProgramsForPicker(ctx, { q, coreCustomerId: client?.core_customer_id ?? null });
+  const mine = await programsToPrice(
+    ctx,
+    picks.map((pick) => pick.id),
+  );
   return picks.map((pick) => {
     const verdict = canLinkJob(facts, { kind: 'program', programId: pick.id });
     const elsewhere = pick.billsToJobId && pick.billsToJobId !== job.id;
     const refusal = elsewhere
       ? 'This program already bills to another job.'
-      : verdict.ok
-        ? null
-        : LINK_JOB_MESSAGES[verdict.reason];
+      : !mine.has(pick.id)
+        ? notYours(pick.key)
+        : verdict.ok
+          ? null
+          : LINK_JOB_MESSAGES[verdict.reason];
     return {
       id: pick.id,
       key: pick.key,
@@ -99,7 +111,13 @@ export const listProgramsToLink = scoped(async function listProgramsToLink(
       sameCustomer: Boolean(client?.core_customer_id && pick.coreCustomerId === client.core_customer_id),
       linkedHere: pick.billsToJobId === job.id,
       refusal,
-      refusalReason: elsewhere ? 'other_job' : verdict.ok ? null : verdict.reason,
+      refusalReason: elsewhere
+        ? 'other_job'
+        : !mine.has(pick.id)
+          ? 'no_right'
+          : verdict.ok
+            ? null
+            : verdict.reason,
       path: pick.path,
     };
   });
@@ -228,6 +246,7 @@ export const attachProgramInTx = scoped(async function attachProgramInTx(
   const program = (await readPrograms(ctx, [programId])).get(programId);
   if (!program || program.deleted)
     throw invalid('That program is no longer in Projects.', { programId: 'Pick another program.' });
+  if (!(await programsToPrice(ctx, [programId])).has(programId)) throw forbidden(notYours(program.key));
   const existing = await programEdgeOf(ctx, programId);
   if (existing && existing.jobId !== jobId)
     throw conflict(`${program.key} already bills to another job. Remove that link in Projects first.`);
@@ -322,6 +341,21 @@ export const programJobTaken = scoped(async function programJobTaken(
   return job ? { key: program.key, name: program.name, jobNumber: job.number } : null;
 });
 
+/**
+ * The program a new job form was opened from, when this person can open it and may not link it (F-257).
+ * The form says so before they save. Null when they may, or when they cannot read the program.
+ */
+export const programLinkNotAllowed = scoped(async function programLinkNotAllowed(
+  ctx: DomainContext,
+  programId: string,
+): Promise<{ key: string } | null> {
+  await requirePulse(ctx, 'job:manage');
+  if (!isUuid(programId) || !(await programsReady(ctx))) return null;
+  const program = (await readPrograms(ctx, [programId])).get(programId);
+  if (!program || program.deleted) return null;
+  return (await programsToPrice(ctx, [programId])).has(programId) ? null : { key: program.key };
+});
+
 /** The program a new job form was opened from (`/jobs/new?program=`). Null when it cannot take a job. */
 export const programForNewJob = scoped(async function programForNewJob(
   ctx: DomainContext,
@@ -338,6 +372,7 @@ export const programForNewJob = scoped(async function programForNewJob(
   const program = (await readPrograms(ctx, [programId])).get(programId);
   if (!program || program.deleted) return null;
   if (await programEdgeOf(ctx, programId)) return null;
+  if (!(await programsToPrice(ctx, [programId])).has(programId)) return null;
   return {
     id: program.id,
     key: program.key,

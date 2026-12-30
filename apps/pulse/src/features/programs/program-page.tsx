@@ -92,7 +92,7 @@ export async function ProgramPage({
                 why="This program runs in Projects. Track it in Pulse to see its labor, cost and margin by month and by variant. Its builds already count on the jobs they bill to."
                 actions={
                   <ButtonLink href={`${routes.programs()}#not-tracked`}>
-                    {list?.canTrack ? 'Track it in Pulse' : 'See all programs'}
+                    {list?.canTrack && untracked.canLink ? 'Track it in Pulse' : 'See all programs'}
                   </ButtonLink>
                 }
               />

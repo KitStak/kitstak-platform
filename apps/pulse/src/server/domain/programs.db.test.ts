@@ -504,6 +504,62 @@ describe.skipIf(!ready)('the program tracker reads a program the way Projects do
     }
   }, 60_000);
 
+  it('links a job to a program only for someone who manages its prices in Projects (F-257)', async () => {
+    const manager = await org.member('member', 'Mona Manager');
+    await domain.setMemberRole(owner, manager.userId, { role: 'manager' });
+    const plain = await domain.createJob(manager, {
+      name: 'Plain job of a manager',
+      clientId: client.id,
+      kind: 'one_time',
+      pricingModel: 'per_unit',
+    });
+    const canLink = async () =>
+      (await domain.listTrackedPrograms(manager, { month: '2026-11' })).notTracked.map((row) => row.canLink);
+    const reason = async () =>
+      (await domain.listProgramsToLink(manager, plain.number, 'MITT')).map((row) => row.refusalReason);
+    const refused = /Only someone who manages the prices of MITT in Projects can link it to a job/;
+
+    // An org member edits every open program in Projects, and does not manage its prices there.
+    expect(await canLink()).toEqual([false]);
+    expect(await reason()).toEqual(['no_right']);
+    expect(await domain.programForNewJob(manager, mitt.programId)).toBeNull();
+    expect(await domain.programLinkNotAllowed(manager, mitt.programId)).toEqual({ key: 'MITT' });
+    await expect(domain.linkProgramToJob(manager, plain.id, mitt.programId)).rejects.toThrow(refused);
+    await expect(domain.trackProgram(manager, mitt.programId, { clientId: client.id })).rejects.toThrow(
+      refused,
+    );
+    await expect(
+      domain.createJob(manager, {
+        name: 'MITT from the form',
+        clientId: client.id,
+        kind: 'ongoing',
+        pricingModel: 'per_unit',
+        linkProgramId: mitt.programId,
+      }),
+    ).rejects.toThrow(refused);
+    expect(
+      await q(`select 1 from core.record_links where org_id = $1 and from_id = $2`, [
+        org.orgId,
+        mitt.programId,
+      ]),
+    ).toHaveLength(0);
+    expect(
+      await q(`select 1 from pulse.jobs where org_id = $1 and name = 'MITT from the form'`, [org.orgId]),
+    ).toHaveLength(0);
+
+    // As an owner of the program they may: what is left is the check of the job itself.
+    await q(
+      `insert into pm.project_members (org_id, project_id, user_id, role) values ($1, $2, $3, 'owner')
+       on conflict (project_id, user_id) do update set role = 'owner'`,
+      [org.orgId, mitt.programId, manager.userId],
+    );
+    expect(await canLink()).toEqual([true]);
+    expect(await reason()).toEqual(['not_ongoing']);
+    expect(await domain.programForNewJob(manager, mitt.programId)).toMatchObject({ key: 'MITT' });
+    expect(await domain.programLinkNotAllowed(manager, mitt.programId)).toBeNull();
+    await expect(domain.linkProgramToJob(manager, plain.id, mitt.programId)).rejects.not.toThrow(refused);
+  }, 60_000);
+
   it('convertToProgramJob is idempotent and writes one activity line', async () => {
     // An older linked job: the link is there but the flag is not set yet.
     await q(`update pulse.jobs set program_job = false where id = $1`, [job.id]);
