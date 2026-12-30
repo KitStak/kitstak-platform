@@ -96,7 +96,7 @@ const scopeOf = (auth: AuthContext): SQL =>
   auth.scope.warehouseIds.length ? inArray(w.id, [...auth.scope.warehouseIds]) : sql`false`;
 
 const OPEN_ORDER = sql.raw(`('Shipped','Cancelled','Delivered')`);
-const openOrdersSql = sql<number>`(SELECT COUNT(*) FROM shipment_orders so WHERE so.warehouse_id = ${qc(w.id)} AND so.status NOT IN ${OPEN_ORDER})`;
+const openOrdersSql = sql<number>`(SELECT COUNT(*) FROM shipment_orders so WHERE so.warehouse_id = ${qc(w.id)} AND so.deleted_at IS NULL AND so.status NOT IN ${OPEN_ORDER})`;
 const openPosSql = sql<number>`(SELECT COUNT(*) FROM purchase_orders po WHERE po.warehouse_id = ${qc(w.id)} AND po.status IN ('Pending','Started','Receiving'))`;
 const openJobsSql = sql<number>`(SELECT COUNT(*) FROM jobs j WHERE j.warehouse_id = ${qc(w.id)} AND j.status IN ('Pending','Started','In Progress'))`;
 
