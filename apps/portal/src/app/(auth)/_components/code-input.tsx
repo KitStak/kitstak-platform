@@ -4,8 +4,9 @@
  * Messages" and mail autofill, password managers and paste all work. Six boxes are drawn behind it
  * to show how many digits are left. Pasting "123 456" or "Code: 123456" works.
  */
-import { forwardRef } from 'react';
+import { forwardRef, type ChangeEvent } from 'react';
 import { cn } from '@/components/ui';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { cleanCode } from '@/features/signup/fields';
 
 export interface CodeInputProps {
@@ -27,6 +28,12 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
 ) {
   const digits = Array.from({ length }, (_, index) => value[index] ?? '');
   const activeIndex = Math.min(value.length, length - 1);
+  const change = (event: ChangeEvent<HTMLInputElement>) => {
+    const next = cleanCode(event.target.value, length);
+    onChange(next);
+    if (next.length === length && next !== value) onComplete?.(next);
+  };
+  const inputRef = useEarlyTyping({ value, onChange: change }, ref);
   return (
     <div className="group relative">
       <div className="grid grid-cols-6 gap-2" aria-hidden>
@@ -46,7 +53,7 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
         ))}
       </div>
       <input
-        ref={ref}
+        ref={inputRef}
         id={id}
         data-testid={testId}
         type="text"
@@ -63,11 +70,7 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         value={value}
-        onChange={(event) => {
-          const next = cleanCode(event.target.value, length);
-          onChange(next);
-          if (next.length === length && next !== value) onComplete?.(next);
-        }}
+        onChange={change}
         className={cn(
           'absolute inset-0 size-full cursor-text rounded-lg bg-transparent text-center text-transparent caret-transparent outline-none',
           // 16 px so iOS does not zoom. The digits themselves are drawn by the boxes behind, so the
