@@ -11,7 +11,6 @@ import { CREW_PAGES } from '@/lib/pages';
 import { routes } from '@/lib/routes';
 import { KIND_LABELS, STATUS_LABELS, STATUS_TONE } from '@/features/people/labels';
 import { findPeople, PEOPLE_SEARCH_LIMIT, type PersonHitDto } from '@/server/domain/people-search';
-import { canCrew } from '@/lib/permissions';
 import { pageFor } from '@/server/page';
 
 export const metadata: Metadata = { title: 'Search' };
@@ -27,17 +26,17 @@ export default async function SearchPage({
 }) {
   const params = await searchParams;
   const q = (typeof params.q === 'string' ? params.q : '').trim().toLowerCase();
-  const { access, locked, ctx } = await pageFor(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
+  const { access, locked, ctx, can } = await pageFor(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
   if (locked) return null;
-  const found: PersonHitDto[] = q && canCrew(access.role, 'crew:read') ? await findPeople(ctx, q) : [];
-  const nav = navFor(access.role).filter((entry) =>
+  const found: PersonHitDto[] = q && can('crew:read') ? await findPeople(ctx, q) : [];
+  const nav = navFor(access.role, can).filter((entry) =>
     matches(q, entry.label, entry.description, ...entry.keywords),
   );
   const pages = CREW_PAGES.filter(
     (page) =>
       !page.path.includes('[') &&
       page.needs !== 'self' &&
-      canCrew(access.role, page.needs) &&
+      can(page.needs) &&
       !nav.some((entry) => entry.href === page.path) &&
       matches(q, page.title, page.why),
   );
