@@ -447,8 +447,8 @@ Where a choice below was taken, it was the option that can be undone, and it sta
 | OR-145 | A project made from a won deal takes the name of the deal, so everyone who can open the project reads it. Left as it is, because that is what the recipe is for                                  | F-195   |
 | OR-146 | Whether the build order, which did not follow figure 9 of the brief step by step, is accepted. **Answered on December 24, 2026: accepted as it was** (ADR-030)                                   | PROC-04 |
 
-OR-07, OR-106, OR-109, OR-117, OR-120 to OR-125, OR-133, OR-134, OR-137 to OR-140, OR-143 to OR-145 stay with the owner as written
-above. OR-120 to OR-126 each take something away from people who have it today, so no option was taken.
+OR-07, OR-106, OR-109, OR-117, OR-120 to OR-125, OR-133, OR-134, OR-137 to OR-140, OR-143 to OR-145 stayed with the owner on
+December 24. They are answered in "Owner answers, 2026-12-30" below. OR-120 to OR-126 each take something away from people who have it today, so no option was taken.
 
 **Release steps added by round two**
 
@@ -469,3 +469,36 @@ above. OR-120 to OR-126 each take something away from people who have it today, 
 9. Load the Preview database again after the migrations are merged (`preview-db.yml`).
 10. Add the `mcp` job to the required checks of `main`.
 11. After the release, press "Download everything" once in Pulse. It was not tried on a Preview before the merge (#676).
+
+## Owner answers, 2026-12-30
+
+The owner was shown the open decisions with one recommendation each and took all of them. An answer is not an
+implementation: a row of the matrix moves only when its work is done and has its evidence.
+
+| Id               | Owner answer                                                                                                                                                                   | What follows                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| OR-07            | Statements, aging and estimates show the current customer name, as today                                                                                                       | Nothing to build. DB-09 keeps the lines of a CRM quote |
+| OR-108           | A confirmed shipment reaches Pulse only                                                                                                                                        | Nothing to build                                       |
+| OR-109           | Remove the WMS permission keys that no check reads. Handheld picking is a new feature, outside this program                                                                    | Remove the keys (AZ-10, DYN-25)                        |
+| OR-111           | A one site Crew supervisor may add a punch for a person from another site, as today                                                                                            | Nothing to build                                       |
+| OR-115           | An export that is too large says so in plain words, and support helps                                                                                                          | Build the message                                      |
+| OR-116, OR-118   | Stock reservations in the WMS and approved Crew hours in Projects or Ledger come later, as new features                                                                        | Nothing to build now (FB-01, FB-02)                    |
+| OR-117           | 90 days of recovery, and nothing is deleted automatically. A lawyer checks the terms text before it is published                                                               | Purge stays off (LIFE-05)                              |
+| OR-120           | One bookkeeper may approve and pay a bill, with the warning, while the team is small                                                                                           | Nothing to build                                       |
+| OR-121           | CRM admins still manage members. Only an organization admin grants sensitive rights                                                                                            | Build (AZ-22)                                          |
+| OR-122, OR-123   | The earlier role screens get the sensitive rule and the recent sign in when each app moves to Core roles                                                                       | With the move of each app                              |
+| OR-124           | A person with no CRM role sees "CRM record" in Projects                                                                                                                        | Build (AZ-03)                                          |
+| OR-125           | The Ledger and WMS customer lists follow the CRM board rule                                                                                                                    | Build (AZ-03)                                          |
+| OR-133           | Closing a workspace, archiving and the export of a locked app go through support                                                                                               | Nothing to build                                       |
+| OR-140           | The WMS, the CRM and Projects keep their own rule engines (ADR-031)                                                                                                            | Nothing to build (CORE-15)                             |
+| OR-143           | Linking a Pulse job to a program needs `pricing:manage` from both apps                                                                                                         | Build                                                  |
+| OR-144           | The network allow list of the CRM also covers CRM data that other apps show                                                                                                    | Build                                                  |
+| OR-145           | A project keeps the name of the deal it came from, as today                                                                                                                    | Nothing to build                                       |
+| MAINT-10         | Domain code stays in the apps (ADR-031)                                                                                                                                        | Nothing to build                                       |
+| Lost stages      | A stage named "Lost" counts as lost in every app, also when it is marked Done                                                                                                  | Build                                                  |
+| MAINT-04         | The accountant confirms the 1099 amounts before they are entered                                                                                                               | Owner step                                             |
+| T-27, Core roles | Plan enforcement goes on once production is stable and every workspace has its apps granted. Core roles follow, one app at a time. The owner is asked again before each switch | AZ-04; owner step                                      |
+
+**Left to the team.** The small technical choices OR-110, OR-112, OR-119, OR-127, OR-134 and OR-137 to OR-139 are settled when
+their code is touched: the strictest option where security is at stake, and no visible change elsewhere. The missing codes
+of OR-106 are drafted for the owner to correct.
