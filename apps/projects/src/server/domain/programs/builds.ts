@@ -37,7 +37,7 @@ import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { BuildDTO, BuildsPageDTO, IsoDate } from '@/lib/program-types';
 import { cleanText, type DomainContext } from '../_shared';
-import { requireProject, requireTask } from '../access';
+import { requireProject, requireTask, visibleProjectIds } from '../access';
 import { filterOrgMembers } from '../people';
 import { logActivity } from '../activity';
 import { notify } from '../notifications';
@@ -438,7 +438,7 @@ async function buildFacts(
           join pm.statuses s on s.id = t.status_id
           left join pm.program_variants v on v.id = b.variant_id
           left join pm.tasks st on st.id = b.split_from_id
-          left join pm.projects sp on sp.id = st.project_id
+          left join pm.projects sp on sp.id = st.project_id and sp.id in ${visibleProjectIds(ctx)}
          where b.org_id = ${ctx.orgId}::uuid and b.task_id in (${list})`,
   );
   return new Map((result as unknown as { rows: FactsRow[] }).rows.map((row) => [row.task_id, row]));

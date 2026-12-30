@@ -182,6 +182,20 @@ describe.skipIf(!ready)('links between Projects records', () => {
       await unlinkRecordOperation.run({ linkId: link.linkId }, editor);
       expect(await listRecordLinksFor(editor, { type: 'pm_project', id: fresh })).toEqual([]);
     }
+    // The add is on record under the task, and under the program of the variant. The store keeps the
+    // other project as the first side of both links, so the removal is on record there.
+    const logged = await org.query<{ verb: string; entity_type: string; entity_id: string }>(
+      `select verb, entity_type, entity_id from pm.activity
+        where org_id = $1 and verb in ('link.added', 'link.removed') and entity_id = any($2::uuid[])`,
+      [org.orgId, [task.id, programId, fresh]],
+    );
+    expect(new Set(logged.map((row) => `${row.verb} ${row.entity_type} ${row.entity_id}`))).toEqual(
+      new Set([
+        `link.added task ${task.id}`,
+        `link.added project ${programId}`,
+        `link.removed project ${fresh}`,
+      ]),
+    );
   });
 
   it('removes a link from the side that is left once the first side is deleted (F-221)', async () => {
