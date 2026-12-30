@@ -24,7 +24,7 @@ import { saveLaborRules } from './labor-rules';
 import { createPerson, setWage } from './people';
 import { editPunch } from './punch-edits';
 import { recordPunch } from './punches';
-import { clearSampleData } from './sample-data';
+import { clearSampleData, loadSampleData } from './sample-data';
 import { ensureSetup } from './settings';
 import { cancelTimeOff, decideTimeOff, requestTimeOff } from './time-off';
 import { ensureTimeOffTypes } from './time-off-core';
@@ -232,7 +232,7 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
   });
 
   /** A punch that is saved but not committed until `finish` is called. */
-  const heldPunch = async (kind: 'in' | 'out', at: string) => {
+  const heldPunch = async (kind: 'in' | 'out', at: string, who = { personId: person, siteId: site }) => {
     let release = () => {};
     let saved = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -240,8 +240,7 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
     const done = withOrg(org.orgId, () =>
       db.transaction(async (tx) => {
         const result = await recordPunch(tx, org.orgId, {
-          personId: person,
-          siteId: site,
+          ...who,
           kind,
           at: new Date(at),
           source: 'web',
@@ -257,6 +256,30 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
       release();
       return done;
     };
+  };
+  /** The punches and rules of the tests before, so a count tells what a clearing left behind. */
+  const purgeClock = async () => {
+    await other.query(`select set_config('crew.allow_purge', 'on', true)`);
+    for (const table of ['punches', 'time_segments', 'time_days', 'site_rules'])
+      await other.query(`delete from crew.${table} where org_id = $1`, [org.orgId]);
+    await other.query('commit');
+    await other.query('begin');
+  };
+  /** Until a save waits for a row that another transaction holds. */
+  const waitsForRow = async (save: Promise<unknown>) => {
+    let done = false;
+    void save.then(
+      () => (done = true),
+      () => (done = true),
+    );
+    for (let tries = 0; tries < 200 && !done; tries += 1) {
+      const [row] = await org.query<{ waiting: boolean }>(
+        `select exists (select 1 from pg_locks where locktype = 'transactionid' and not granted) as waiting`,
+      );
+      if (row!.waiting) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error('Nothing waited for a row.');
   };
   const rulesOfCard = (date: string) =>
     org.query<{ rulesId: string | null }>(
@@ -345,6 +368,59 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
     const rules = await org.query('select id from crew.site_rules where org_id = $1', [org.orgId]);
     expect(rules).toHaveLength(1);
     await expect(save()).resolves.toMatchObject({ id: (rules[0] as { id: string }).id });
+  });
+
+  const sampleLeft = async () =>
+    (
+      await org.query<{ sites: number; people: number; punches: number; rules: number }>(
+        `select (select count(*)::int from crew.sites where org_id = $1 and is_sample) as sites,
+                (select count(*)::int from crew.people where org_id = $1 and is_sample) as people,
+                (select count(*)::int from crew.punches where org_id = $1) as punches,
+                (select count(*)::int from crew.site_rules where org_id = $1) as rules`,
+        [org.orgId],
+      )
+    )[0];
+  const NOTHING_LEFT = { sites: 0, people: 0, punches: 0, rules: 0 };
+
+  it('lets a sample person finish a punch, then clears it with the rest (F-189)', async () => {
+    await purgeClock();
+    const { siteId } = await loadSampleData(owner);
+    const [sample] = await org.query<{ id: string }>(
+      'select id from crew.people where org_id = $1 and is_sample order by id limit 1',
+      [org.orgId],
+    );
+    const finish = await heldPunch('in', `${day(2)}T07:00:00Z`, { personId: sample!.id, siteId: siteId! });
+    const clear = clearSampleData(owner);
+    await waitsForLock(org, clear, [`crew-punch:${sample!.id}`]);
+    await finish();
+    await clear;
+    expect(await sampleLeft()).toEqual(NOTHING_LEFT);
+  });
+
+  it('lets your own person finish a first punch at the sample site, then clears it (F-189)', async () => {
+    await purgeClock();
+    const { siteId } = await loadSampleData(owner);
+    const finish = await heldPunch('in', `${day(2)}T07:00:00Z`, { personId: person, siteId: siteId! });
+    const clear = clearSampleData(owner);
+    await waitsForRow(clear);
+    await finish();
+    await clear;
+    expect(await sampleLeft()).toEqual(NOTHING_LEFT);
+  });
+
+  it('lets a rule save of the sample site finish, then clears the rule with the rest (F-189)', async () => {
+    await purgeClock();
+    const { siteId } = await loadSampleData(owner);
+    await other.query('select pg_advisory_xact_lock_shared(hashtext($1))', [`crew-rules:${org.orgId}`]);
+    await other.query(
+      `insert into crew.site_rules (org_id, site_id, effective_from, preset) values ($1, $2, $3, 'federal')`,
+      [org.orgId, siteId, WEEK],
+    );
+    const clear = clearSampleData(owner);
+    await waitsForLock(org, clear, [`crew-rules:${org.orgId}`]);
+    await other.query('commit');
+    await clear;
+    expect(await sampleLeft()).toEqual(NOTHING_LEFT);
   });
 
   it('does not hold a punch of another week', async () => {
