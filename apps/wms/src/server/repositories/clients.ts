@@ -61,8 +61,8 @@ const backlog = sql.join(
   sql`, `,
 );
 const productCountSql = sql<number>`(SELECT COUNT(*) FROM products p WHERE p.client_id = clients.id)`;
-const openOrdersSql = sql<number>`(SELECT COUNT(*) FROM shipment_orders so WHERE so.client_id = clients.id AND so.status IN (${backlog}))`;
-const totalOrdersSql = sql<number>`(SELECT COUNT(*) FROM shipment_orders so WHERE so.client_id = clients.id)`;
+const openOrdersSql = sql<number>`(SELECT COUNT(*) FROM shipment_orders so WHERE so.client_id = clients.id AND so.deleted_at IS NULL AND so.status IN (${backlog}))`;
+const totalOrdersSql = sql<number>`(SELECT COUNT(*) FROM shipment_orders so WHERE so.client_id = clients.id AND so.deleted_at IS NULL)`;
 const createdByNameSql = sql<string | null>`(SELECT u.name FROM users u WHERE u.id = clients.created_by)`;
 
 const BINDING: GridBinding = {
@@ -206,11 +206,11 @@ export async function clientKpis(
   const one = async (q: SQL): Promise<number> => Number((await dbGet<{ n: number | null }>(db, q))?.n ?? 0);
   return {
     orders30d: await one(
-      sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE client_id = ${id} AND warehouse_id IN (${wh}) AND created_at >= ${since}`,
+      sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE client_id = ${id} AND deleted_at IS NULL AND warehouse_id IN (${wh}) AND created_at >= ${since}`,
     ),
     unitsShipped30d:
       await one(sql`SELECT COALESCE(SUM(ol.shipped_quantity), 0) AS n FROM order_lines ol JOIN shipment_orders so ON so.id = ol.order_id
-      WHERE so.client_id = ${id} AND so.warehouse_id IN (${wh}) AND so.shipped_at >= ${since}`),
+      WHERE so.client_id = ${id} AND so.deleted_at IS NULL AND so.warehouse_id IN (${wh}) AND so.shipped_at >= ${since}`),
     inventoryUnits: await one(
       sql`SELECT COALESCE(SUM(on_hand), 0) AS n FROM inventory WHERE client_id = ${id} AND warehouse_id IN (${wh})`,
     ),
@@ -221,7 +221,7 @@ export async function clientKpis(
       sql`SELECT COUNT(*) AS n FROM purchase_orders WHERE client_id = ${id} AND warehouse_id IN (${wh}) AND status IN ('Pending', 'Started', 'Receiving')`,
     ),
     openOrders: await one(
-      sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE client_id = ${id} AND warehouse_id IN (${wh}) AND status IN (${backlog})`,
+      sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE client_id = ${id} AND deleted_at IS NULL AND warehouse_id IN (${wh}) AND status IN (${backlog})`,
     ),
     products: await one(sql`SELECT COUNT(*) AS n FROM products WHERE client_id = ${id}`),
   };
@@ -672,7 +672,7 @@ export async function setClientStatus(
         (
           await dbGet<{ n: number }>(
             inner,
-            sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE client_id = ${id} AND status IN (${backlog})`,
+            sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE client_id = ${id} AND deleted_at IS NULL AND status IN (${backlog})`,
           )
         )?.n ?? 0,
       );
