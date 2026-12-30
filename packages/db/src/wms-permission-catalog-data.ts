@@ -1,6 +1,7 @@
 /**
  * Raw permission tree — transcribed from references/logiwa-spec/08-settings-shell.md
- * §Users & Roles → Add/Edit Role permission matrix (377 actions).
+ * §Users & Roles → Add/Edit Role permission matrix (377 actions), less the 74
+ * that no code read (`wms-retired-permissions.ts`, OR-109).
  *
  * An action is either a label (key = slug of the label) or `[key, label]`.
  * `SUPERVISOR_EXCLUDED` lists the items marked ✗ in Logiwa's Supervisor role.
@@ -57,7 +58,6 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
             'Delete',
             'Import File',
             'Import Serial Numbers',
-            'Import Shipped File',
             'Change Log',
             'Cancel',
             'Ship Order',
@@ -72,7 +72,6 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
             'Print Packing Slip',
             'Create Back Order',
             'Change Status',
-            ['shipment_label_upload', 'Shipment Label Upload (SO Details)'],
             'Reprint Label',
             ['other_documents_upload', 'Other Documents Upload (SO Details)'],
             ['create_new_product', 'Create New Product (SO Details)'],
@@ -85,7 +84,6 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
             'Pick/Pack Short Label',
             'Pick Short',
             'Pack Short',
-            ['override_allocation_cancel_warning', 'Override Order Allocation Cancellation Warning'],
             ['print_manifest_bol', 'Print Manifest / BOL'],
             'Unmerge Order',
             'Create Return Label',
@@ -96,12 +94,7 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
             'Print Custom Report',
             'Print End Of The Day Report',
           ]),
-          page('packing_station', 'Packing Station', [
-            'View',
-            'Edit Ship To Address',
-            'Print Packing Slip',
-            'Report Issue',
-          ]),
+          page('packing_station', 'Packing Station', ['View', 'Print Packing Slip', 'Report Issue']),
         ],
       },
       {
@@ -203,7 +196,6 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
             ['transfer_lp_location', 'Transfer LP/Location'],
             'Transfer Product',
             'Add Inventory by Attributes',
-            ['transfer_product_convert_uom', 'Transfer Product - Convert to UOM'],
           ]),
           viewOnly('atp', 'ATP'),
         ],
@@ -264,7 +256,6 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
       {
         label: 'Reports',
         pages: [
-          viewOnly('analytics', 'Analytics'),
           viewOnly('shortage_report', 'Shortage Report'),
           viewOnly('channel_sales_report', 'Channel Sales Report'),
           viewOnly('kit_inventory', 'Kit Inventory'),
@@ -329,7 +320,7 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
       {
         label: 'Configuration',
         pages: [
-          page('warehouse', 'Warehouse', ['View', 'Create', 'Edit', 'Delete', 'Change Log']),
+          page('warehouse', 'Warehouse', ['View', 'Create', 'Edit']),
           page('mobile_carts', 'Mobile Carts', ['View', 'Create', 'Edit', 'Delete', 'Label', 'Duplicate']),
           page('lp_types', 'LP Types', ['View', 'Create', 'Edit', 'Delete', 'Custom Field Management']),
           page('lp_numbers', 'LP Numbers', [
@@ -365,7 +356,6 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
             'Delete',
             'Duplicate',
           ]),
-          page('barcode_templates', 'Barcode Templates', ['View', 'Create', 'Edit', 'Delete']),
         ],
       },
       {
@@ -410,94 +400,15 @@ export const PERMISSION_TREE: readonly GroupSpec[] = [
       {
         label: 'Mobile',
         pages: [
-          page('sorting', 'Sorting', [
-            ['view', 'View Sorting'],
-            'View Sorting Operations',
-            'View Sorting Control',
-          ]),
-          viewOnly('vas_entry', 'VAS Entry'),
-          page('picking', 'Picking', [
-            ['view', 'View Picking'],
-            'View Pick to Location',
-            'View Pick and Sort',
-            'Pick Your Jobs',
-            'Pick Jobs From Pool',
-            'Pick Specific Orders',
-            'Damaged Action',
-            'Missing Action',
-            'Skip Action',
-            'Alternate License Plate',
-            ['inventory_lookup_by_lp_product', 'Inventory Lookup By LP Product'],
-          ]),
-          page('receiving', 'Receiving', [
-            ['view', 'View Receiving'],
-            'Damaged Action',
-            'Create New Product',
-            'Capture Product Photo',
-            'Edit Product Physical Attributes',
-            [
-              'edit_physical_attributes_verification',
-              'Edit Product Physical Attributes during Receiving Verification',
-            ],
-          ]),
-          page('transfer', 'Transfer', [
-            ['view', 'View Transfer'],
-            'View Transfer Product',
-            ['view_transfer_lp_tote', 'View Transfer LP/Tote'],
-            'View Transfer Location',
-            'View Directed Putaway',
-            ['view_lp_putaway_directed', 'View LP Put Away in Directed Putaway'],
-            ['view_product_putaway_directed', 'View Product Put Away in Directed Put Away'],
-            ['uom_bulk_transfer', 'View Convert to UOM option under Bulk Product Transfer'],
-            ['uom_one_by_one_transfer', 'View Convert to UOM option under One-by-One Product Transfer'],
-            ['uom_bulk_directed_putaway', 'View Convert to UOM option under Bulk Product Directed Putaway'],
-            [
-              'uom_one_by_one_directed_putaway',
-              'View Convert to UOM option under One-by-One Product Directed Putaway',
-            ],
-            'Sequential LP Putaway',
-            'Action Button in Screens',
-          ]),
-          page('replenishment', 'Replenishment', [
-            'View',
-            'View Direct Put',
-            'View Pick & Put',
-            ['replenish_from_assigned_jobs', 'Replenish a Job From the Assigned Jobs'],
-            ['replenish_from_job_pool', 'Replenish a Job From the Job Pool'],
-            ['replenish_from_scan', 'Replenish a Job From Scan or Enter'],
-            'Missing Action',
-            'Skip Action',
-            'Damaged Action',
-            'Cancel Task',
-          ]),
-          page('loading', 'Loading', [['view', 'View Loading']]),
-          page('shipment', 'Shipment', [['view', 'View Ship Location'], 'View Ship With Shipment Plan']),
           page('cycle_count', 'Cycle Count', [
             ['view', 'View Count'],
             'View Your Jobs',
             'View Job Pool',
             'Complete Count & Update Inventory',
-            ['skip_location_action', 'Skip Location option in action button in Location Confirmation'],
-            ['mark_damage_action', 'Mark as damage option in action button in Product Confirmation'],
-            'Reset Location Count',
-            'Complete Location Count',
           ]),
           page('instant_count', 'Instant Count', [
-            ['view', 'View Instant Count'],
             'Create New Instant Count',
-            'Resume Active Instant Count',
-            'Reset Location Count',
-            'Cancel Location Count',
             'Complete Count & Update Inventory',
-            'Cancel Instant Count',
-            'Mark as Damaged',
-          ]),
-          page('look_up', 'Look Up', [['view', 'View Look Up']]),
-          page('profile', 'Profile (Mobile)', [
-            'Change Password',
-            'Change Warehouse',
-            'Device Settings',
-            'Language',
           ]),
         ],
       },
@@ -524,10 +435,4 @@ export const SUPERVISOR_EXCLUDED: readonly string[] = [
   'fulfillment.job_management.print_packing_list',
   'fulfillment.job_management.print_mobile_cart_layout',
   'settings.shipment_packages.custom_field_management',
-  'settings.barcode_templates.view',
-  'settings.barcode_templates.create',
-  'settings.barcode_templates.edit',
-  'settings.barcode_templates.delete',
-  'mobile.picking.alternate_license_plate',
-  'mobile.picking.inventory_lookup_by_lp_product',
 ];

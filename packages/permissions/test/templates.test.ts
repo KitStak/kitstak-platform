@@ -24,10 +24,10 @@ describe('role templates', () => {
     expect(size('ledger.admin')).toBe(21);
     expect(size('ledger.viewer')).toBe(5);
     expect(size('pulse.owner')).toBe(26);
-    expect(size('wms.admin')).toBe(380);
-    expect(size('wms.manager')).toBe(375);
-    expect(size('wms.operator')).toBe(197);
-    expect(size('wms.viewer')).toBe(66);
+    expect(size('wms.admin')).toBe(306);
+    expect(size('wms.manager')).toBe(305);
+    expect(size('wms.operator')).toBe(132);
+    expect(size('wms.viewer')).toBe(62);
     expect(size('core.owner')).toBe(24);
     expect(size('core.admin')).toBe(21);
     expect(size('crm.owner')).toBe(28);

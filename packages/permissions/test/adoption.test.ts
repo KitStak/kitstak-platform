@@ -88,7 +88,7 @@ it.each([
 });
 
 // Seed access.ts assigns Client a restricted subset of Viewer. The custom
-// Night Supervisor in f110-grant-limit.test.ts predates the five D8 additions.
+// Night Supervisor in f110-grant-limit.test.ts predates the D8 additions.
 const client = wms.viewer[0].filter(
   (key) =>
     /^(fulfillment|inventory|reports|mobile)\./.test(key) ||
@@ -98,8 +98,6 @@ const clerk = [
   'fulfillment.shipment_orders.create_return_label',
   'fulfillment.job_management.print_packing_list',
   'fulfillment.job_management.print_mobile_cart_layout',
-  'mobile.picking.alternate_license_plate',
-  'mobile.picking.inventory_lookup_by_lp_product',
 ];
 const night = wms.manager[0].filter((key) => !clerk.includes(key));
 it.each([
@@ -108,7 +106,7 @@ it.each([
 ])(
   'preserves explicit WMS $name permissions without legacy fallback or D8 expansion',
   ({ legacyRole, keys }) => {
-    expect(night.length).toBe(wms.manager[0].length - 5);
+    expect(night.length).toBe(wms.manager[0].length - clerk.length);
     const input = {
       legacyRole,
       hasProfile: true,

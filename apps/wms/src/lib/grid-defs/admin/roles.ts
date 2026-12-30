@@ -1,5 +1,6 @@
 /** Roles grid, Add/Edit Role drawer and Manage Restrictions schemas (M14). PURE. */
 import { z } from 'zod';
+import { RETIRED_WMS_PERMISSIONS } from '@kitstak/db/wms-retired-permissions';
 import { ROLE_CATEGORIES, ROLE_RESTRICTIONS } from '@/lib/enums';
 import { PERMISSION_TREE, PERMISSIONS, isPermissionKey } from '@/server/auth/permission-catalog';
 import { bulkIdsSchema, requiredText, versionField, type AdminField } from './common';
@@ -61,13 +62,17 @@ export const ROLE_SORT_FIELDS = [
 ] as const;
 export const ROLE_SEARCH_FIELDS = ['name'] as const;
 
+const RETIRED: ReadonlySet<string> = new Set(RETIRED_WMS_PERMISSIONS);
+
 export const roleSchema = z.object({
   name: requiredText('Name', 60),
   description: requiredText('Description', 250),
   category: z.enum(ROLE_CATEGORIES, { error: 'Choose a role category' }),
   permissions: z
     .array(z.string().max(120))
-    .max(PERMISSIONS.length)
+    .max(PERMISSIONS.length + RETIRED.size)
+    // A page opened before the keys were removed still sends them. They grant nothing.
+    .transform((keys) => keys.filter((key) => !RETIRED.has(key)))
     .refine((keys) => keys.every(isPermissionKey), 'Unknown permission'),
   version: versionField,
 });
