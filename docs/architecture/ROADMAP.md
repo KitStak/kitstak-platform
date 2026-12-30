@@ -68,8 +68,8 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
       AZ-22 is partial. Remaining: the 260 frozen role name comparisons, the earlier role model editors and the
       other open items of AZ-22, and the limits of AZ-23 that V-039 names.
 - [ ] T-21. The write integrity audit is `READINESS.md` section 9, and its gaps in billing, Ledger, Pulse,
-      Projects, the WMS and CRM item writes are fixed (#457, #461, #465, #466, #467, #474, #476). Remaining: the
-      limits and unsettled paths of DB-05, and the import and column rewrite paths of DB-08.
+      Projects, the WMS and CRM item writes are fixed (#457, #461, #465, #466, #467, #474, #476). The
+      paths of DB-05 are settled (F-261). Remaining: the import and column rewrite paths of DB-08.
 - [ ] T-24. The database locks the header of an issued Ledger invoice (#450). Remaining for DB-09: the documents
       that still read live data, listed for the owner in `READINESS.md` 9.3.
 - [ ] T-25. The entity panel section contract, server resolver and panel component exist (#446, #449), and

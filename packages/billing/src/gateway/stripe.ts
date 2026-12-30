@@ -62,6 +62,9 @@ const SUBSCRIPTION_EXPAND = ['default_payment_method', 'customer.invoice_setting
 /** Marks the invoice that bills the new period when a pause is ended early. Its value is the subscription id. */
 const RESTART_MARK = 'kitstak_restart';
 
+/** Metadata on a second subscription that is being canceled and refunded. Only the server writes it. */
+const DUPLICATE_MARK = 'kitstak_duplicate';
+
 type Loose = Record<string, unknown>;
 
 function loose(value: unknown): Loose {
@@ -411,6 +414,7 @@ function toSubscription(subscription: unknown, facts: UpcomingFacts | null = nul
     cancelAt: fromUnix(record.cancel_at),
     canceledAt: fromUnix(record.canceled_at),
     endedAt: fromUnix(record.ended_at),
+    canceledAsDuplicate: str(loose(record.metadata)[DUPLICATE_MARK]) === 'true',
     pauseResumesAt,
     paymentMethod,
     latestInvoiceId: idOf(record.latest_invoice),
@@ -1034,6 +1038,8 @@ export function createStripeGateway(
       const invoiceId = idOf(record.latest_invoice);
       const status = str(record.status);
       if (status !== 'canceled' && status !== 'incomplete_expired') {
+        // The mark goes first. If a step below fails, the retry sees why this one was canceled.
+        await stripe().subscriptions.update(subscriptionId, { metadata: { [DUPLICATE_MARK]: 'true' } });
         // No final invoice and no proration: the whole payment goes back below.
         await stripe().subscriptions.cancel(subscriptionId, { invoice_now: false, prorate: false });
       }
@@ -1043,8 +1049,10 @@ export function createStripeGateway(
         await stripe().invoices.voidInvoice(invoiceId);
         return { refundedCents: 0 };
       }
-      const paid = (num(invoice.amount_paid) ?? 0) - (num(invoice.post_payment_credit_notes_amount) ?? 0);
-      if (invoice.status !== 'paid' || paid <= 0) return { refundedCents: 0 };
+      if (invoice.status !== 'paid') return { refundedCents: 0 };
+      const sentBack = num(invoice.post_payment_credit_notes_amount) ?? 0;
+      const paid = (num(invoice.amount_paid) ?? 0) - sentBack;
+      if (paid <= 0) return { refundedCents: sentBack };
       // A credit note with a refund sends the money back to the card and shows on the invoice.
       await stripe().creditNotes.create({
         invoice: invoiceId,
@@ -1052,7 +1060,7 @@ export function createStripeGateway(
         refund_amount: paid,
         reason: 'duplicate',
       });
-      return { refundedCents: paid };
+      return { refundedCents: sentBack + paid };
     },
 
     async cancelNow(subscriptionId) {

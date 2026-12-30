@@ -410,6 +410,7 @@ describe('Stripe adapter: reading a subscription', () => {
       paymentMethod: { brand: 'visa', last4: '4242', expMonth: 8, expYear: 2028 },
       latestInvoiceId: 'in_1',
       // Stripe gave no preview of the next invoice here: no credit known, no next bill claimed.
+      canceledAsDuplicate: false,
       creditBalanceCents: 0,
       upcoming: null,
     });
@@ -1421,6 +1422,10 @@ describe('Stripe adapter: one plan per organization', () => {
       post_payment_credit_notes_amount: 0,
     });
     await expect(gateway.cancelAndRefund('sub_2')).resolves.toEqual({ refundedCents: 2900 });
+    expect(calls.subUpdate.mock.calls[0]).toEqual(['sub_2', { metadata: { kitstak_duplicate: 'true' } }]);
+    expect(calls.subUpdate.mock.invocationCallOrder[0]!).toBeLessThan(
+      calls.subCancel.mock.invocationCallOrder[0]!,
+    );
     expect(calls.subCancel.mock.calls[0]).toEqual(['sub_2', { invoice_now: false, prorate: false }]);
     expect(calls.creditNoteCreate.mock.calls[0]![0]).toEqual({
       invoice: 'in_2',
@@ -1441,7 +1446,8 @@ describe('Stripe adapter: one plan per organization', () => {
       amount_paid: 2900,
       post_payment_credit_notes_amount: 2900,
     });
-    await expect(gateway.cancelAndRefund('sub_2')).resolves.toEqual({ refundedCents: 0 });
+    // The answer is what was sent back, also by an earlier try.
+    await expect(gateway.cancelAndRefund('sub_2')).resolves.toEqual({ refundedCents: 2900 });
     expect(calls.subCancel).not.toHaveBeenCalled();
     expect(calls.creditNoteCreate).not.toHaveBeenCalled();
 

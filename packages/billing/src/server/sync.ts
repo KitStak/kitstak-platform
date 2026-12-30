@@ -10,6 +10,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import {
   billingAccounts,
+  billingAuditLog,
   billingInvoices,
   billingSubscriptions,
   entitlements,
@@ -28,7 +29,7 @@ import {
   type ProductId,
 } from '../catalog';
 import { type BillingResult, billingError, billingOk } from '../errors';
-import type { GatewayInvoice, GatewayKind, GatewaySubscription } from '../gateway/types';
+import type { BillingGateway, GatewayInvoice, GatewayKind, GatewaySubscription } from '../gateway/types';
 import { isLiveSubscriptionStatus, planEndedWords, type PlanState } from '../plan-state';
 import { recordAudit } from './audit';
 import {
@@ -566,6 +567,10 @@ export async function isForeignSubscription(
  *
  * If the plan we know turns out to be gone at the gateway (an event was lost), that is recorded
  * first and the newcomer is let in.
+ *
+ * The cancel and the refund are calls inside the caller's transaction, under the organization lock, so
+ * two events cannot both send the money back. When one of them fails, or the transaction does, the
+ * newcomer carries the gateway's mark and has no activity line. The next event finishes the rest (F-261).
  */
 export async function rejectSecondSubscription(
   rt: BillingRuntime,
@@ -573,11 +578,20 @@ export async function rejectSecondSubscription(
   input: { orgId: string; subscription: GatewaySubscription; eventId?: string },
 ): Promise<boolean> {
   const gateway = rt.gateway;
-  const { orgId, subscription } = input;
+  const { orgId } = input;
   if (!gateway) return false;
   await lockOrgBilling(db, orgId);
   const [prev] = await db.select().from(billingSubscriptions).where(eq(billingSubscriptions.orgId, orgId));
-  if (!prev || prev.gatewaySubscriptionId === subscription.id || prev.gateway !== gateway.kind) return false;
+  if (!prev || prev.gatewaySubscriptionId === input.subscription.id || prev.gateway !== gateway.kind)
+    return false;
+  // The caller read the newcomer before the lock. Another event may have canceled it since then.
+  const subscription = (await gateway.getSubscription(input.subscription.id)) ?? input.subscription;
+  const newcomer = { ...input, subscription, keptSubscriptionId: prev.gatewaySubscriptionId };
+  if (subscription.canceledAsDuplicate) {
+    if (!(await duplicateLineExists(db, orgId, subscription.id)))
+      await refundSecondSubscription(gateway, db, newcomer);
+    return true;
+  }
   if (!isLiveSubscriptionStatus(prev.status)) return false;
   // `incomplete` counts too: a second first payment that is still being tried must not stay open.
   if (subscription.status === 'canceled') return false;
@@ -604,6 +618,37 @@ export async function rejectSecondSubscription(
     return false;
   }
 
+  await refundSecondSubscription(gateway, db, newcomer);
+  return true;
+}
+
+/** True when the activity log says this second subscription was canceled and its money sent back. */
+export async function duplicateLineExists(
+  db: BillingDb,
+  orgId: string,
+  subscriptionId: string,
+): Promise<boolean> {
+  const [found] = await db
+    .select({ id: billingAuditLog.id })
+    .from(billingAuditLog)
+    .where(
+      and(
+        eq(billingAuditLog.orgId, orgId),
+        eq(billingAuditLog.action, 'checkout.duplicate_refunded'),
+        sql`${billingAuditLog.data}->>'subscriptionId' = ${subscriptionId}`,
+      ),
+    )
+    .limit(1);
+  return found !== undefined;
+}
+
+/** Cancels the newcomer, sends its payment back, and stores its invoice and the activity line. */
+async function refundSecondSubscription(
+  gateway: BillingGateway,
+  db: BillingDb,
+  input: { orgId: string; subscription: GatewaySubscription; keptSubscriptionId: string; eventId?: string },
+): Promise<void> {
+  const { orgId, subscription, keptSubscriptionId } = input;
   const { refundedCents } = await gateway.cancelAndRefund(subscription.id);
   const invoice = subscription.latestInvoiceId
     ? await gateway.getInvoice(subscription.latestInvoiceId)
@@ -623,16 +668,15 @@ export async function rejectSecondSubscription(
       refundedCents > 0
         ? `A second payment of ${formatMoney(refundedCents)} came in for a plan you already have. We canceled it and sent the money back.`
         : 'A second checkout finished for a plan you already have. We canceled it. Nothing was charged for it.',
-    data: { subscriptionId: subscription.id, keptSubscriptionId: prev.gatewaySubscriptionId, refundedCents },
+    data: { subscriptionId: subscription.id, keptSubscriptionId, refundedCents },
     ...(input.eventId ? { eventId: input.eventId } : {}),
   });
   logBilling('warn', 'canceled and refunded a second subscription', {
     orgId,
     subscriptionId: subscription.id,
-    kept: prev.gatewaySubscriptionId,
+    kept: keptSubscriptionId,
     refundedCents,
   });
-  return true;
 }
 
 /**

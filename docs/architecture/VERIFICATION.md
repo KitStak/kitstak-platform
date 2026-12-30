@@ -33,8 +33,8 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
 - **DATA-07.** #515 and #543 with F-152, F-153 and F-154. `lost-worker.test.ts`, `feed-delivery.db.test.ts` and the
   lease tests of Crew and Pulse. The hosted lost worker check is an owner step (`INTEGRATION_MATRIX.md` 5.2, D9).
 - **DB-05.** #618 and #655. `sync-pair.db.test.ts` (Ledger) and `label-writes.test.ts` (WMS). The seat count takes
-  its turn, and `seat-race.db.test.ts` (billing) sends two requests for the last seat. `rejectSecondSubscription` and `checkout.ts` each
-  call the gateway inside a transaction. Two labels bought for one order at the same moment are both kept. Projects `closeMonth` and Ledger `draftPeriod`
+  its turn, and `seat-race.db.test.ts` (billing) sends two requests for the last seat. A refund of a second plan
+  that failed half way is finished by the next event (F-261, `atomic-writes.db.test.ts`). Two labels bought for one order at the same moment are both kept. Projects `closeMonth` and Ledger `draftPeriod`
   write in a loop (`READINESS.md`).
 - **DB-09.** #583, #617, #620, #624, #631, #642 and #670. `bill-vendor.db.test.ts`, `bill-client-name.test.ts`,
   `wage-lock.db.test.ts`, `approval-race.db.test.ts` and `sales-workflows.integration.test.ts`. A record approved before

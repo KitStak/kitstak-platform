@@ -192,6 +192,8 @@ interface SubscriptionDoc {
   cancelAt: string | null;
   canceledAt: string | null;
   endedAt: string | null;
+  /** Set by `cancelAndRefund`. Missing on every other doc. */
+  canceledAsDuplicate?: boolean;
   pauseResumesAt: string | null;
   latestInvoiceId: string | null;
   /** Old place for credit. Always 0 on new documents; see `CustomerDoc.creditCents`. */
@@ -520,6 +522,7 @@ async function toGatewaySubscription(db: BillingDb, doc: SubscriptionDoc): Promi
     cancelAt: dateOrNull(doc.cancelAt),
     canceledAt: dateOrNull(doc.canceledAt),
     endedAt: dateOrNull(doc.endedAt),
+    canceledAsDuplicate: doc.canceledAsDuplicate === true,
     pauseResumesAt: dateOrNull(doc.pauseResumesAt),
     paymentMethod: cardSummary(await cardOf(db, doc.customerId)),
     latestInvoiceId: doc.latestInvoiceId,
@@ -1038,8 +1041,8 @@ export function createTestGateway(input: {
       let refundedCents = 0;
       const invoice = sub.latestInvoiceId ? await load<InvoiceDoc>(db, sub.latestInvoiceId, 'invoice') : null;
       if (invoice && invoice.status === 'paid') {
-        refundedCents = Math.max(0, invoice.amountPaidCents - (invoice.refundedCents ?? 0));
-        invoice.refundedCents = (invoice.refundedCents ?? 0) + refundedCents;
+        refundedCents = Math.max(invoice.amountPaidCents, invoice.refundedCents ?? 0);
+        invoice.refundedCents = refundedCents;
         await save(db, 'invoice', sub.orgId, invoice);
       } else if (invoice && invoice.status === 'open') {
         invoice.status = 'void';
@@ -1048,6 +1051,7 @@ export function createTestGateway(input: {
         await save(db, 'invoice', sub.orgId, invoice);
       }
       if (sub.status !== 'canceled') {
+        sub.canceledAsDuplicate = true;
         sub.status = 'canceled';
         sub.canceledAt = iso(now);
         sub.endedAt = iso(now);
