@@ -139,6 +139,62 @@ describe.skipIf(!ready)('CRM accounts become Ledger customers (SPEC 9.6)', () =>
     expect(found.accounts.some((account) => account.itemId === linked)).toBe(false);
   }, 60_000);
 
+  it('offers and adds only accounts on boards the person can open and change in the CRM (F-256)', async () => {
+    if (!has) return;
+    const boardId = async (kind: string) =>
+      (
+        await org.query<{ id: string }>(
+          'select id::text as id from crm.boards where org_id = $1 and kind = $2',
+          [org.orgId, kind],
+        )
+      )[0]!.id;
+    const [accounts, contacts, deals] = [
+      await boardId('accounts'),
+      await boardId('contacts'),
+      await boardId('deals'),
+    ];
+    const books = await org.member('member', 'CRM Books');
+    await org.query("insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, 'bookkeeper')", [
+      org.orgId,
+      books.userId,
+    ]);
+    const privacy = (id: string, value: string) =>
+      org.query('update crm.boards set privacy = $3 where org_id = $1 and id = $2', [org.orgId, id, value]);
+    const names = async (ctx: DomainContext) => {
+      const found = await crmAccountsToAdd(ctx);
+      return found.available ? found.accounts.map((account) => account.name) : null;
+    };
+    expect(await names(books)).toEqual(['Beacon Pharma', 'Meridian Industries']);
+    try {
+      // Contacts and deals they cannot open give no email and no terms.
+      await privacy(contacts, 'private');
+      await privacy(deals, 'private');
+      const found = await crmAccountsToAdd(books);
+      expect(found.available && found.accounts[0]).toMatchObject({ billingEmail: null, termsText: null });
+
+      // An accounts board they cannot open: nothing is listed, and a known id is not added.
+      await privacy(accounts, 'private');
+      expect(await names(books)).toEqual([]);
+      await expect(addCustomerFromCrm(books, beacon)).rejects.toThrow(/already a customer, or it is gone/);
+      expect(await names(owner)).toEqual(['Beacon Pharma', 'Meridian Industries']);
+
+      // On the board with view only access: the link is a change in the CRM, so still nothing.
+      await org.query(
+        "insert into crm.board_members (org_id, board_id, user_id, role) values ($1, $2, $3, 'viewer')",
+        [org.orgId, accounts, books.userId],
+      );
+      expect(await names(books)).toEqual([]);
+      await org.query("update crm.board_members set role = 'editor' where board_id = $1 and user_id = $2", [
+        accounts,
+        books.userId,
+      ]);
+      expect(await names(books)).toEqual(['Beacon Pharma', 'Meridian Industries']);
+    } finally {
+      await org.query('delete from crm.board_members where user_id = $1', [books.userId]);
+      for (const id of [accounts, contacts, deals]) await privacy(id, 'main');
+    }
+  }, 60_000);
+
   it('rolls back both customer and profile when a concurrent writer takes the CRM link', async () => {
     if (!has) return;
     const lostRace = vi.spyOn(linksBridge, 'linkCrmCustomer').mockResolvedValueOnce(false);

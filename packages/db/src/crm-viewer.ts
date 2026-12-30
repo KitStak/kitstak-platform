@@ -58,7 +58,7 @@ export async function loadCrmViewer(
 ): Promise<CrmBoardViewer> {
   const { orgId, userId } = reader;
   if (reader.actorKind !== 'user')
-    return { orgId, userId, role: 'owner', readAll: true, boards: true, items: true };
+    return { orgId, userId, role: 'owner', readAll: true, boards: true, items: true, writes: true };
   // The organization membership, read here: with Core roles the role on the app's own context is the
   // person's role in that app, and the CRM rule goes by the organization role.
   const [row] = await queryRows<{ role: string }>(
@@ -83,7 +83,8 @@ function viewerOf(
   parts: CrmViewerParts,
 ): CrmBoardViewer {
   const membership = parts.parseOrgRole(orgRole);
-  if (!membership) return { orgId, userId, role: 'guest', readAll: false, boards: false, items: false };
+  if (!membership)
+    return { orgId, userId, role: 'guest', readAll: false, boards: false, items: false, writes: false };
   const who = {
     kind: 'session',
     orgId,

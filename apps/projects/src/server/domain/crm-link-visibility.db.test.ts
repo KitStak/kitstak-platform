@@ -291,6 +291,13 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
       expect([...(await crmNameReaders(owner, crm.open, told))]).toEqual([reader.userId]);
       expect((await crmNameReaders(owner, crm.hidden, told)).size).toBe(0);
       expect(JSON.stringify(added)).not.toContain(SECRET);
+      // No CRM role at all (OR-124): they know that a record is linked, and not which one.
+      const noRole = await reads(await org.member('member', 'No CRM role'));
+      for (const list of linksOf(noRole)) {
+        expect(names(list)).toEqual(none());
+        expect(list.length).toBeGreaterThan(0);
+      }
+      expect(JSON.stringify(noRole)).not.toMatch(/Quiet takeover|Spring order/);
       const noItems = await reads(boardsOnly);
       for (const list of linksOf(noItems)) expect(names(list)).toEqual(none());
       expect(JSON.stringify(noItems)).not.toMatch(/Quiet takeover|Spring order/);

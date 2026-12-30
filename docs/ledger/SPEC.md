@@ -1183,7 +1183,8 @@ in tabs show invoice numbers as links; the close screen changes per 4.11. A job 
 
 - **Ledger reads**: account name, billing contact email and payment terms. Terms come from a won deal's or the account's `payment_terms` column when the board
   has one and its text parses ("Net 30", "Due on receipt"); else nothing. The customer link is `crm.customer_links`; a CRM account with no `core.customers` row
-  can be turned into one from the Ledger customer picker (it makes the `core.customers` row and the link, the same way WMS does).
+  can be turned into one from the Ledger customer picker (it makes the `core.customers` row and the link, the same way WMS does). The picker offers only
+  accounts on boards the person can open and change in the CRM.
 - **CRM shows** (CRM server routes over the bridge): an item panel **Money** tab on account items (balance, past due, oldest open invoice and days past due,
   open invoices list, promise, "Open in Ledger"), a header line ("Owes $12,400 · 34 days past due"), and a balance column option on account boards. People
   without the right see "34 days past due · 3 open invoices" with no amount. A CRM automation trigger "An account is past due by N days" reads the bridge on

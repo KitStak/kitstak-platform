@@ -51,6 +51,8 @@ export interface CrmBoardViewer {
   readonly boards: boolean;
   /** Holds `crm.items.read`: may be shown an item. */
   readonly items: boolean;
+  /** Holds `crm.items.write`. A board can still be view only for them (`crmWritableBoards`). */
+  readonly writes: boolean;
 }
 
 /**
@@ -89,6 +91,7 @@ export function crmBoardViewer(input: {
     readAll: (role === 'owner' || role === 'admin') && input.can('crm.boards.read_all'),
     boards: input.can('crm.boards.read'),
     items: input.can('crm.items.read'),
+    writes: input.can('crm.items.write'),
   };
 }
 
@@ -122,6 +125,14 @@ export function crmVisibleBoards(viewer: Pick<CrmBoardViewer, 'orgId' | 'userId'
  */
 export function crmBoardAllowsWrite(who: { readonly admin: boolean; readonly boardRole: string | null }) {
   return who.admin || who.boardRole !== 'viewer';
+}
+
+/** `crmBoardAllowsWrite` as a WHERE fragment (alias `b`), with the item right. Add it to the boards they can see. */
+export function crmWritableBoards(viewer: CrmBoardViewer): SQL {
+  if (!viewer.items || !viewer.writes) return sql`false`;
+  if (viewer.readAll) return sql`true`;
+  return sql`not exists (select 1 from ${crmRead.board_members(viewer.orgId)} bv
+    where bv.board_id = b.id and bv.user_id = ${viewer.userId}::uuid and bv.role = 'viewer')`;
 }
 
 /** No positional guesses when a deal has multiple or malformed account references. */
@@ -169,11 +180,11 @@ interface DealRow {
   core_customer_id: string | null;
 }
 
-/** The stage label object of deal `i` on its own board. */
 /** Is this stage label (jsonb) a won stage? Marked done, and not a lost stage by its id or name (F-254). */
 export const wonLabel = (label: SQL): SQL =>
   sql`(coalesce(${label} ->> 'isDone', 'false') = 'true' and concat_ws(' ', ${label} ->> 'id', ${label} ->> 'name') !~* ${LOST_STAGE_SQL})`;
 
+/** The stage label object of deal `i` on its own board. */
 const STAGE_LABEL = (orgId: string) => sql`(select l from ${crmRead.columns(orgId)} c,
     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
    where c.board_id = i.board_id and c.key = 'stage' and c.deleted_at is null and l ->> 'id' = i.values #>> '{stage,labelId}' limit 1)`;
