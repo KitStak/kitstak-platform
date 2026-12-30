@@ -528,6 +528,12 @@ export const clearAccrualReview = scoped(async function clearAccrualReview(
     await tx.execute(
       sql`update ledger.periods set checklist = ${JSON.stringify({ ...checklist, accrual: null })}::jsonb, updated_at = now() where id = ${row.id}::uuid`,
     );
+    await logActivity(tx, ctx, {
+      verb: 'close.accrual_cleared',
+      entityType: 'period',
+      entityId: row.id,
+      after: { month },
+    });
   });
 });
 

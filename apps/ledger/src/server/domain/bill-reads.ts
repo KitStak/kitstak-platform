@@ -396,6 +396,7 @@ const VERB_WORDS: Readonly<Record<string, string>> = {
   'vendor_credit.approved': 'Approved',
   'bill.auto_approved': 'Approved on entry by the auto approve rule',
   'bill.sent_back': 'Sent back',
+  'bill.rechecked': 'Receipt checked again',
   'bill.voided': 'Voided',
   'bill.scheduled': 'Pay date set',
   'bill.unscheduled': 'Pay date cleared',

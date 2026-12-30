@@ -256,7 +256,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **AZ-03.** The live retest.
 - **AZ-04.** T-27 activation remains on hold.
 - **AZ-10.** 74 WMS permissions that nothing read are removed (OR-109). Five stay marked as not enforced.
-- **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles, and no test proves that every sensitive action writes an audit record (`PERMISSION_REGISTRY.md` 5.7).
+- **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles. That a sensitive action leaves a record is now tested (F-262).
 - **UX-02.** Inputs, select, combobox, date picker and table in the CRM and Projects, and the toast, drawer and page header of the WMS.
 - **UX-03.** The WMS report, rule, billing and permission grids, and nothing proves one set of layouts and interactions across the suite.
 - **MAINT-03.** File answers built outside the shared module in the CRM, WMS, Portal, Pulse and Projects (ZIP exports, CSV templates, printouts, the invoice PDF, program downloads).

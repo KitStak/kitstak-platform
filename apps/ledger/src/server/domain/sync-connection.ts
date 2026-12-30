@@ -216,9 +216,20 @@ export const dropPendingCompany = scoped(async function dropPendingCompany(
   ctx: DomainContext,
 ): Promise<void> {
   await requireRight(ctx, 'sync:manage');
-  await db.execute(
-    sql`update ledger.sync_connections set pending_realm_id = null, pending_company_name = null, pending_tokens_enc = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}`,
-  );
+  await db.transaction(async (tx) => {
+    const pending = await tx.execute<{ name: string | null }>(
+      sql`select pending_company_name as name from ledger.sync_connections where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and pending_realm_id is not null for update`,
+    );
+    if (!pending.rows[0]) return;
+    await tx.execute(
+      sql`update ledger.sync_connections set pending_realm_id = null, pending_company_name = null, pending_tokens_enc = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}`,
+    );
+    await logActivity(tx, ctx, {
+      verb: 'sync.pending_dropped',
+      entityType: 'sync',
+      before: { companyName: pending.rows[0].name },
+    });
+  });
 });
 
 /** Disconnect keeps the mappings and remote ids; reconnecting the same company resumes. */

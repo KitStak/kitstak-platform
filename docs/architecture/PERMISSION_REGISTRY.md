@@ -836,8 +836,11 @@ or be listed with its reason in `test/sensitive-paths.json`. A new grant path fa
 5. Billing manager under the earlier role model writes `core.billing_managers` after the owner check only, with any
    session.
 6. `setRolePermissions` has no caller outside tests: no screen edits a custom role after it is made.
-7. Use of an H permission is audited by each app's own activity log, by convention. No test proves every H action
-   writes one.
+7. Closed by F-262. `packages/permissions/test/sensitive-audit.test.ts` reads the server code of every app: code that
+   asks for an H permission and changes data must reach a function that writes an activity, change log or audit
+   record, and every H permission that lets a person change something is covered or listed in
+   `sensitive-audit.json`. It proves one way through each action, not every way, and it takes the billing manager
+   right on one action only.
 8. Separation of duties is a warning only, and the Ledger "Approves bills" switch gives a bookkeeper both halves of
    the one pair without it.
 9. Closed by #654. The Pulse role editor refuses an automation, integration or job under both role models.
