@@ -515,6 +515,7 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
     let archived = 0;
     for (let start = 0; start < createdIds.length; start += 500) {
       const chunk = createdIds.slice(start, start + 500);
+      await lockItemsForWrite(tx, chunk);
       const rows = await tx.db
         .select()
         .from(items)

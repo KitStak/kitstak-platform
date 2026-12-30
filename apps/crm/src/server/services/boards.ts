@@ -498,13 +498,16 @@ export async function duplicateBoard(
         .where(and(eq(items.boardId, boardId), isNull(items.deletedAt), isNull(items.archivedAt)))
         .orderBy(asc(items.parentItemId), asc(items.position));
       const itemMap = new Map<string, string>();
-      const ordered = [
-        ...sourceItems.filter((row) => !row.parentItemId),
-        ...sourceItems.filter((row) => row.parentItemId),
-      ];
-      for (let start = 0; start < ordered.length; start += 250) {
-        const chunk = ordered.slice(start, start + 250).filter((row) => groupMap.has(row.groupId));
-        if (chunk.length === 0) continue;
+      // Parents first, then subitems: a subitem needs the id of its copied parent. One whose parent is
+      // not copied stays behind, so it never turns into an item (F-204).
+      const copyable = sourceItems.filter((row) => groupMap.has(row.groupId));
+      const parents = copyable.filter((row) => !row.parentItemId);
+      const parentIds = new Set(parents.map((row) => row.id));
+      const subitems = copyable.filter((row) => row.parentItemId && parentIds.has(row.parentItemId));
+      const chunks = [parents, subitems].flatMap((rows) =>
+        Array.from({ length: Math.ceil(rows.length / 250) }, (_, n) => rows.slice(n * 250, (n + 1) * 250)),
+      );
+      for (const chunk of chunks) {
         const inserted = await tx.db
           .insert(items)
           .values(

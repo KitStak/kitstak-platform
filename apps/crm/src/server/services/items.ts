@@ -209,6 +209,8 @@ export async function insertItem(
       name: input.name,
       position,
       values,
+      // Added while the parent was being archived: it is put away with it (F-204).
+      archivedAt: parent?.archivedAt ?? null,
       createdBy: tx.userId,
       updatedBy: tx.userId,
     })
@@ -471,7 +473,7 @@ export async function duplicateItemRow(
   item: ItemRow,
   options: DuplicateItemInput & { readonly position?: string; readonly nameSuffix?: string },
 ): Promise<ItemRow> {
-  if (item.parentItemId) await lockParent(tx, item.parentItemId, item.boardId);
+  const parent = item.parentItemId ? await lockParent(tx, item.parentItemId, item.boardId) : null;
   const position =
     options.position ??
     (await placeItem(tx, { groupId: item.groupId, parentItemId: item.parentItemId }, { afterId: item.id }));
@@ -485,6 +487,7 @@ export async function duplicateItemRow(
       name: `${item.name}${options.nameSuffix ?? ' (copy)'}`.slice(0, 2_000),
       position,
       values: item.values,
+      archivedAt: parent?.archivedAt ?? null,
       createdBy: tx.userId,
       updatedBy: tx.userId,
     })
@@ -510,7 +513,14 @@ export async function duplicateItemRow(
     const subitems = await tx.db
       .select()
       .from(items)
-      .where(and(eq(items.parentItemId, item.id), isNull(items.deletedAt)))
+      .where(
+        and(
+          eq(items.parentItemId, item.id),
+          isNull(items.deletedAt),
+          // A subitem that was archived on its own is left out: its copy would come back as a live one (F-204).
+          item.archivedAt ? undefined : isNull(items.archivedAt),
+        ),
+      )
       .orderBy(asc(items.position));
     if (subitems.length > 0) {
       await tx.db.insert(items).values(
@@ -652,7 +662,12 @@ export async function changeItemLifecycle(
   action: LifecycleAction,
 ): Promise<{ id: string }> {
   return inTransaction(ctx, async (tx) => {
-    const { item, board } = await requireItem(tx, itemId, 'write', { includeDeleted: action === 'restore' });
+    // Locked before anything is written: a subitem that is being added, or a move, finishes first and
+    // is then part of what is changed here (F-204).
+    const { item, board } = await requireItem(tx, itemId, 'write', {
+      includeDeleted: action === 'restore',
+      forUpdate: true,
+    });
     await applyLifecycle(tx, board, [item], action);
     return { id: item.id };
   });

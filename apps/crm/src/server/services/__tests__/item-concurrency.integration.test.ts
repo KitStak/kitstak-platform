@@ -18,10 +18,11 @@ const ROUNDS = 20;
 
 describe.skipIf(!available)('concurrent writers of one item (integration)', async () => {
   const { db } = await import('@/server/db');
-  const { activityLog, items } = await import('@/server/db/schema');
+  const { activityLog, groups, items } = await import('@/server/db/schema');
   const { createWorkspace } = await import('../workspaces');
-  const { createBoard, getBoardPayload } = await import('../boards');
-  const { createItem, moveItem, setCellValue, updateItem } = await import('../items');
+  const { createBoard, duplicateBoard, getBoardPayload } = await import('../boards');
+  const { changeItemLifecycle, createItem, duplicateItem, moveItem, setCellValue, updateItem } =
+    await import('../items');
   const { bulkItems } = await import('../items-bulk');
   const { runImportBatch } = await import('../import-export-batch');
   const { undoImport } = await import('../import-export-import');
@@ -200,6 +201,110 @@ describe.skipIf(!available)('concurrent writers of one item (integration)', asyn
       await other.end();
     }
   }
+
+  /** Starts `writer` while another request has run `statements` and not committed them yet. */
+  async function whileAnotherRequestRuns<T>(
+    statements: readonly (readonly [text: string, values: readonly unknown[]])[],
+    writer: () => Promise<T>,
+  ): Promise<T> {
+    const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await other.connect();
+    try {
+      await other.query('begin');
+      for (const [text, values] of statements) await other.query(text, [...values]);
+      const pending = writer();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await other.query('commit');
+      return await pending;
+    } finally {
+      await other.end();
+    }
+  }
+
+  const stateOf = (row: { archivedAt: Date | null; deletedAt: Date | null }) =>
+    row.deletedAt ? 'deleted' : row.archivedAt ? 'archived' : 'live';
+
+  it.each(['archive', 'delete'] as const)(
+    '%s takes a subitem along that is being added (F-204)',
+    async (action) => {
+      const owner = await ctxFor(org, 'owner');
+      const parent = await createItem(owner, boardId, { name: `Parent to ${action}` });
+      const name = `Added during ${action}`;
+      await whileAnotherRequestRuns(
+        [
+          ['select id from crm.items where id = $1 for no key update', [parent.id]],
+          [
+            `insert into crm.items (org_id, board_id, group_id, parent_item_id, name, position)
+           select org_id, board_id, group_id, id, $2, 'a0' from crm.items where id = $1`,
+            [parent.id, name],
+          ],
+        ],
+        () => changeItemLifecycle(owner, parent.id, action),
+      );
+      const [subitem] = await db.select().from(items).where(eq(items.parentItemId, parent.id));
+      expect(subitem?.name).toBe(name);
+      expect(stateOf(subitem!)).toBe(stateOf(await storedItem(parent.id)));
+      expect(stateOf(subitem!)).not.toBe('live');
+    },
+  );
+
+  it('puts a subitem away that is added while its parent is being archived (F-204)', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const parent = await createItem(owner, boardId, { name: 'Being archived' });
+    const added = await whileAnotherRequestRuns(
+      [['update crm.items set archived_at = now() where id = $1', [parent.id]]],
+      () => createItem(owner, boardId, { name: 'Late subitem', parentItemId: parent.id }),
+    );
+    expect(stateOf(await storedItem(added.id))).toBe('archived');
+    await changeItemLifecycle(owner, parent.id, 'restore');
+    expect(stateOf(await storedItem(added.id))).toBe('live');
+  });
+
+  it('restores an item in the group it was just moved to (F-204)', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const closed = groupByTitle.get('Closed lost') as string;
+    const [gone] = await db
+      .insert(groups)
+      .values({ orgId: org.orgId, boardId, title: 'Old group', position: 'zz', archivedAt: new Date() })
+      .returning();
+    const item = await createItem(owner, boardId, { name: 'Moved, then restored', groupId: gone!.id });
+    await changeItemLifecycle(owner, item.id, 'archive');
+    await whileAnotherRequestRuns(
+      [['update crm.items set group_id = $2 where id = $1', [item.id, closed]]],
+      () => changeItemLifecycle(owner, item.id, 'restore'),
+    );
+    const stored = await storedItem(item.id);
+    expect(stateOf(stored)).toBe('live');
+    expect(stored.groupId).toBe(closed);
+  });
+
+  it('leaves an archived subitem out of a copy of its item (F-204)', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const parent = await createItem(owner, boardId, { name: 'Copied with subitems' });
+    await createItem(owner, boardId, { name: 'Still open', parentItemId: parent.id });
+    const done = await createItem(owner, boardId, { name: 'Put away', parentItemId: parent.id });
+    await changeItemLifecycle(owner, done.id, 'archive');
+    const copy = await duplicateItem(owner, parent.id, { withSubitems: true, withUpdates: false });
+    const copied = await db.select().from(items).where(eq(items.parentItemId, copy.id));
+    expect(copied.map((row) => row.name)).toEqual(['Still open']);
+  });
+
+  it('does not turn a subitem into an item when its archived parent is not copied (F-204)', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const kept = await createItem(owner, boardId, { name: 'Copied parent' });
+    await createItem(owner, boardId, { name: 'Copied subitem', parentItemId: kept.id });
+    const parent = await createItem(owner, boardId, { name: 'Archived parent' });
+    const alone = await createItem(owner, boardId, { name: 'Left alone', parentItemId: parent.id });
+    await changeItemLifecycle(owner, parent.id, 'archive');
+    await changeItemLifecycle(owner, alone.id, 'restore');
+    const copy = await duplicateBoard(owner, boardId, { mode: 'items' });
+    const copied = await db.select().from(items).where(eq(items.boardId, copy.id));
+    const names = copied.map((row) => row.name);
+    expect(names).not.toContain('Left alone');
+    expect(copied.find((row) => row.name === 'Copied subitem')?.parentItemId).toBe(
+      copied.find((row) => row.name === 'Copied parent')?.id,
+    );
+  });
 
   it('keeps an edit that lands while an import updates, and then undoes, the same item', async () => {
     const owner = await ctxFor(org, 'owner');
