@@ -51,7 +51,10 @@ import { storeRecordLink } from './record-link-store';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export type LinkRef = { readonly type: 'pm_program' | 'pm_build' | 'pm_project'; readonly id: string };
+export type LinkRef = {
+  readonly type: 'pm_program' | 'pm_build' | 'pm_project' | 'pm_task' | 'pm_variant';
+  readonly id: string;
+};
 
 const APP_OF: Readonly<Record<string, LinkedRecordDTO['app']>> = {
   core_customer: 'core',
@@ -247,11 +250,9 @@ export async function listRecordLinksFor(
   ref: LinkRef,
   executor: Executor = db,
 ): Promise<LinkedRecordDTO[]> {
-  if (ref.type === 'pm_build') await requireTask(ctx, ref.id, 'project:read', executor);
-  else
-    await requireProject(ctx, { id: ref.id }, 'project:read', executor, {
-      kind: ref.type === 'pm_program' ? 'program' : 'project',
-    });
+  if (ref.type === 'pm_project')
+    await requireProject(ctx, { id: ref.id }, 'project:read', executor, { kind: 'project' });
+  else await requirePmRecord(ctx, ref, 'project:read', 'project:read', executor);
   const edges = await listRecordLinks(shared(executor), ctx.orgId, ref);
   const linked = edges.map((edge) => fromEdge(edge, ref));
   const { titles: pm, hidden } = await pmTitles(executor, ctx, linked);
@@ -263,7 +264,7 @@ export async function listRecordLinksFor(
     .where(
       and(
         eq(integrationLinks.orgId, ctx.orgId),
-        ref.type === 'pm_build'
+        ref.type === 'pm_build' || ref.type === 'pm_task'
           ? eq(integrationLinks.taskId, ref.id)
           : and(eq(integrationLinks.projectId, ref.id), isNull(integrationLinks.taskId)),
       ),
@@ -380,30 +381,76 @@ export async function listRecordLinksFor(
   );
 }
 
+/** Where a Projects record lives: its program or project, and its task when it is a task or a build. */
+interface PmHome {
+  readonly projectId: string;
+  readonly taskId: string | null;
+}
+
 /** `action` on the Projects record behind a ref. A task or build answers to `taskAction`. */
-async function assertPmAccess(
+async function requirePmRecord(
   ctx: DomainContext,
   ref: RecordRef,
   action: ProjectAction,
   taskAction: ProjectAction = action,
-): Promise<void> {
-  if (!ref.type.startsWith('pm_')) return;
+  executor: Executor = db,
+): Promise<PmHome> {
   if (!UUID.test(ref.id)) throw notFound('That record');
-  if (ref.type === 'pm_program') await requireProgram(ctx, { id: ref.id }, action);
-  else if (ref.type === 'pm_build' || ref.type === 'pm_task') await requireTask(ctx, ref.id, taskAction);
-  else if (ref.type === 'pm_project') await requireProject(ctx, { id: ref.id }, action);
-  else if (ref.type === 'pm_variant') {
-    const [variant] = await db
+  if (ref.type === 'pm_program') {
+    const { program } = await requireProgram(ctx, { id: ref.id }, action, executor);
+    return { projectId: program.id, taskId: null };
+  }
+  if (ref.type === 'pm_build' || ref.type === 'pm_task') {
+    const { project, task } = await requireTask(ctx, ref.id, taskAction, executor);
+    return { projectId: project.id, taskId: task.id };
+  }
+  if (ref.type === 'pm_project') {
+    const { project } = await requireProject(ctx, { id: ref.id }, action, executor);
+    return { projectId: project.id, taskId: null };
+  }
+  if (ref.type === 'pm_variant') {
+    const [variant] = await executor
       .select({ programId: programVariants.programId })
       .from(programVariants)
       .where(and(eq(programVariants.id, ref.id), eq(programVariants.orgId, ctx.orgId)));
     if (!variant) throw notFound('That variant');
-    await requireProgram(ctx, { id: variant.programId }, action);
-  } else throw notFound('That record');
+    const { program } = await requireProgram(ctx, { id: variant.programId }, action, executor);
+    return { projectId: program.id, taskId: null };
+  }
+  throw notFound('That record');
 }
 
-const assertCanLink = (ctx: DomainContext, ref: RecordRef) =>
-  assertPmAccess(ctx, ref, 'project:update', 'task:update');
+/** True when the Projects record behind a ref is still there, whoever asks. */
+async function pmRecordLives(ctx: DomainContext, ref: RecordRef): Promise<boolean> {
+  if (!UUID.test(ref.id)) return false;
+  const live = and(eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt));
+  if (ref.type === 'pm_build' || ref.type === 'pm_task') {
+    const rows = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .innerJoin(projects, eq(projects.id, tasks.projectId))
+      .where(and(eq(tasks.id, ref.id), isNull(tasks.deletedAt), live));
+    return rows.length > 0;
+  }
+  if (ref.type === 'pm_variant') {
+    const rows = await db
+      .select({ id: programVariants.id })
+      .from(programVariants)
+      .innerJoin(projects, eq(projects.id, programVariants.programId))
+      .where(and(eq(programVariants.id, ref.id), live));
+    return rows.length > 0;
+  }
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.id, ref.id), live));
+  return rows.length > 0;
+}
+
+const isPm = (ref: RecordRef): ref is LinkRef => ref.type.startsWith('pm_');
+
+const requireCanLink = (ctx: DomainContext, ref: RecordRef) =>
+  requirePmRecord(ctx, ref, 'project:update', 'task:update');
 
 /** Adds a non money link. `bills_to` goes through `linkPulseJob`. */
 export async function linkRecord(
@@ -414,11 +461,12 @@ export async function linkRecord(
   cache?: { title?: string; status?: string; url?: string },
 ): Promise<LinkedRecordDTO> {
   if (relation === 'bills_to') throw invalid('Use Link a Pulse job to bill a program or a build to a job.');
-  const pmSide = [from, to].find((ref) => ref.type.startsWith('pm_'));
+  const pmSide = [from, to].find(isPm);
   if (!pmSide) throw invalid('One side of a link has to be a program, project or build.');
-  await assertCanLink(ctx, pmSide);
+  const home = await requireCanLink(ctx, pmSide);
   // The answer names the other side, and its own Linked panel shows this one (F-167).
-  await assertPmAccess(ctx, pmSide === from ? to : from, 'project:read');
+  const otherSide = pmSide === from ? to : from;
+  if (isPm(otherSide)) await requirePmRecord(ctx, otherSide, 'project:read');
   try {
     const row = await storeRecordLink(db, ctx, {
       from,
@@ -429,14 +477,14 @@ export async function linkRecord(
     await db.transaction((tx) =>
       logActivity(tx, ctx, {
         verb: 'link.added',
-        entityType: pmSide.type === 'pm_build' ? 'task' : 'project',
-        entityId: pmSide.id,
-        projectId: pmSide.type === 'pm_build' ? null : pmSide.id,
-        taskId: pmSide.type === 'pm_build' ? pmSide.id : null,
+        entityType: home.taskId ? 'task' : 'project',
+        entityId: home.taskId ?? home.projectId,
+        projectId: home.taskId ? null : home.projectId,
+        taskId: home.taskId,
         after: { type: row.from.id === pmSide.id ? row.to.type : row.from.type, relation },
       }),
     );
-    const list = await listRecordLinksFor(ctx, { type: pmSide.type as LinkRef['type'], id: pmSide.id });
+    const list = await listRecordLinksFor(ctx, pmSide);
     const other = row.from.id === pmSide.id && row.from.type === pmSide.type ? row.to : row.from;
     return list.find((item) => item.type === other.type && item.id === other.id) ?? list[0]!;
   } catch (error) {
@@ -483,17 +531,23 @@ export async function unlinkRecord(ctx: DomainContext, linkId: string): Promise<
     await unlinkPulseJob(ctx, target);
     return;
   }
-  const pmSide = edge.from_type.startsWith('pm_')
-    ? { type: edge.from_type, id: edge.from_id }
-    : { type: edge.to_type, id: edge.to_id };
-  await assertCanLink(ctx, pmSide as RecordRef);
+  const sides = [
+    { type: edge.from_type, id: edge.from_id },
+    { type: edge.to_type, id: edge.to_id },
+  ].filter((side): side is LinkRef => isPm(side as RecordRef));
+  // A deleted first side cannot answer for the link, so the side that is still there does (F-221).
+  let pmSide = sides[0];
+  if (sides[1] && !(await pmRecordLives(ctx, sides[0]!))) pmSide = sides[1];
+  if (!pmSide) throw notFound('That link');
+  const home = await requireCanLink(ctx, pmSide);
   await unlinkRecords(shared(db), ctx.orgId, linkId);
   await db.transaction((tx) =>
     logActivity(tx, ctx, {
       verb: 'link.removed',
-      entityType: 'project',
-      entityId: pmSide.id,
-      projectId: pmSide.type === 'pm_build' ? null : pmSide.id,
+      entityType: home.taskId ? 'task' : 'project',
+      entityId: home.taskId ?? home.projectId,
+      projectId: home.taskId ? null : home.projectId,
+      taskId: home.taskId,
       before: { relation: edge.relation },
     }),
   );
