@@ -12,7 +12,12 @@ import type { DomainContext } from '@/server/domain/_shared';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import type { SiblingUse } from '@kitstak/entitlements';
-import { wmsSchemaFor, wmsTableExists } from './detect';
+import {
+  integrationAvailability,
+  wmsSchemaFor,
+  wmsTableExists,
+  type IntegrationAvailability,
+} from './detect';
 
 export type WmsTargetType = 'wms_order' | 'wms_work_order' | 'wms_receipt' | 'wms_count';
 
@@ -88,6 +93,12 @@ async function schemaFor(
  */
 export function mayLookUpWarehouse(ctx: DomainContext): boolean {
   return ctx.actorKind !== 'user' || projectOrgRole(ctx.assignments, ctx.orgRole) !== 'guest';
+}
+
+/** The apps a customer summary may read for this person: never the warehouse for a guest (F-255). */
+export async function summaryAvailability(ctx: DomainContext): Promise<IntegrationAvailability> {
+  const found = await integrationAvailability(ctx, 'read');
+  return found.wms && !mayLookUpWarehouse(ctx) ? { ...found, wms: false } : found;
 }
 
 export async function searchWms(

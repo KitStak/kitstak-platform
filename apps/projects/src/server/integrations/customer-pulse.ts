@@ -18,7 +18,7 @@ import { listProjects } from '@/server/domain';
 import { crmItemUrl, getCrmItems } from './crm';
 import { crmItemsVisible } from './crm-viewer';
 import { customer360, toCustomerProgram, type Customer360, type CustomerProgram } from './customer360';
-import { integrationAvailability } from './detect';
+import { summaryAvailability } from './wms';
 import { closedDealTaskNeedsReview } from '@/lib/closed-deal-review';
 import type { ProgramListItemDTO } from '@/lib/program-types';
 
@@ -121,7 +121,7 @@ export function mismatchText(m: Pick<CustomerMismatch, 'customer' | 'fact' | 'ta
 const EMPTY = { rows: [], mismatches: [] } as const;
 
 export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> {
-  const available = await integrationAvailability(ctx, 'read');
+  const available = await summaryAvailability(ctx);
   const sources = { deals: available.crm && (await orgHasDeals(ctx)), warehouse: available.wms };
   if (!available.crm && !available.wms) return { available, sources, ...EMPTY };
   const projects = (await listProjects(ctx)).filter(
