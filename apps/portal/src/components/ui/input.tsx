@@ -3,6 +3,7 @@ import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'rea
 import { cva, type VariantProps } from 'class-variance-authority';
 import { CircleAlert } from 'lucide-react';
 import { cn } from './cn';
+import { useEarlyTyping } from './use-early-typing';
 
 export const inputSurface = cva(
   [
@@ -40,6 +41,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { className, containerClassName, size, leadingIcon, trailing, invalid, ...props },
   ref,
 ) {
+  const inputRef = useEarlyTyping(props, ref);
   return (
     <div
       data-invalid={invalid ? 'true' : undefined}
@@ -47,7 +49,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     >
       {leadingIcon ? <span className="flex shrink-0 text-icon">{leadingIcon}</span> : null}
       <input
-        ref={ref}
+        ref={inputRef}
         aria-invalid={invalid || undefined}
         className={cn(
           'h-full min-w-0 flex-1 bg-transparent outline-none disabled:cursor-not-allowed',
