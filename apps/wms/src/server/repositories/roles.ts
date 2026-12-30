@@ -11,7 +11,7 @@ import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { assertCanGrant, assertCanLiftRestrictions } from '@/server/auth/grant-limit';
-import { getPermission, PERMISSION_KEYS } from '@/server/auth/permission-catalog';
+import { getPermission, isPermissionKey, PERMISSION_KEYS } from '@/server/auth/permission-catalog';
 import * as s from '@/server/db/schema';
 import { runBulk } from '@/server/domain/bulk';
 import type { BulkResult } from '@/server/domain/types';
@@ -46,7 +46,9 @@ export const ROLE_ENTITY = 'role';
 type Restriction = (typeof ROLE_RESTRICTIONS)[number];
 
 const userCountSql = sql<number>`(SELECT COUNT(*) FROM user_roles ur WHERE ur.role_id = ${qc(r.id)})`;
-const permissionCountSql = sql<number>`(SELECT COUNT(*) FROM role_permissions rp WHERE rp.role_id = ${qc(r.id)})`;
+/** Counts the keys of the catalog only: a role saved long ago can hold keys that were removed since. */
+const permissionCountSql = sql<number>`(SELECT COUNT(*) FROM role_permissions rp WHERE rp.role_id = ${qc(r.id)}
+  AND rp.permission = ANY(string_to_array(${PERMISSION_KEYS.join(',')}::text, ',')))`;
 
 const ROLE_SQL: Readonly<Record<string, SQL>> = {
   name: sql`${qc(r.name)}`,
@@ -166,13 +168,16 @@ export async function loadRole(db: AppDb, id: string): Promise<typeof r.$inferSe
   return assertFound((await db.select().from(r).where(eq(r.id, id)).limit(1))[0], 'Role');
 }
 
+/** The permissions of a role. A key that was removed from the catalog is left out: it grants nothing. */
 export async function rolePermissionKeys(db: AppDb, id: string): Promise<string[]> {
   return (
     await db
       .select({ p: s.rolePermissions.permission })
       .from(s.rolePermissions)
       .where(eq(s.rolePermissions.roleId, id))
-  ).map((x) => x.p);
+  )
+    .map((x) => x.p)
+    .filter(isPermissionKey);
 }
 
 export async function getRole(db: AppDb, id: string): Promise<RoleDetail> {

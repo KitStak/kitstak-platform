@@ -16,6 +16,7 @@ import { isUuid } from '../src/programs/executor';
 import { ROLE_APPS, normalizeScopes, loadAssignments, type RoleApp } from '../src/member-roles';
 import { wmsAssignments, isWmsAdminRole } from '../src/wms-access';
 import { isPermissionKey } from '../src/wms-permission-catalog';
+import { RETIRED_WMS_PERMISSIONS } from '../src/wms-retired-permissions';
 import { assertWmsSchemaName, wmsSchemaNameForOrg } from '../src/wms-tenants';
 
 interface Member {
@@ -50,7 +51,8 @@ async function warehouse(c: PoolClient, member: Member): Promise<readonly RoleAs
     from ${s}.user_roles u join ${s}.roles r on r.id=u.role_id where u.user_id=$1`,
     [userId],
   );
-  const granted = rows.flatMap((r) => r.grants);
+  // Keys removed from the catalog can still be on an old role. They grant nothing and are left behind.
+  const granted = rows.flatMap((r) => r.grants).filter((key) => !RETIRED_WMS_PERMISSIONS.includes(key));
   const restrictions = rows.flatMap((r) => r.restrictions ?? []);
   ok(granted.every(isPermissionKey), 'Unknown WMS permission');
   ok(

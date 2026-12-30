@@ -252,11 +252,11 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **CORE-15.** No rule is stored in the engine and no rule table has moved: the WMS, the CRM and Projects still run their own four engines (`CAPABILITY_REGISTRY.md` 8.3).
 - **CORE-16.** The WMS keeps its files per warehouse schema, with generated files over the 25 MB of the shared table. CRM and Projects files from before the move stay where they are, and expired files are hidden, not deleted.
 - **CORE-17.** The WMS keeps its table per warehouse schema, and its move needs a data step on production. The old tables of Crew, Pulse and Ledger go in a later release.
-- **DYN-25.** Handheld picking is not built, an owner decision (OR-109).
+- **DYN-25.** Handheld picking is not built. The owner put it outside this program (OR-109).
 - **AZ-03.** The live retest.
 - **AZ-04.** T-27 activation remains on hold.
-- **AZ-10.** Build or remove the permissions nothing checks yet, an owner decision (OR-109).
-- **AZ-22.** OR-120 to OR-123, and no test proves that every sensitive action writes an audit record (`PERMISSION_REGISTRY.md` 5.7).
+- **AZ-10.** 74 WMS permissions that nothing read are removed (OR-109). Five stay marked as not enforced.
+- **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles, and no test proves that every sensitive action writes an audit record (`PERMISSION_REGISTRY.md` 5.7).
 - **UX-02.** Inputs, select, combobox, date picker and table in the CRM and Projects, and the toast, drawer and page header of the WMS.
 - **UX-03.** The WMS report, rule, billing and permission grids, and nothing proves one set of layouts and interactions across the suite.
 - **MAINT-03.** File answers built outside the shared module in the CRM, WMS, Portal, Pulse and Projects (ZIP exports, CSV templates, printouts, the invoice PDF, program downloads).

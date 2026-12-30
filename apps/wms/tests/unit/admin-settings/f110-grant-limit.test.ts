@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { account, user } from '@kitstak/db/schema';
+import { RETIRED_WMS_PERMISSIONS } from '@kitstak/db/wms-retired-permissions';
 import type { AuthContext } from '@/server/auth/context';
 import { AppError } from '@/server/api/errors';
 import { GRANT_LIMIT_MESSAGE } from '@/server/auth/grant-limit';
@@ -17,7 +18,7 @@ import {
 } from '@/server/auth/permission-catalog';
 import { loadPermissions } from '@/server/auth/permissions';
 import * as schema from '@/server/db/schema';
-import { withImpliedViews, type RoleSave } from '@/lib/grid-defs/admin/roles';
+import { roleSchema, withImpliedViews, type RoleSave } from '@/lib/grid-defs/admin/roles';
 import {
   createRole,
   duplicateRole,
@@ -368,6 +369,26 @@ describe('F-110: the role editor only gives permissions the editor has', () => {
     await updateUser(w.db, admin, actorOf(w.userId), clerkId, { ...clerk, roleIds: [strongRoleId] });
     expect((await getUser(w.db, clerkId)).roleIds).toEqual([strongRoleId]);
   });
+
+  it('an old role with removed permissions opens, counts and saves without them (OR-109)', async () => {
+    const known = ['inventory.atp.view', 'settings.roles.view'];
+    const old = await insertRole(w, 'Handheld crew', [...known, ...RETIRED_WMS_PERMISSIONS]);
+    const role = await getRole(w.db, old);
+    expect([...role.permissions].sort()).toEqual(known);
+    expect(role.permissionCount).toBe(known.length);
+
+    // A page opened before the change still sends them. A name that never existed is refused as before.
+    const sent = roleInput(role.name, [...known, ...RETIRED_WMS_PERMISSIONS], role.version);
+    const input = roleSchema.parse(sent);
+    expect(input.permissions).toEqual(known);
+    expect(roleSchema.safeParse({ ...sent, permissions: ['bogus.key.x'] }).success).toBe(false);
+    await updateRole(w.db, adminAuth(w), actorOf(w.userId), old, input);
+    const stored = await w.db
+      .select({ permission: schema.rolePermissions.permission })
+      .from(schema.rolePermissions)
+      .where(eq(schema.rolePermissions.roleId, old));
+    expect(stored.map((row) => row.permission).sort()).toEqual(known);
+  });
 });
 
 describe('F-110: the default Supervisor can still assign Warehouse Clerk', () => {
@@ -463,10 +484,14 @@ describe('F-110: tenant migration 0023 gives the built-in Supervisor the Clerk p
     ]);
     expect(names.filter((name) => name === migration!.name)).toHaveLength(1);
     const keys = [...migration!.sql.matchAll(/\('([a-z_.]+)'\)/g)].map((m) => m[1]);
-    expect(keys).toEqual(SUPERVISOR_CLERK_PERMISSIONS);
+    // The shipped migration also added two keys that were removed from the catalog later (OR-109).
+    expect(keys.filter((key) => !RETIRED_WMS_PERMISSIONS.includes(key))).toEqual(
+      SUPERVISOR_CLERK_PERMISSIONS,
+    );
+    expect(keys).toHaveLength(5);
   });
 
-  it('adds the five to the built-in Supervisor only, and a second run adds nothing', async () => {
+  it('adds them to the built-in Supervisor only, and a second run adds nothing', async () => {
     const run = async () => {
       for (const statement of renderTenantMigration(migration!, 'wms'))
         await w.db.execute(sql.raw(statement));

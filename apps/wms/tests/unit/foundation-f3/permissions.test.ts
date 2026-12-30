@@ -13,21 +13,21 @@ import { AppError } from '@/server/api/errors';
 import { assignRole, seededDb, type SeededDb } from './fixtures';
 
 describe('permission catalog', () => {
-  it('matches the 08 §Roles tree group totals (377 Logiwa actions + Return Station Receive Return)', () => {
+  it('matches the 08 §Roles tree group totals (less the 74 keys nothing read, OR-109)', () => {
     const totals = Object.fromEntries(countByGroup(new Set()).map((g) => [g.groupKey, g.total]));
-    // inventory 68 = Logiwa 67 + inventory.return_station.receive_return (stations-returns REQ-1);
-    // settings 123 = 121 + LP Numbers Delete (facility-config REQ-R10-1) + Vendors Delete (inbound round 5).
+    // Logiwa's tree, plus Receive Return (stations-returns REQ-1), LP Numbers Delete (facility-config
+    // REQ-R10-1) and Vendors Delete, less the removed keys of `wms-retired-permissions.ts`.
     expect(totals).toEqual({
-      fulfillment: 73,
-      inventory: 68,
+      fulfillment: 69,
+      inventory: 67,
       automation: 22,
       integrations: 6,
-      reports: 18,
-      settings: 123,
-      mobile: 68,
+      reports: 17,
+      settings: 117,
+      mobile: 6,
       analytics: 2,
     });
-    expect(PERMISSION_KEYS).toHaveLength(380);
+    expect(PERMISSION_KEYS).toHaveLength(306);
   });
 
   it('has unique, well-formed keys with labels', () => {
@@ -42,18 +42,18 @@ describe('permission catalog', () => {
     expect(slugifyAction('Printouts & Labels')).toBe('printouts_and_labels');
   });
 
-  it('manager = Supervisor set (Logiwa counts)', () => {
+  it('manager = Supervisor set', () => {
     const manager = new Set(DEFAULT_ROLE_PERMISSIONS.manager);
     const granted = Object.fromEntries(countByGroup(manager).map((g) => [g.groupKey, g.granted]));
-    // Logiwa's counts plus the 5 Warehouse Clerk permissions (F-110): 3 fulfillment, 2 mobile.
+    // Logiwa's counts plus 3 Warehouse Clerk permissions in fulfillment (F-110), less the removed keys (OR-109).
     expect(granted).toEqual({
-      fulfillment: 73,
-      inventory: 68,
+      fulfillment: 69,
+      inventory: 67,
       automation: 22,
       integrations: 6,
-      reports: 18,
-      settings: 118,
-      mobile: 68,
+      reports: 17,
+      settings: 116,
+      mobile: 6,
       analytics: 2,
     });
   });
@@ -91,7 +91,7 @@ describe('permission catalog', () => {
   it('operator executes but has no settings, billing, users or deletes', () => {
     const op = new Set(DEFAULT_ROLE_PERMISSIONS.operator);
     expect(op.has('fulfillment.shipment_orders.ship_order')).toBe(true);
-    expect(op.has('mobile.picking.pick_your_jobs')).toBe(true);
+    expect(op.has('mobile.cycle_count.view_your_jobs')).toBe(true);
     expect(op.has('fulfillment.shipment_orders.delete')).toBe(false);
     expect(op.has('settings.billing.view')).toBe(false);
     expect(op.has('settings.users.view')).toBe(false);

@@ -50,7 +50,7 @@ import {
 } from '@/components/facility/facility-shared';
 import { WAREHOUSE_SAVED_INVALIDATIONS, WarehouseDrawer } from './warehouse-drawer';
 
-const PERMS = ['view', 'create', 'edit', 'delete'] as const;
+const PERMS = ['view', 'create', 'edit'] as const;
 
 function ActivePill({ active }: { readonly active: boolean }) {
   return <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Inactive'}</Badge>;

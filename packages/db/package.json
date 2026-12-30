@@ -28,6 +28,7 @@
     "./wms-access": "./src/wms-access.ts",
     "./wms-client-access": "./src/wms-client-access.ts",
     "./wms-permission-catalog": "./src/wms-permission-catalog.ts",
+    "./wms-retired-permissions": "./src/wms-retired-permissions.ts",
     "./units": "./src/units.ts",
     "./record-links": "./src/record-links.ts",
     "./canonical-sources": "./src/canonical-sources.ts",

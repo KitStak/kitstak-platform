@@ -98,9 +98,6 @@ export type DefaultRoleKey = (typeof DEFAULT_ROLE_KEYS)[number];
 export const SELF_SERVICE_PERMISSIONS: readonly string[] = [
   'settings.my_profile.view',
   'settings.change_password.view',
-  'mobile.profile.change_password',
-  'mobile.profile.language',
-  'mobile.profile.device_settings',
 ];
 
 const OPERATOR_FULL_GROUPS: ReadonlySet<string> = new Set(['fulfillment', 'inventory', 'mobile']);
@@ -218,14 +215,13 @@ const floorLookups = (): readonly string[] => FLOOR_LOOKUP_PERMISSIONS.filter((k
  * F-110: Warehouse Clerk permissions that Logiwa's Supervisor set leaves out. A role can only be
  * assigned by someone who holds all of its permissions, so the Supervisor gets these too and can
  * still assign the Warehouse Clerk role. Tenant migration `0023_supervisor_clerk_permissions`
- * adds the same keys to existing orgs' built-in Supervisor role (a test keeps the two equal).
+ * adds the same keys to existing orgs' built-in Supervisor role (a test keeps the two equal, less the keys
+ * retired since).
  */
 export const SUPERVISOR_CLERK_PERMISSIONS: readonly string[] = [
   'fulfillment.shipment_orders.create_return_label',
   'fulfillment.job_management.print_packing_list',
   'fulfillment.job_management.print_mobile_cart_layout',
-  'mobile.picking.alternate_license_plate',
-  'mobile.picking.inventory_lookup_by_lp_product',
 ];
 
 /**
