@@ -7,7 +7,7 @@ import { linkRecords } from '@kitstak/db/record-links';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { db } from '@/server/db';
 import { guardedLinkRecord } from '@/server/agent/guarded';
-import { linkRecordOperation } from '@/server/operations/program-links';
+import { linkRecordOperation, unlinkRecordOperation } from '@/server/operations/program-links';
 import { createProgramOperation } from '@/server/operations/programs';
 import type { DomainContext } from '../_shared';
 import { addProjectMembers, createProject } from '../projects';
@@ -161,6 +161,47 @@ describe.skipIf(!ready)('links between Projects records', () => {
     expect(gone).toMatchObject({ dangling: true, url: null });
     expect(await ids(editor)).not.toContain(secret.program);
     await org.query('update pm.projects set deleted_at = null where id = $1', [secret.program]);
+  });
+
+  it('answers and removes a link whose first side is a task or a variant (F-221)', async () => {
+    const task = await createTask(editor, { projectId: openProject, title: 'Order labels' });
+    const [variant] = await org.query<{ id: string }>(
+      'select id from pm.program_variants where program_id = $1 limit 1',
+      [programId],
+    );
+    const fresh = (await createProject(editor, { name: 'Label room', key: 'LABEL' })).id;
+    for (const from of [
+      { type: 'pm_task' as const, id: task.id },
+      { type: 'pm_variant' as const, id: variant!.id },
+    ]) {
+      const link = await linkRecordOperation.run(
+        { from, to: { type: 'pm_project', id: fresh }, relation: 'related' },
+        editor,
+      );
+      expect(link, from.type).toMatchObject({ type: 'pm_project', id: fresh, title: 'Label room (LABEL)' });
+      await unlinkRecordOperation.run({ linkId: link.linkId }, editor);
+      expect(await listRecordLinksFor(editor, { type: 'pm_project', id: fresh })).toEqual([]);
+    }
+  });
+
+  it('removes a link from the side that is left once the first side is deleted (F-221)', async () => {
+    const [first, left] = [
+      (await createProject(owner, { name: 'Gone soon', key: 'GONE' })).id,
+      (await createProject(owner, { name: 'Stays here', key: 'STAY' })).id,
+    ];
+    const link = await linkRecordOperation.run(
+      { from: { type: 'pm_project', id: first }, to: { type: 'pm_project', id: left }, relation: 'related' },
+      owner,
+    );
+    await org.query('update pm.projects set deleted_at = now() where id = $1', [first]);
+    const viewer = await org.member('member');
+    await org.query("update pm.projects set visibility = 'private' where id = $1", [left]);
+    await expect(unlinkRecordOperation.run({ linkId: link.linkId }, viewer)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(await listRecordLinksFor(owner, { type: 'pm_project', id: left })).toHaveLength(1);
+    await unlinkRecordOperation.run({ linkId: link.linkId }, owner);
+    expect(await listRecordLinksFor(owner, { type: 'pm_project', id: left })).toEqual([]);
   });
 
   it('names the program of a deal only to people who can open that program', async () => {
