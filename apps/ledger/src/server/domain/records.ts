@@ -9,6 +9,7 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import type { LedgerRight } from '@/lib/permissions';
 import { mayLedger, ledgerAccessFor } from './access';
+import { mayReadImport } from './payables-view';
 import { isUuid, type DomainContext } from './_shared';
 
 export const RECORD_KINDS = [
@@ -64,7 +65,7 @@ function lookup(kind: RecordKind, orgId: string, ref: string): SQL {
         : sql`select null where false`;
     case 'import':
       return byId
-        ? sql`select id, coalesce(file_name, stream) as label, status from ledger.import_batches where org_id = ${orgId}::uuid and id = ${ref}::uuid`
+        ? sql`select id, coalesce(file_name, stream) as label, status, stream, created_by from ledger.import_batches where org_id = ${orgId}::uuid and id = ${ref}::uuid`
         : sql`select null where false`;
     case 'customer':
       return byId
@@ -105,6 +106,14 @@ async function inOwnQueue(ctx: DomainContext, kind: 'bill' | 'expense', id: stri
   return result.rows.length > 0;
 }
 
+type FoundRow = {
+  id: string;
+  label: string;
+  status: string | null;
+  stream: string;
+  created_by: string | null;
+};
+
 export const findRecord = scoped(async function findRecord(
   ctx: DomainContext,
   kind: RecordKind,
@@ -114,9 +123,7 @@ export const findRecord = scoped(async function findRecord(
   if (trimmed.length === 0 || trimmed.length > 80) return null;
   const access = await ledgerAccessFor(ctx);
   if (!mayLedger(ctx, access, ...READ_RIGHTS[kind])) return null;
-  const result = await db.execute<{ id: string; label: string; status: string | null }>(
-    lookup(kind, ctx.orgId, trimmed),
-  );
+  const result = await db.execute<FoundRow>(lookup(kind, ctx.orgId, trimmed));
   const row = result.rows[0];
   if (
     row?.id &&
@@ -125,6 +132,7 @@ export const findRecord = scoped(async function findRecord(
     !(await inOwnQueue(ctx, kind, row.id))
   )
     return null;
+  if (row?.id && kind === 'import' && !(await mayReadImport(ctx))(row)) return null;
   return row?.id ? { id: row.id, label: row.label, status: row.status } : null;
 });
 

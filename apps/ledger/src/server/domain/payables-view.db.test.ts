@@ -49,8 +49,10 @@ const { bankAccountView, bankOverview, lineOptions, reconcileView } = await impo
 const { saveBankRule } = await import('./bank-settings');
 const { importStatement } = await import('./bank-import');
 const { confirmMatch } = await import('./bank-match');
-const { checkSetupImport, getImportBatch, importErrorReport, listImportBatches } =
+const { checkSetupImport, discardSetupImport, getImportBatch, importErrorReport, listImportBatches } =
   await import('./setup-import');
+const { checkDocImport, commitImport } = await import('./doc-import');
+const { findRecord } = await import('./records');
 const { accountingPage } = await import('./sync-reads');
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
@@ -327,6 +329,13 @@ describe.skipIf(!ready)('the books without the payables right (F-212)', () => {
       'items',
       'item_code,name,default_price,account_number\nKIT,Kit assembly,2.75,4000\n',
     );
+    const bills = (
+      await checkDocImport(owner, {
+        stream: 'bills',
+        fileName: 'bills.csv',
+        text: `bill_ref,vendor_name,bill_date,description,amount,account_number\nB-1,${VENDOR},2026-01-05,Tape,10.00,5000\n`,
+      })
+    ).batchId;
     const before = custom;
     custom = {
       userId: reader.userId,
@@ -348,9 +357,34 @@ describe.skipIf(!ready)('the books without the payables right (F-212)', () => {
       expect(listed).toContain(own);
       expect(listed).toContain(items);
       expect(listed).not.toContain(vendors);
+      // The address, the import button and the discard button follow the same rule (F-264).
+      const gone = { code: 'NOT_FOUND' };
+      expect(await findRecord(reader, 'import', vendors)).toBeNull();
+      expect(await findRecord(reader, 'import', own)).toMatchObject({ label: 'vendors.csv' });
+      expect(await findRecord(reader, 'import', items)).toMatchObject({ label: 'items.csv' });
+      await expect(discardSetupImport(reader, vendors)).rejects.toMatchObject(gone);
+      await expect(commitImport(reader, vendors, { skipBadRows: true })).rejects.toMatchObject(gone);
+      await expect(commitImport(reader, bills, { skipBadRows: true })).rejects.toMatchObject(gone);
+      expect(await findRecord(owner, 'import', vendors)).toMatchObject({ status: 'checked' });
+      expect(await findRecord(owner, 'import', bills)).toMatchObject({ status: 'checked' });
+      await discardSetupImport(reader, own);
+      expect(await findRecord(reader, 'import', own)).toBeNull();
     } finally {
       custom = before;
     }
+  });
+
+  it('leaves the payables files out of the audit log (F-264)', async () => {
+    const files = (page: Awaited<ReturnType<typeof auditLog>>) =>
+      new Set(page.rows.filter((row) => row.entityType === 'import_batch').map((row) => row.entityId));
+    const [all, seen] = [files(await auditLog(owner, {})), files(await auditLog(reader, {}))];
+    const kept = await org.query<{ id: string }>(
+      `select id from ledger.import_batches where org_id = $1 and stream = 'items'`,
+      [org.orgId],
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    expect([...seen].sort()).toEqual(kept.map((row) => row.id).sort());
+    expect(all.size).toBeGreaterThan(seen.size);
   });
 
   it('shows bank lines with the kind of record, not the vendor', async () => {

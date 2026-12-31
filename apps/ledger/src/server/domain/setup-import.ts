@@ -19,7 +19,7 @@ import { planRows, type FileRow, type PlannedRow, type PlanAction } from '@/serv
 import { KEY_COLUMN, STREAMS, type RowIssue, type SetupStream } from '@/server/csv/streams';
 import { DOC_STREAM_DEFS, type DocStream } from '@/server/csv/doc-streams';
 import { requireRight } from './access';
-import { seesPayables } from './payables-view';
+import { mayReadImport } from './payables-view';
 import { logActivity } from './activity';
 import {
   applyPlannedRow,
@@ -231,23 +231,6 @@ function toView(row: BatchDbRow): ImportBatchView {
   };
 }
 
-/** Files that hold vendors, bills or expenses. Reading them needs `ap:read` (SPEC 3.3). */
-const PAYABLE_STREAMS: ReadonlySet<string> = new Set<SetupStream | DocStream>([
-  'vendors',
-  'open_bills',
-  'bills',
-  'expenses',
-]);
-
-/** Someone without `ap:read` still sees the payables file they brought in, and no one else's (F-219). */
-async function mayReadBatch(
-  ctx: DomainContext,
-): Promise<(row: Pick<BatchDbRow, 'stream' | 'created_by'>) => boolean> {
-  const payables = await seesPayables(ctx);
-  const self = actorUserId(ctx);
-  return (row) => payables || !PAYABLE_STREAMS.has(row.stream) || (self !== null && row.created_by === self);
-}
-
 export const listImportBatches = scoped(async function listImportBatches(
   ctx: DomainContext,
 ): Promise<readonly ImportBatchView[]> {
@@ -255,7 +238,7 @@ export const listImportBatches = scoped(async function listImportBatches(
   const result = await db.execute<BatchDbRow>(
     sql`${BATCH_SELECT} where b.org_id = ${ctx.orgId}::uuid order by b.created_at desc limit 50`,
   );
-  const readable = await mayReadBatch(ctx);
+  const readable = await mayReadImport(ctx);
   return result.rows.filter((row) => isKnownStream(row.stream) && readable(row)).map(toView);
 });
 
@@ -269,7 +252,7 @@ export const getImportBatch = scoped(async function getImportBatch(
     sql`${BATCH_SELECT} where b.org_id = ${ctx.orgId}::uuid and b.id = ${batchId}::uuid`,
   );
   const row = found.rows[0];
-  if (!row || !isKnownStream(row.stream) || !(await mayReadBatch(ctx))(row)) throw notFound('That import');
+  if (!row || !isKnownStream(row.stream) || !(await mayReadImport(ctx))(row)) throw notFound('That import');
   const rows = await db.execute<{
     row_number: number;
     action: PlanAction | 'skip';
@@ -333,12 +316,13 @@ export const discardSetupImport = scoped(async function discardSetupImport(
 ): Promise<void> {
   if (!isUuid(batchId)) throw notFound('That import');
   await requireRight(ctx, 'import:run');
+  const readable = await mayReadImport(ctx);
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ stream: string; status: string }>(
-      sql`select stream, status from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid for update`,
+    const found = await tx.execute<{ stream: string; status: string; created_by: string | null }>(
+      sql`select stream, status, created_by from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid for update`,
     );
     const row = found.rows[0];
-    if (!row || !isKnownStream(row.stream)) throw notFound('That import');
+    if (!row || !isKnownStream(row.stream) || !readable(row)) throw notFound('That import');
     if (row.stream in STREAMS) await assertMayImport(ctx, row.stream as SetupStream);
     else await requireRight(ctx, DOC_STREAM_DEFS[row.stream as DocStream].right);
     if (row.status !== 'checked') throw new DomainError('CONFLICT', 'This import is already done.');
@@ -368,11 +352,12 @@ export const commitSetupImport = scoped(async function commitSetupImport(
   options: { readonly skipBadRows: boolean },
 ): Promise<ImportCounts> {
   if (!isUuid(batchId)) throw notFound('That import');
-  const head = await db.execute<{ stream: SetupStream; status: string }>(
-    sql`select stream, status from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid`,
+  const head = await db.execute<{ stream: SetupStream; created_by: string | null }>(
+    sql`select stream, created_by from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid`,
   );
   const found = head.rows[0];
-  if (!found || !(found.stream in STREAMS)) throw notFound('That import');
+  if (!found || !(found.stream in STREAMS) || !(await mayReadImport(ctx))(found))
+    throw notFound('That import');
   await assertMayImport(ctx, found.stream);
   const stream = found.stream;
   return db.transaction(async (tx) => {

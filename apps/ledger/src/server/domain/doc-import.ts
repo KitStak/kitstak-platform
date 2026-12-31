@@ -42,6 +42,7 @@ import { createExpenseInTx } from './expenses';
 import { insertDraft, prepareDocument, takeBillTo } from './invoice-core';
 import { nextNumber } from './numbering';
 import { openingEntryId, readOpening, stableId } from './opening';
+import { mayReadImport } from './payables-view';
 import { recordPaymentInTx } from './payments';
 import {
   asDomainError,
@@ -1138,11 +1139,16 @@ export const commitDocImport = scoped(async function commitDocImport(
   batchId: string,
 ): Promise<ImportCounts> {
   if (!isUuid(batchId)) throw notFound('That import');
-  const head = await db.execute<{ stream: string; options: DocImportOptions | null }>(
-    sql`select stream, options from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid`,
+  const head = await db.execute<{
+    stream: string;
+    options: DocImportOptions | null;
+    created_by: string | null;
+  }>(
+    sql`select stream, options, created_by from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid`,
   );
   const found = head.rows[0];
-  if (!found || !(found.stream in DOC_STREAM_DEFS)) throw notFound('That import');
+  if (!found || !(found.stream in DOC_STREAM_DEFS) || !(await mayReadImport(ctx))(found))
+    throw notFound('That import');
   const stream = found.stream as DocStream;
   await assertMayImport(ctx, stream);
   try {

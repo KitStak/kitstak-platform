@@ -62,12 +62,15 @@ function namedButNeverRead(): string[] {
       if (!ts.isObjectLiteralExpression(value)) continue;
       // `PERMISSIONS[action]` or `Object.values(PERMISSIONS)` can read every key.
       if (new RegExp(String.raw`\b${name}\s*\[|\((?:\s*)${name}\b`).test(all)) continue;
+      // Most files import the constant under a short name (`COUNT_PERMISSIONS as P`).
+      const alias = [...all.matchAll(new RegExp(String.raw`\b${name} as (\w+)`, 'g'))].map((m) => m[1]);
+      const read = `\\b(?:${[...new Set([name, ...alias])].join('|')})\\s*\\??\\.\\s*`;
       for (const property of value.properties)
         if (
           ts.isPropertyAssignment(property) &&
           ts.isStringLiteral(property.initializer) &&
           keys.has(property.initializer.text) &&
-          !new RegExp(String.raw`\.${property.name.getText()}\b`).test(all)
+          !new RegExp(`${read}${property.name.getText()}\\b`).test(all)
         )
           unread.push(name + '.' + property.name.getText() + ': ' + property.initializer.text);
     }

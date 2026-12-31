@@ -20,7 +20,6 @@ export const WO_PERMISSIONS = {
   disassemble: 'inventory.work_orders.disassemble_kit',
   picking: 'inventory.work_orders.picking_job_operations',
   cancelPicking: 'inventory.work_orders.cancel_picking',
-  tag: 'inventory.work_orders.tag',
 } as const;
 
 export const KIT_PERMISSIONS = {
