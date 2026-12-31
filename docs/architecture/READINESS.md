@@ -596,13 +596,15 @@ Left as they are, on purpose:
 - Two shipping labels bought for one order in the same moment are both recorded, and either can be voided.
   Refusing the second would leave a paid label with no row.
 
+The seat count (`checkSeatAvailable`) waits for its turn in the organization. The CRM and the WMS check and write
+in one transaction, so they hold the turn. The shared organization endpoints write in separate steps, so they count
+again after the write, and the request that finds too many gives its seat back (`seat-race.db.test.ts`).
+
 WMS `completePacking` checks and writes the order in one transaction. `voidLabel` and `createReturnLabel` read the
 labels and the order again after the carrier answered. A void of a label that was voided meanwhile is refused.
 
 Not settled by this audit:
 
-- `requireSeat` (`auth-hooks.ts`) reads the seat count and then writes, with no lock. Two invites at the same
-  moment can pass a limit of one.
 - `rejectSecondSubscription` and `checkout.ts` each make one gateway call inside a transaction.
 - Projects `closeMonth` and Ledger `draftPeriod` write many rows in a loop. Each is repeatable, so a failed run
   can be run again.
