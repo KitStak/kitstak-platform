@@ -218,10 +218,9 @@ describe('supervisor-only job actions', () => {
     'fulfillment.job_management.cancel',
     'fulfillment.job_management.assign',
     'fulfillment.job_management.unassign',
-    'fulfillment.job_management.override_job_cancel_warning',
     'fulfillment.task_details.cancel_task',
   ];
-  it('covers exactly the six keys of request R4-1', () => {
+  it('covers exactly the keys of request R4-1 that an action asks for', () => {
     expect([...SUPERVISOR_ONLY_KEYS].sort()).toEqual([...keys].sort());
   });
   it.each(keys)('denies %s to a Warehouse Clerk that still holds it', (key) => {

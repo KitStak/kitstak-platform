@@ -272,7 +272,6 @@ export const COUNT_PERMISSIONS = {
   skuRecount: 'inventory.count_sku_details.create_recount',
   skuUpdateInv: 'inventory.count_sku_details.update_inv',
   mobileCount: 'mobile.cycle_count.view',
-  mobileCountUpdate: 'mobile.cycle_count.complete_count_and_update_inventory',
   mobileInstant: 'mobile.instant_count.create_new_instant_count',
   mobileInstantUpdate: 'mobile.instant_count.complete_count_and_update_inventory',
   /** Logiwa mobile Cycle Count: "Your jobs" (assigned to me) and "Job pool" (unassigned, Take job). */

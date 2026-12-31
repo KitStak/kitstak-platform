@@ -22,8 +22,6 @@
     "crew.data.purge": "none: no code uses it (`unchecked` in the registry).",
     "crm.trash.purge": "apps/crm/src/app/api/v1/trash/purge/route.ts#POST",
     "ledger.data.purge": "none: no code uses it (`unchecked` in the registry).",
-    "wms.job_management.override_job_cancel_warning": "none: no action asks for it (F-263).",
-    "wms.mobile_cycle_count.complete_count_and_update_inventory": "none: no action asks for it (F-263).",
     "wms.mobile_instant_count.complete_count_and_update_inventory": "apps/wms/src/server/repositories/counts-sheet.ts#createInstantCount"
   }
 }

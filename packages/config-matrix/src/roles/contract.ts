@@ -2675,7 +2675,7 @@ export const ROLE_CONTRACT: readonly RoleRow[] = [
       'wms.shipment_packages.custom_field_management',
     ],
     mayNot: [],
-    holds: 306,
+    holds: 304,
   },
   {
     id: 'wms/manager',
@@ -2713,7 +2713,7 @@ export const ROLE_CONTRACT: readonly RoleRow[] = [
       'wms.products.delete',
     ],
     mayNot: ['wms.shipment_packages.custom_field_management'],
-    holds: 305,
+    holds: 303,
   },
   {
     id: 'wms/operator',

@@ -108,7 +108,6 @@ const OPERATOR_DENIED_ACTIONS: ReadonlySet<string> = new Set([
   'download_billing_charges',
   'change_warehouse',
   'override_allocation_cancel_warning',
-  'override_job_cancel_warning',
   'import_file',
   'import_serial_numbers',
   'import_shipped_file',
@@ -158,14 +157,12 @@ const OPERATOR_DENIED_PERMISSIONS: ReadonlySet<string> = new Set([
   'inventory.count_sku_details.create_recount',
   'inventory.count_sku_details.update_inv',
   'inventory.count_sku_details.delete',
-  'mobile.cycle_count.complete_count_and_update_inventory',
   'mobile.instant_count.complete_count_and_update_inventory',
   // Job management is a supervisor task (fulfillment-jobs R3-1 / R4-1 / R5-3).
   'fulfillment.job_management.update_priority',
   'fulfillment.job_management.cancel',
   'fulfillment.job_management.assign',
   'fulfillment.job_management.unassign',
-  'fulfillment.job_management.override_job_cancel_warning',
   'fulfillment.task_details.cancel_task',
 ]);
 

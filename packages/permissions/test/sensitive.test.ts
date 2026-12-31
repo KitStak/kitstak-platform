@@ -169,7 +169,7 @@ describe('refusalMessage', () => {
   });
 
   it('counts the sensitive permissions of the registry through one predicate', () => {
-    expect(sensitiveOf(PERMISSIONS.map((p) => p.id))).toHaveLength(133);
+    expect(sensitiveOf(PERMISSIONS.map((p) => p.id))).toHaveLength(131);
   });
 
   it('reads a grantor standing from the registry owner template and the organization role', () => {

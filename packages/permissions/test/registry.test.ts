@@ -22,9 +22,9 @@ const CAPABILITY_IDS = [
 ];
 
 describe('permission registry', () => {
-  it('has the 470 permissions of section 3.10, 133 of them sensitive and 5 unchecked', () => {
-    expect(PERMISSIONS).toHaveLength(470);
-    expect(PERMISSIONS.filter((p) => isSensitive(p.id))).toHaveLength(133);
+  it('has the 468 permissions of section 3.10, 131 of them sensitive and 5 unchecked', () => {
+    expect(PERMISSIONS).toHaveLength(468);
+    expect(PERMISSIONS.filter((p) => isSensitive(p.id))).toHaveLength(131);
     expect(PERMISSIONS.filter((p) => p.unchecked)).toHaveLength(5);
   });
 

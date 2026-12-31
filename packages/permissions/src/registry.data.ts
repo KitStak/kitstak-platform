@@ -1563,13 +1563,6 @@ export const PERMISSIONS: readonly Omit<PermissionDef, 'token' | 'tokenActions'>
     description: 'Job Management / Print Mobile Cart Layout',
   },
   {
-    id: 'wms.job_management.override_job_cancel_warning',
-    risk: 'H',
-    capability: 'wms.app',
-    today: ['wms fulfillment.job_management.override_job_cancel_warning'],
-    description: 'Job Management / Override Job Cancellation Warning',
-  },
-  {
     id: 'wms.job_management.print_pick_short_consolidation',
     risk: 'L',
     capability: 'wms.app',
@@ -3313,13 +3306,6 @@ export const PERMISSIONS: readonly Omit<PermissionDef, 'token' | 'tokenActions'>
     capability: 'wms.app',
     today: ['wms mobile.cycle_count.view_job_pool'],
     description: 'Cycle Count / View Job Pool',
-  },
-  {
-    id: 'wms.mobile_cycle_count.complete_count_and_update_inventory',
-    risk: 'H',
-    capability: 'wms.app',
-    today: ['wms mobile.cycle_count.complete_count_and_update_inventory'],
-    description: 'Cycle Count / Complete Count & Update Inventory',
   },
   {
     id: 'wms.mobile_instant_count.create_new_instant_count',

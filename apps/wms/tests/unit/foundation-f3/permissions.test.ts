@@ -13,21 +13,21 @@ import { AppError } from '@/server/api/errors';
 import { assignRole, seededDb, type SeededDb } from './fixtures';
 
 describe('permission catalog', () => {
-  it('matches the 08 §Roles tree group totals (less the 74 keys nothing read, OR-109)', () => {
+  it('matches the 08 §Roles tree group totals (less the 76 keys nothing asked for, OR-109 and F-263)', () => {
     const totals = Object.fromEntries(countByGroup(new Set()).map((g) => [g.groupKey, g.total]));
     // Logiwa's tree, plus Receive Return (stations-returns REQ-1), LP Numbers Delete (facility-config
     // REQ-R10-1) and Vendors Delete, less the removed keys of `wms-retired-permissions.ts`.
     expect(totals).toEqual({
-      fulfillment: 69,
+      fulfillment: 68,
       inventory: 67,
       automation: 22,
       integrations: 6,
       reports: 17,
       settings: 117,
-      mobile: 6,
+      mobile: 5,
       analytics: 2,
     });
-    expect(PERMISSION_KEYS).toHaveLength(306);
+    expect(PERMISSION_KEYS).toHaveLength(304);
   });
 
   it('has unique, well-formed keys with labels', () => {
@@ -47,13 +47,13 @@ describe('permission catalog', () => {
     const granted = Object.fromEntries(countByGroup(manager).map((g) => [g.groupKey, g.granted]));
     // Logiwa's counts plus 3 Warehouse Clerk permissions in fulfillment (F-110), less the removed keys (OR-109).
     expect(granted).toEqual({
-      fulfillment: 69,
+      fulfillment: 68,
       inventory: 67,
       automation: 22,
       integrations: 6,
       reports: 17,
       settings: 116,
-      mobile: 6,
+      mobile: 5,
       analytics: 2,
     });
   });
