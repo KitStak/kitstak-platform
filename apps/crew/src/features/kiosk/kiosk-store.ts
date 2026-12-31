@@ -4,6 +4,7 @@
  * the tablet so a retry never makes a second punch. A queued PIN is encrypted with the tablet's
  * public key (RSA OAEP, WebCrypto) before it is stored. Browser only.
  */
+import { ApiStatusError } from '@kitstak/contracts/api-client';
 import type { KioskState } from '@/server/domain/kiosk-public';
 
 export interface QueuedPunch {
@@ -124,7 +125,8 @@ export async function sealPin(publicKeyBase64: string, pin: string): Promise<str
   return btoa(text);
 }
 
-export class KioskHttpError extends Error {
+/** The shared base says what a status means (`kind`) and whether the same punch may work later (`temporary`). */
+export class KioskHttpError extends ApiStatusError {
   constructor(
     readonly status: number,
     readonly code: string,

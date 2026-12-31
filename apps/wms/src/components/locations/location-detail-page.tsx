@@ -254,7 +254,7 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
     );
   }
   if (q.isError) {
-    const missing = q.error.code === 'NOT_FOUND';
+    const missing = q.error.kind === 'not_found';
     return (
       <div className="px-6 pt-10">
         <EmptyState

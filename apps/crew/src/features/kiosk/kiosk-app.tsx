@@ -307,7 +307,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
       return true;
     } catch (error) {
       if (error instanceof KioskHttpError && error.code === PLAN_PAUSED) setPaused(true);
-      else if (error instanceof KioskHttpError && error.status === 404) setInactive(true);
+      else if (error instanceof KioskHttpError && error.kind === 'not_found') setInactive(true);
       else setOnline(false);
       return false;
     }
@@ -347,11 +347,11 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
               setPaused(true);
               break;
             }
-            if (error.status === 404 && error.message.includes('not active')) {
+            if (error.kind === 'not_found' && error.message.includes('not active')) {
               setInactive(true);
               break;
             }
-            if (error.status >= 500 || error.status === 429) break;
+            if (error.temporary) break;
             // The server will never take it (the person was removed): keep trying a few times, then let it go.
             if (item.attempts >= 4) await removeFromQueue(item.clientRef);
             else await bumpAttempts(deviceKey, item);
@@ -489,9 +489,9 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
           setScreen('idle');
         }
       } catch (error) {
-        if (error instanceof KioskHttpError && error.status < 500 && error.status !== 429) {
+        if (error instanceof KioskHttpError && !error.temporary) {
           if (error.code === PLAN_PAUSED) setPaused(true);
-          if (error.status === 404 && error.message.includes('not active')) setInactive(true);
+          if (error.kind === 'not_found' && error.message.includes('not active')) setInactive(true);
           setMessage(error.message);
           return;
         }
@@ -687,7 +687,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
         }
         void refresh();
       } catch (error) {
-        if (error instanceof KioskHttpError && error.status === 401) {
+        if (error instanceof KioskHttpError && error.kind === 'unauthenticated') {
           reset();
           setMessage(t.typePin);
           return;
@@ -697,7 +697,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
           setPaused(true);
           return;
         }
-        if (error instanceof KioskHttpError && error.status < 500 && error.status !== 429) {
+        if (error instanceof KioskHttpError && !error.temporary) {
           setMessage(error.message);
           setScreen('person');
           return;

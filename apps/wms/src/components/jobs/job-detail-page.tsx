@@ -721,8 +721,7 @@ export function JobDetailPage({ id }: { readonly id: string }) {
       </div>
     );
   if (query.error) {
-    const notFound =
-      isApiError(query.error) && (query.error.kind === 'not_found' || query.error.code === 'NOT_FOUND');
+    const notFound = isApiError(query.error) && query.error.kind === 'not_found';
     return (
       <StatusScreen
         code={notFound ? '404' : undefined}

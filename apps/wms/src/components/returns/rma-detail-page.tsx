@@ -161,7 +161,7 @@ export function RmaDetailPage({ id }: { readonly id: string }) {
     );
   }
   if (q.error) {
-    if (isApiError(q.error) && q.error.code === 'NOT_FOUND') {
+    if (isApiError(q.error) && q.error.kind === 'not_found') {
       return (
         <EmptyState
           title="Return order not found"

@@ -33,24 +33,18 @@ import {
 
 const DEFAULT_STALE_MS = 30_000;
 const MAX_QUERY_RETRIES = 2;
-/** Errors that retrying cannot fix. */
-const NON_RETRYABLE_CODES: ReadonlySet<string> = new Set([
-  'VALIDATION',
-  'NOT_FOUND',
-  'FORBIDDEN',
-  'UNAUTHENTICATED',
-  'CSRF',
-  'CONFLICT',
-  'INVALID_STATE',
-  'DUPLICATE',
-]);
 
+/**
+ * Tries again only what may pass (`ApiStatusError.temporary`, the rule of every app), and less than the
+ * other apps do: never a request that timed out or was refused for being too many, twice when it never
+ * reached the server, and once when the server failed.
+ */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (failureCount >= MAX_QUERY_RETRIES) return false;
-  if (!isApiError(error) || NON_RETRYABLE_CODES.has(error.code)) return false;
-  if (error.code === 'NETWORK') return true;
+  if (!isApiError(error) || !error.temporary) return false;
+  if (error.code === 'TIMEOUT' || error.kind === 'rate_limited') return false;
   // Server errors retry once so the grid's error + Retry state shows quickly (work-orders R2-4).
-  return error.status >= 500 && failureCount < 1;
+  return error.status === 0 || failureCount < 1;
 }
 
 /** Short, capped backoff: 500 ms, 1 s, 2 s. */
