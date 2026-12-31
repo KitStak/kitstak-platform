@@ -499,3 +499,25 @@ test('CORE-14, MAINT-03: apps send files through @kitstak/auth/route-responses',
   assert.ok(setsDisposition(`headers.set("content-disposition", value)`));
   assert.ok(!setsDisposition(`response.headers.get('content-disposition') ?? ''`));
 });
+
+// ---------------------------------------------------------------------------------------------
+// UX-02: a building block that @kitstak/ui has is bound, never copied. The Portal and the WMS have a look of their own.
+
+test('UX-02: the CRM, Projects, Pulse, Crew and Ledger keep no copy of a shared UI part', () => {
+  const shared = new Set(
+    readdirSync(join(root, 'packages/ui/src/primitives')).filter((name) => !TEST_FILE.test(name)),
+  );
+  const copies = [];
+  for (const app of ['crm', 'projects', 'pulse', 'crew', 'ledger']) {
+    const dir = `apps/${app}/src/components/ui`;
+    const bound = readdirSync(join(root, dir)).filter((name) => shared.has(name));
+    assert.ok(bound.includes('input.tsx'), `${app} has its bindings in ${dir}`);
+    for (const name of bound) {
+      const part = name.replace(/\.tsx?$/, '');
+      if (!read(join(root, dir, name)).includes(`from '@kitstak/ui/primitives/${part}'`)) {
+        copies.push(`${dir}/${name}`);
+      }
+    }
+  }
+  assert.deepEqual(copies, []);
+});

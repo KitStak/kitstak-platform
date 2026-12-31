@@ -59,6 +59,10 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   `unsaved-changes.test.tsx` (`packages/ui`), `typed-work.test.tsx` (CRM, Projects), `mapping-wizard.test.tsx` (Ledger),
   `drawer-cancel.test.tsx` (WMS) and `view-only-controls.test.tsx` per app. These rows also ask how a screen looks, which
   pull request CI does not see. The browser suites run nightly.
+- **UX-02, December 30, 2026.** The ten copied files of the CRM and Projects (inputs, select, combobox, date picker,
+  table) are bindings over `packages/ui/src/primitives`. `field-primitives.test.tsx` covers what they added: Escape that
+  keeps the text, and the first day of the week (Sunday in the CRM, Monday elsewhere). The UX-02 test in
+  `packages/config/architecture.test.mjs` refuses a new copy in the CRM, Projects, Pulse, Crew and Ledger.
 - **CORE-16, CORE-17.** #559, #573, #591, #665, #666 and #691. `documents.test.ts` and `notifications.test.ts` in the
   packages, `files.db.test.ts` and `files.integration.test.ts`, `notices.db.test.ts`, `notifications.db.test.ts` and
   `notifications.integration.test.ts` in the apps. Each app test also shows that the restricted login reads only its own

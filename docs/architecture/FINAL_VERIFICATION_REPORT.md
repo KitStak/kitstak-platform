@@ -256,7 +256,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **AZ-04.** T-27 activation remains on hold.
 - **AZ-10.** 76 WMS permissions that nothing asked for are removed (OR-109, F-263). Five stay marked as not enforced.
 - **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles. That a sensitive action leaves a record is now tested (F-262).
-- **UX-02.** Inputs, select, combobox, date picker and table in the CRM and Projects, and the toast, drawer and page header of the WMS.
+- **UX-02.** The toast, drawer and page header of the WMS.
 - **UX-03.** The WMS report, rule, billing and permission grids, and nothing proves one set of layouts and interactions across the suite.
 - **MAINT-07.** The WMS tells an outdated save from its other conflicts by code, and the sign in forms and the MCP server decide by hand.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.

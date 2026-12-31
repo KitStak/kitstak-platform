@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
- * Text boxes, select, combobox, date picker and table, shared by Pulse, Crew and Ledger (UX-02).
- * The apps re-export these, so one test covers what a person meets in all three.
+ * Text boxes, select, combobox, date picker and table, shared by the CRM, Projects, Pulse, Crew and
+ * Ledger (UX-02). The apps re-export these, so one test covers what a person meets in all five.
  */
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Combobox } from './primitives/combobox';
-import { DatePicker } from './primitives/date-picker';
+import { Calendar, DatePicker, RangeCalendar } from './primitives/date-picker';
 import { Field, Input, SearchInput } from './primitives/input';
 import { Select } from './primitives/select';
 import { Table, TableBody, TableCell, TablePagination, TableRow } from './primitives/table';
@@ -89,6 +89,27 @@ describe('SearchInput', () => {
     });
     expect(changed).toHaveBeenCalledWith('');
   });
+
+  it('keeps the text on Escape inside a panel that Escape closes', async () => {
+    const changed = vi.fn();
+    const closed = vi.fn();
+    await show(
+      <SearchInput
+        value="kit"
+        onValueChange={changed}
+        onEscape={closed}
+        escapeClears={false}
+        aria-label="Search"
+      />,
+    );
+    const press = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    await act(async () => {
+      host.querySelector('input')!.dispatchEvent(press);
+    });
+    expect(changed).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenCalledOnce();
+    expect(press.defaultPrevented).toBe(true);
+  });
 });
 
 describe('Select', () => {
@@ -156,6 +177,20 @@ describe('DatePicker', () => {
       )!;
     expect(cell('3').disabled).toBe(false);
     expect(cell('20').disabled).toBe(true);
+  });
+
+  it('starts the week on Monday, and on Sunday when the app asks for it', async () => {
+    const day = new Date(2026, 2, 4);
+    const firstDay = () => document.querySelector('[role="grid"] th')!.getAttribute('aria-label');
+    await show(<Calendar selected={day} onSelect={() => {}} />);
+    expect(firstDay()).toBe('Monday');
+    await show(<Calendar selected={day} onSelect={() => {}} weekStartsOn={0} />);
+    expect(firstDay()).toBe('Sunday');
+    await show(<RangeCalendar selected={{ from: day }} onSelect={() => {}} weekStartsOn={0} />);
+    expect(firstDay()).toBe('Sunday');
+    await show(<DatePicker value={day} onChange={() => {}} weekStartsOn={0} aria-label="Due" />);
+    await click(button('Due'));
+    expect(firstDay()).toBe('Sunday');
   });
 });
 

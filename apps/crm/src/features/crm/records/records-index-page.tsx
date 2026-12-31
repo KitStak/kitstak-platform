@@ -172,8 +172,8 @@ function RecordsTable({
     router.push(href(id));
   };
   return (
-    <div className="overflow-x-auto rounded-lg border border-border-subtle bg-panel shadow-xs">
-      <Table data-testid={`crm-${kind}-table`}>
+    <div className="overflow-hidden rounded-lg border border-border-subtle bg-panel shadow-xs">
+      <Table aria-label={COPY[kind].title} data-testid={`crm-${kind}-table`}>
         <TableHead>
           <TableRow className="hover:bg-transparent">
             <TableHeaderCell>{term}</TableHeaderCell>

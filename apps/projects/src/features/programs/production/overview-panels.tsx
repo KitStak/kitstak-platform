@@ -372,7 +372,7 @@ function Materials({ data: d }: { data: Dashboard }) {
               {d.shortages.length} {d.shortages.length === 1 ? 'component' : 'components'} short
             </summary>
           </details>
-          <Table className="mt-2 hidden table-fixed print:table">
+          <Table scroll={false} className="mt-2 hidden table-fixed print:table">
             <TableHead>
               <TableRow>
                 <TableHeaderCell className="pl-0">SKU</TableHeaderCell>
