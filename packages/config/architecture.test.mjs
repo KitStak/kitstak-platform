@@ -476,3 +476,26 @@ test('UX-07: every app uses the shared tokens, and the product apps the shared m
     assert.match(source, mark, `${app} shows the shared app marks`);
   }
 });
+
+// ---------------------------------------------------------------------------------------------
+// CORE-14, MAINT-03: a file answer is built in one place, so its name, caching and sniffing rules hold everywhere.
+
+/** Answers that need more than a name and a type: stored files in a sandbox, and images shown in a page. */
+const OWN_FILE_ANSWERS = [
+  'apps/wms/src/app/api/products/demo-image/[key]/route.ts',
+  'apps/wms/src/app/api/products/image/route.ts',
+  'apps/wms/src/server/repositories/platform-files.ts',
+];
+const setsDisposition = (source) => /['"`]content-disposition['"`]\s*(?::|,\s*(?!['"`]?\s*\)))/i.test(source);
+
+test('CORE-14, MAINT-03: apps send files through @kitstak/auth/route-responses', () => {
+  const own = Object.values(appSource)
+    .flat()
+    .filter(({ source }) => setsDisposition(source))
+    .map(({ file }) => file)
+    .sort();
+  assert.deepEqual(own, OWN_FILE_ANSWERS);
+  assert.ok(setsDisposition(`headers: { 'Content-Disposition': 'attachment' }`));
+  assert.ok(setsDisposition(`headers.set("content-disposition", value)`));
+  assert.ok(!setsDisposition(`response.headers.get('content-disposition') ?? ''`));
+});

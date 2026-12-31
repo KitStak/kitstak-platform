@@ -16,6 +16,7 @@
  * and row level security.
  */
 import { createHash } from 'node:crypto';
+import { contentDisposition } from '@kitstak/contracts/content-disposition';
 import { cutText } from '@kitstak/contracts/cut-text';
 import { sql, type SQL } from 'drizzle-orm';
 
@@ -804,11 +805,10 @@ export function downloadHeaders(
   options: { readonly inline?: boolean } = {},
 ): Record<string, string> {
   const inline = options.inline === true && INLINE_TYPES.includes(file.contentType);
-  const fallback = file.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return {
     'Content-Type': inline ? file.contentType : 'application/octet-stream',
     'Content-Length': String(file.sizeBytes),
-    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+    'Content-Disposition': contentDisposition(file.name, inline),
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'Cache-Control': 'private, no-store',

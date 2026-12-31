@@ -1,3 +1,4 @@
+import { contentDisposition } from '@kitstak/auth/route-responses';
 import { exportPolicy } from '@/server/exports/access';
 /**
  * Files, attachments and notes (BUILD_PLAN F7 `/api/files`, `/api/attachments`, `/api/notes`).
@@ -179,12 +180,6 @@ export async function authorizeFileRead(
 }
 
 const INLINE_MIMES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp']);
-
-/** `Content-Disposition` with an ASCII fallback and an RFC 5987 UTF-8 name. */
-export function contentDisposition(name: string, inline: boolean): string {
-  const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-  return `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
-}
 
 export function fileResponse(record: FileRecord, bytes: Buffer, wantInline: boolean): Response {
   const inline = wantInline && INLINE_MIMES.has(record.mime);

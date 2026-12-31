@@ -2,10 +2,10 @@
  * Helpers for the program routes (docs/programs/SPEC.md 4.7): query parsing and file downloads.
  * File routes use the same session and plan checks as `apiRoute`, then answer with the file.
  */
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
-import { NextResponse } from 'next/server';
 import { isRealDate } from '@kitstak/programs-engine';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { DomainError } from '@/server/errors';
@@ -44,7 +44,7 @@ export interface FileBody {
   readonly contentType: string;
 }
 
-/** A download route: `Content-Disposition: attachment; filename="..."`. */
+/** A download route. */
 export function fileRoute<P>(
   handler: (args: {
     ctx: DomainContext;
@@ -66,16 +66,10 @@ export function fileRoute<P>(
       const params = await route.params;
       await requirePermission(ctx, options.permission, params);
       const file = await handler({ ctx, params, searchParams: new URL(request.url).searchParams, request });
-      const body =
-        typeof file.body === 'string'
-          ? file.body
-          : new Blob([new Uint8Array(file.body)], { type: file.contentType });
-      return new NextResponse(body, {
-        headers: {
-          'Content-Type': file.contentType,
-          'Content-Disposition': `attachment; filename="${file.filename.replace(/"/g, '')}"`,
-          'Cache-Control': 'no-store',
-        },
+      return fileResponse({
+        fileName: file.filename,
+        contentType: file.contentType,
+        body: file.body,
       });
     } catch (error) {
       const response = errorResponse(error);

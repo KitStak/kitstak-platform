@@ -1,4 +1,5 @@
 /** `GET /api/jobs/print?doc=<pick-list|job-content|pick-short|cart-layout|packing-list>&ids=a,b` — PDF. */
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { z } from 'zod';
 import { defineRoute } from '@/server/api/define-route';
 import { forbiddenError } from '@/server/api/errors';
@@ -37,11 +38,11 @@ export const GET = defineRoute({
   handler: async ({ db, auth, query }) => {
     if (!can(auth, PERMISSION[query.doc])) throw forbiddenError();
     const bytes = await renderJobsPdf(db, auth, query.doc, query.ids);
-    return new Response(Buffer.from(bytes), {
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': `inline; filename="${JOB_PRINT_TITLES[query.doc].replace(/\s+/g, '-')}.pdf"`,
-      },
+    return fileResponse({
+      fileName: `${JOB_PRINT_TITLES[query.doc]}.pdf`,
+      contentType: 'application/pdf',
+      body: bytes,
+      inline: true,
     });
   },
 });

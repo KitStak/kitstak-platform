@@ -2,7 +2,7 @@
  * `POST /api/printouts/[id]/render` `{ orderIds }` — prints real records with this template's
  * saved layout (PDF, inline). Used by template-aware printing (REQ-1) and the list "Preview".
  */
-import { NextResponse } from 'next/server';
+import { fileResponse, underscoredFileNameWithSpaces } from '@kitstak/auth/route-responses';
 import { z } from 'zod';
 import { defineRoute } from '@/server/api/define-route';
 import { idParamsSchema, idSchema } from '@/server/repositories/platform-common';
@@ -27,11 +27,14 @@ export const POST = defineRoute({
   handler: async ({ db, auth, params, body }) => {
     const t = await getPrintout(db, auth.scope, params.id);
     const bytes = await previewPdf(db, auth, t.typeKey, t.layout, body.orderIds);
-    return new NextResponse(new Uint8Array(bytes), {
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': `inline; filename="${t.name.replace(/[^A-Za-z0-9 _-]/g, '')}.pdf"`,
+    return fileResponse(
+      {
+        fileName: `${t.name.replace(/[^A-Za-z0-9 _-]/g, '')}.pdf`,
+        contentType: 'application/pdf',
+        body: bytes,
+        inline: true,
       },
-    });
+      { fileName: underscoredFileNameWithSpaces },
+    );
   },
 });

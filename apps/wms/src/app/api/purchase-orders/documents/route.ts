@@ -1,4 +1,5 @@
 /** `GET /api/purchase-orders/documents?ids=a,b[&download=1]` — Purchase Order document(s) as one PDF. */
+import { fileResponse } from '@kitstak/auth/route-responses';
 import { z } from 'zod';
 import { defineRoute } from '@/server/api/define-route';
 import { renderPurchaseOrderDocuments } from '@/server/repositories/purchase-orders-print';
@@ -23,12 +24,11 @@ export const GET = defineRoute({
   handler: async ({ db, auth, query }) => {
     const bytes = await renderPurchaseOrderDocuments(db, auth.scope, query.ids);
     const name = query.ids.length === 1 ? 'purchase-order.pdf' : 'purchase-orders.pdf';
-    return new Response(Buffer.from(bytes), {
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': `${query.download === '1' ? 'attachment' : 'inline'}; filename="${name}"`,
-        'cache-control': 'no-store',
-      },
+    return fileResponse({
+      fileName: name,
+      contentType: 'application/pdf',
+      body: bytes,
+      inline: query.download !== '1',
     });
   },
 });

@@ -47,8 +47,8 @@ suites run nightly on `main` (`.github/workflows/nightly.yml`); a nightly failur
   `session.ts` of Pulse, Ledger, Crew and Projects), `@kitstak/auth/request-guards` (the origin and CORS rule of all
   six product apps, and `sendsJson`), `@kitstak/auth/route-runner` and `@kitstak/auth/action-runner` (the order of checks for `/api/v1`
   routes and server actions in Crew, Ledger, Projects and Pulse), `@kitstak/auth/server-env` (the environment loader
-  and trusted origins, every app but the WMS), `@kitstak/auth/route-responses` (the CSV and paged answers of Pulse and
-  Ledger, and the file answers of Crew, Projects and Ledger), `@kitstak/auth/csp`, `@kitstak/auth/domain-errors`, `@kitstak/entitlements/plan-gate`, `createModuleAccessReader`
+  and trusted origins, every app but the WMS), `@kitstak/auth/route-responses` (the file and CSV downloads of every app, and
+  the paged answers of Pulse and Ledger), `@kitstak/auth/csp`, `@kitstak/auth/domain-errors`, `@kitstak/entitlements/plan-gate`, `createModuleAccessReader`
   in `@kitstak/entitlements`,
   `@kitstak/db/db-scope`, `@kitstak/db/guarded-db` (the `server/db.ts` guard of Pulse, Crew and Ledger), and
   `@kitstak/contracts/api-error` with `@kitstak/contracts/api-client` (the one error body, the browser helper of
