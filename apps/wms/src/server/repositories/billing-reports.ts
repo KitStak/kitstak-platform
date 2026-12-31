@@ -990,7 +990,7 @@ export async function exportReportsToIntegration(
     const hold = await ledgerHold(inner, id);
     if (hold.kind === 'unknown')
       throw new AppError(
-        'CONFLICT',
+        'INVALID_STATE',
         `WMS could not check Ledger for bill ${row.billNumber} just now, so it was not exported. Try again in a minute.`,
       );
     if (hold.kind === 'held') {

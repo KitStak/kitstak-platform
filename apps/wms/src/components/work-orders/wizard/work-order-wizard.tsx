@@ -27,6 +27,7 @@ import { useCan, useMe } from '@/lib/permissions-client';
 import { useApiQuery } from '@/lib/query-client';
 import { useBeforeUnload, useNavigationGuard } from '@/lib/use-unsaved-changes';
 import { WO_UNSAVED_DESCRIPTION, WO_UNSAVED_TITLE } from '@/lib/grid-defs/work-orders/work-order-model';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import {
   errorMessage,
   useInvalidateWorkOrders,
@@ -558,7 +559,7 @@ function Body({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') {
+      if (isOutdatedSave(error)) {
         setConflict(true);
         return;
       }

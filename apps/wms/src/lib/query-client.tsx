@@ -30,6 +30,7 @@ import {
   type ApiRequestOptions,
   type HttpMethod,
 } from './api-client';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 const DEFAULT_STALE_MS = 30_000;
 const MAX_QUERY_RETRIES = 2;
@@ -254,10 +255,7 @@ export function useApiMutation<TVars = void, TData = unknown, TForm extends Fiel
     onError: (error, vars) => {
       if (options.form) applyServerFieldErrors(options.form, error);
       if (options.errorTitle !== false) {
-        toast.error(
-          options.errorTitle ?? 'Error',
-          error.code === 'CONFLICT' ? CONFLICT_MESSAGE : error.message,
-        );
+        toast.error(options.errorTitle ?? 'Error', isOutdatedSave(error) ? CONFLICT_MESSAGE : error.message);
       }
       options.onError?.(error, vars);
     },

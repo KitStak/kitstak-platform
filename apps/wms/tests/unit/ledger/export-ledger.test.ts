@@ -279,7 +279,7 @@ describe('Export to accounting skips a bill Ledger holds (F-125)', () => {
     expect(result.failed).toEqual([
       {
         id: bill.id,
-        code: 'CONFLICT',
+        code: 'INVALID_STATE',
         message: `WMS could not check Ledger for bill ${bill.number} just now, so it was not exported. Try again in a minute.`,
       },
     ]);

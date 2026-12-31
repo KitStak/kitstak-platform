@@ -16,6 +16,7 @@ import { useMe, usePermissionSet } from '@/lib/permissions-client';
 import { useShell } from '@/components/layout/shell-context';
 import { cn } from '@/lib/utils';
 import { bulkSummary, prettyLogMessage, sentenceCase, type AdminField } from '@/lib/grid-defs/admin/common';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { FilterFieldDef } from '@/components/grid';
 import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
@@ -122,7 +123,7 @@ export interface BulkResponse {
 
 export function errorMessage(error: unknown): string {
   if (!isApiError(error)) return 'Something went wrong. Try again.';
-  return error.code === 'CONFLICT'
+  return isOutdatedSave(error)
     ? 'This item changed since you opened it. Reload and try again.'
     : error.message;
 }

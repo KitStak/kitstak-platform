@@ -9,8 +9,9 @@ import * as React from 'react';
 import { Ban, Trash2, Truck } from 'lucide-react';
 import type { ShipmentPlanStatus } from '@/lib/enums';
 import { unlabeledLabel } from '@/lib/grid-defs/shipping/shipment-plans';
-import { apiFetch, isApiError } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
 import { formatGridDateTime as formatDateTime } from '@/lib/format';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusPill } from '@/components/ui/status-pill';
 import { toast } from '@/components/ui/toast';
@@ -130,14 +131,10 @@ export function usePlanActions({
       changed();
     } catch (error) {
       toast.error(
-        isApiError(error) && error.code === 'CONFLICT'
-          ? 'This plan changed since you opened it'
-          : "Couldn't change the status",
-        isApiError(error) && error.code === 'CONFLICT'
-          ? 'Refresh to see the latest status, then try again.'
-          : errorMessage(error),
+        isOutdatedSave(error) ? 'This plan changed since you opened it' : "Couldn't change the status",
+        isOutdatedSave(error) ? 'Refresh to see the latest status, then try again.' : errorMessage(error),
       );
-      if (isApiError(error) && error.code === 'CONFLICT') onChanged();
+      if (isOutdatedSave(error)) onChanged();
     }
   };
 
@@ -151,7 +148,7 @@ export function usePlanActions({
       changed();
     } catch (error) {
       toast.error("Couldn't record the truck departure", errorMessage(error));
-      if (isApiError(error) && error.code === 'CONFLICT') onChanged();
+      if (isOutdatedSave(error)) onChanged();
     }
   };
   const departExtra = (row: PlanRow): PlanStatusExtra | null =>

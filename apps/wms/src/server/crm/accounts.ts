@@ -264,7 +264,7 @@ export async function linkCrmAccount(
           // The range of this request, as for every client write: the route checked the edit right for all of it.
           if (!hasClient(auth.scope, current))
             throw new AppError(
-              'CONFLICT',
+              'INVALID_STATE',
               'This CRM account is already linked to a client outside your current selection.',
             );
         },

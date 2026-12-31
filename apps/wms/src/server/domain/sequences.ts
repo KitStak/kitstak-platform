@@ -104,7 +104,7 @@ export async function nextValue(
     .set({ nextValue: sql`${schema.codeSequences.nextValue} + 1` })
     .where(and(eq(schema.codeSequences.key, key), eq(schema.codeSequences.warehouseId, warehouseId)))
     .returning({ value: schema.codeSequences.nextValue });
-  if (!updated) throw new DomainError('CONFLICT', `Sequence ${key} could not be advanced`);
+  if (!updated) throw new DomainError('INVALID_STATE', `Sequence ${key} could not be advanced`);
   return updated.value - 1;
 }
 

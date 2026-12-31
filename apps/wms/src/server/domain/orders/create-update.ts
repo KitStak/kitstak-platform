@@ -171,7 +171,7 @@ export async function nextFreeOrderCode(tx: Tx): Promise<string> {
     const code = await next(tx, 'so');
     if (!(await orderCodeTaken(tx, code))) return code;
   }
-  throw new DomainError('CONFLICT', 'Could not find a free shipment order code');
+  throw new DomainError('INVALID_STATE', 'Could not find a free shipment order code');
 }
 
 /** The next free code without consuming it; burns sequence values that are already taken. */
@@ -181,7 +181,7 @@ export async function peekFreeOrderCode(tx: Tx): Promise<string> {
     if (!(await orderCodeTaken(tx, code))) return code;
     await next(tx, 'so');
   }
-  throw new DomainError('CONFLICT', 'Could not find a free shipment order code');
+  throw new DomainError('INVALID_STATE', 'Could not find a free shipment order code');
 }
 
 export interface CreateOrderOptions {

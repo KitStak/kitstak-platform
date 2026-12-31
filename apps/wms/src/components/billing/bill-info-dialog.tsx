@@ -10,6 +10,7 @@ import {
   canTransitionBill,
   type BillInfoInput,
 } from '@/lib/grid-defs/organization/billing-reports';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
@@ -74,7 +75,7 @@ export function BillInfoDialog({
       onSaved();
       onOpenChange(false);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error("Couldn't update the bill", isApiError(error) ? error.message : 'Something went wrong');
       throw error;

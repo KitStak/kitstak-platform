@@ -1172,7 +1172,7 @@ export async function wideBillNumber(tx: AppDb, at: Date = new Date()): Promise<
     if (!taken) return candidate;
   }
   throw new AppError(
-    'CONFLICT',
+    'INVALID_STATE',
     'Could not allocate a free bill number for today. Check Data Setup › Code generation for the bill number format.',
   );
 }

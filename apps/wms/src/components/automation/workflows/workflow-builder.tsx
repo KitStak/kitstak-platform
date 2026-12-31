@@ -102,6 +102,7 @@ import { ConditionModal, type ConditionModalState } from '../rules/rule-modals';
 import { useRuleNames } from '../rules/rule-names';
 import { ActionParamField } from './workflow-action-params';
 import { isEmptySide } from '@/lib/change-log-text';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 type Form = Required<
   Pick<WorkflowSaveInput, 'name' | 'trigger' | 'match' | 'conditions' | 'isActive' | 'stopProcessing'>
@@ -353,7 +354,7 @@ function Body({ detail }: { readonly detail: WorkflowDetail | null }) {
       } else router.refresh();
     } catch (error) {
       if (isApiError(error)) {
-        if (error.code === 'CONFLICT') setConflict(true);
+        if (isOutdatedSave(error)) setConflict(true);
         const next: Errors = {};
         for (const [k, v] of Object.entries(error.fieldErrors)) if (v[0]) next[k] = v[0];
         setErrors(next);

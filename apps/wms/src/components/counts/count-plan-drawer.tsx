@@ -42,6 +42,7 @@ import {
 } from '@/lib/grid-defs/counts/count-grids';
 import type { CountLineListRow, CountPlanListRow } from '@/lib/grid-defs/counts/count-rows';
 import { planNameLockedReason } from '@/lib/grid-defs/counts/count-math';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { useFilterFields, COUNT_QUERY_TIMEOUT_MS } from './counts-client';
 
 export type DrawerMode = 'create' | 'edit' | 'view';
@@ -446,7 +447,7 @@ function Body({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       else if (isApiError(error) && error.fieldErrors?.code) {
         setErrors({ code: error.fieldErrors.code[0] });
         setStep(0);
@@ -503,7 +504,7 @@ function Body({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       else if (isApiError(error) && error.fieldErrors?.code) setErrors({ code: error.fieldErrors.code[0] });
       else setServerError(isApiError(error) ? error.message : 'The count plan could not be saved.');
     } finally {

@@ -848,7 +848,7 @@ export const RUN_LOCK_SECONDS = 15;
 /**
  * Per-rule run lock (server-side idempotency): refuses a run while the rule's latest wave is still
  * Pending/Started, or when it started less than `RUN_LOCK_SECONDS` ago, so a double click or a
- * replayed POST cannot create two waves with duplicate exceptions. Throws CONFLICT (409).
+ * replayed POST cannot create two waves with duplicate exceptions. Throws INVALID_STATE (409).
  */
 export async function assertRuleRunnable(db: AppDb, ruleId: string, now: Date = new Date()): Promise<void> {
   const last = (
@@ -861,16 +861,16 @@ export async function assertRuleRunnable(db: AppDb, ruleId: string, now: Date = 
   )[0];
   if (!last) return;
   if (last.status === 'Pending' || last.status === 'Started' || last.status === 'In Progress')
-    throw new AppError('CONFLICT', `Wave ${last.waveNo} of this rule is still running.`);
+    throw new AppError('INVALID_STATE', `Wave ${last.waveNo} of this rule is still running.`);
   if ((AI_INTERIM_STATUSES as readonly string[]).includes(last.status))
     throw new AppError(
-      'CONFLICT',
+      'INVALID_STATE',
       `Wave ${last.waveNo} of this rule is still being optimized (${last.status}).`,
     );
   const age = now.getTime() - Date.parse(last.runAt);
   if (age >= 0 && age < RUN_LOCK_SECONDS * 1000) {
     throw new AppError(
-      'CONFLICT',
+      'INVALID_STATE',
       `Wave ${last.waveNo} ran ${Math.max(1, Math.round(age / 1000))}s ago. Wait ${Math.ceil((RUN_LOCK_SECONDS * 1000 - age) / 1000)}s before running this rule again.`,
     );
   }

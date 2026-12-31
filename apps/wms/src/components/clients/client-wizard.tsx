@@ -50,6 +50,7 @@ import {
   useCrmAccountSearch,
 } from '@/components/crm/crm-account-picker';
 import { clientFormFromCrmAccount } from '@/lib/client-from-crm';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 type F = ClientInput;
 
@@ -589,7 +590,7 @@ function Body({
       );
       onDone(data.id ?? editId ?? '');
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       const codeError = isApiError(error) ? error.fieldErrors?.code?.[0] : undefined;
       if (codeError && formRef.current) {
         // Jump back to the step that owns the field, flag it and focus it (not just a toast on step 4).

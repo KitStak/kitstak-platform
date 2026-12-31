@@ -11,6 +11,7 @@ import { ClipboardList, Info, Package } from 'lucide-react';
 import { apiRequest, isApiError } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import { useMe, usePermissionSet } from '@/lib/permissions-client';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -151,7 +152,7 @@ function Body({
       );
       onDone(data);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       if (formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error(
         "Couldn't save the shipment plan",

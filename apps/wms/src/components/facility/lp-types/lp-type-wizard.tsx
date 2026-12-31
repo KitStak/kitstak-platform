@@ -11,7 +11,7 @@ import { useController, type UseFormReturn } from 'react-hook-form';
 import { ERROR_TOAST_MS } from '@/lib/grid-defs/facility/common';
 import { useAvailabilityCheck, useWizardGuard, type WizardGuard } from '@/components/facility/wizard-guard';
 import { CustomFieldsSection, type CustomFieldValues } from '@/components/shared/custom-fields-section';
-import { apiRequest, isApiError } from '@/lib/api-client';
+import { apiRequest } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import { DIMENSION_UNITS, VOLUME_UNITS, WEIGHT_UNITS } from '@/lib/enums';
 import {
@@ -23,6 +23,7 @@ import {
   lpTypeOtherSchema,
   type LpTypeInput,
 } from '@/lib/grid-defs/facility/lp-types';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Drawer } from '@/components/ui/drawer';
@@ -346,7 +347,7 @@ function Body({
       toast.success('Success', editId ? `LP type ${data.code} updated.` : `LP type ${data.code} created.`);
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       const routed = guard.handleServerError(error, values);
       if (!routed && formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the LP type", apiErrorMessage(error), { duration: ERROR_TOAST_MS });

@@ -33,6 +33,7 @@ import {
   type ClientSettingsForm,
 } from '@/lib/grid-defs/organization/clients';
 import { normalizeDefaults, type OrgAddressInput } from '@/lib/grid-defs/organization/common';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { AutoBreadcrumbs } from '@/components/layout/page-header';
 import { DetailHeader } from '@/components/shared/detail-header';
 import { RECORD_PANEL_LABEL, useRecordPanel } from '@/components/shared/record-panel';
@@ -117,7 +118,7 @@ function SettingsTab({
       );
       onSaved();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       toast.error("Couldn't save settings", isApiError(error) ? error.message : 'Something went wrong');
     } finally {
       setBusy(false);
@@ -185,7 +186,7 @@ function AddressesTab({
       toast.success('Success', 'Addresses saved.');
       onSaved();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       toast.error("Couldn't save addresses", isApiError(error) ? error.message : 'Something went wrong');
     } finally {
       setBusy(false);

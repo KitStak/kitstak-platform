@@ -1,4 +1,5 @@
 import { isApiError } from '@/lib/api-client';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 /** How long a user create / save may take before the drawer gives up and offers Retry. */
 export const SAVE_TIMEOUT_MS = 20_000;
@@ -18,5 +19,5 @@ export function describeSaveError(error: unknown, timedOut: boolean): string {
 /** Field validation and stale-version errors are shown on the form; everything else gets the Retry panel. */
 export function needsRetryPanel(error: unknown): boolean {
   if (!isApiError(error)) return true;
-  return error.code !== 'CONFLICT' && Object.keys(error.fieldErrors).length === 0;
+  return !isOutdatedSave(error) && Object.keys(error.fieldErrors).length === 0;
 }

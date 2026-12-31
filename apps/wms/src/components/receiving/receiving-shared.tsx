@@ -20,6 +20,7 @@ import {
 import { useApiQuery } from '@/lib/query-client';
 import type { ReceivingGridField } from '@/lib/grid-defs/receiving/purchase-orders';
 import { formatZoned } from '@/lib/grid-defs/receiving/zoned-time';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 /* ---------------- row types (mirrors of the server repositories) ---------------- */
 
@@ -316,7 +317,7 @@ export function bulkToast(
 
 export function errorMessage(error: unknown): string {
   if (isApiError(error))
-    return error.code === 'CONFLICT'
+    return isOutdatedSave(error)
       ? 'This purchase order changed since you opened it. Reload and try again.'
       : error.message;
   return error instanceof Error ? error.message : 'Something went wrong';

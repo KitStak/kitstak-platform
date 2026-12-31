@@ -9,7 +9,7 @@ import * as React from 'react';
 import { Grid3x3, Plus, RefreshCw, ShoppingCart } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
-import { apiRequest, isApiError } from '@/lib/api-client';
+import { apiRequest } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import {
   buildCells,
@@ -49,6 +49,7 @@ import {
 } from '@/components/facility/facility-shared';
 import type { MobileCartDetail } from '@/server/repositories/mobile-carts';
 import { ERROR_TOAST_MS } from '@/lib/grid-defs/facility/common';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { useAvailabilityCheck, useWizardGuard, type WizardGuard } from '@/components/facility/wizard-guard';
 
 type F = MobileCartInput;
@@ -618,7 +619,7 @@ function Body({
       );
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       const routed = guard.handleServerError(error, values);
       if (!routed && formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the mobile cart", apiErrorMessage(error), { duration: ERROR_TOAST_MS });

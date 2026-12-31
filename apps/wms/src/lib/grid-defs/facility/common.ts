@@ -4,6 +4,7 @@
  * No React, DOM or server imports here.
  */
 import { z } from 'zod';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 export type FacilityFieldType = 'enum' | 'text' | 'number' | 'boolean' | 'date';
 
@@ -230,7 +231,7 @@ export function friendlyErrorMessage(
   },
   fallback = 'Something went wrong. Try again.',
 ): string {
-  if (error.code === 'CONFLICT') return 'This item changed since you opened it. Reload and try again.';
+  if (isOutdatedSave(error)) return 'This item changed since you opened it. Reload and try again.';
   if (error.code === 'VALIDATION') {
     const fields = Object.values(error.fieldErrors ?? {}).filter((m) => m.length > 0);
     if (fields.length === 1) return fields[0]?.[0] ?? fallback;

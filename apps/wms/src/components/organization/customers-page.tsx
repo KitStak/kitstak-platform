@@ -40,6 +40,7 @@ import {
   customerSchema,
   type CustomerInput,
 } from '@/lib/grid-defs/organization/customers';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { CustomerDetail, CustomerRow } from '@/server/repositories/customers';
 import {
   EntityChangeLogDrawer,
@@ -205,7 +206,7 @@ function CustomerForm({
       );
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error("Couldn't save the customer", isApiError(error) ? error.message : 'Something went wrong');
       throw error;

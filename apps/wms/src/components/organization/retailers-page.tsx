@@ -48,6 +48,7 @@ import {
   retailerOtherSchema,
   type RetailerInput,
 } from '@/lib/grid-defs/organization/retailers';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { RetailerDetail, RetailerDocument, RetailerRow } from '@/server/repositories/retailers';
 import { CustomFieldsSection, type CustomFieldValues } from '@/components/shared/custom-fields-section';
 import { ATTACHMENT_ACCEPT, MAX_UPLOAD_BYTES, uploadFile } from '@/components/shared/upload-file';
@@ -524,7 +525,7 @@ function Body({
       );
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       if (formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the retailer", isApiError(error) ? error.message : 'Something went wrong');
       throw error;

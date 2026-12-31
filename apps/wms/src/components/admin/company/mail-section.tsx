@@ -18,6 +18,7 @@ import {
   type MailSecurity,
   type MailSettingsView,
 } from '@/lib/grid-defs/admin/company-mail';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -172,7 +173,7 @@ function Editor({
         qc.invalidateQueries({ queryKey: ['company'] }),
       ]);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error("Couldn't save email delivery", isApiError(error) ? error.message : 'Something went wrong');
     }

@@ -33,11 +33,12 @@ import { TextField } from '@/components/ui/text-field';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { WizardPills, type StepMeta } from '@/components/ui/wizard';
-import { apiFetch, isApiError } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
 import { useMe } from '@/lib/permissions-client';
 import { useApiQuery } from '@/lib/query-client';
 import { disassembleDeltas } from '@/lib/grid-defs/work-orders/kit-steps';
 import { componentStockAt, defaultKitBucket } from '@/lib/grid-defs/work-orders/source-suggest';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import {
   errorMessage,
   useInvalidateWorkOrders,
@@ -1023,7 +1024,7 @@ function WoBody({
           onDone?.();
           return res;
         } catch (error) {
-          if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+          if (isOutdatedSave(error)) setConflict(true);
           throw error;
         }
       }}

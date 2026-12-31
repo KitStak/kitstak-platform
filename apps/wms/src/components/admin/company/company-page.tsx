@@ -30,6 +30,7 @@ import {
   type CompanyInfoValues,
   type CompanySecurityValues,
 } from '@/lib/grid-defs/admin/company';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -99,7 +100,7 @@ function useSave<T>(section: Section, onSaved: (c: CompanySettings) => void) {
       onSaved(data);
       return data;
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form as never, error);
       toast.error("Couldn't save", isApiError(error) ? error.message : 'Something went wrong');
       return null;

@@ -22,6 +22,7 @@ import {
   stepSchema,
   type ScreenConfigFormValues,
 } from '@/lib/grid-defs/admin/screen-configs';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { ScreenConfigDetail } from '@/server/repositories/screen-configs';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
@@ -356,7 +357,7 @@ function Body({
       }
       router.push(LIST);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       if (formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error(
         "Couldn't save the configuration",

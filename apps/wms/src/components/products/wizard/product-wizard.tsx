@@ -25,6 +25,7 @@ import {
 } from '@/lib/grid-defs/products/product-form';
 import { useApiQuery } from '@/lib/query-client';
 import { KIT_TYPE_CONFIRM_FIELD } from '@/lib/grid-defs/products/product-form';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { customFieldsQueryKey } from '@/components/shared/custom-fields-drawer';
 import { CustomFieldsSection, type CustomFieldValues } from '@/components/shared/custom-fields-section';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -323,7 +324,7 @@ export function ProductWizard({
         setKitTypeConfirm({ message: kitTypeMessage, values });
         throw error;
       }
-      if (isApiError(error) && error.code === 'CONFLICT') {
+      if (isOutdatedSave(error)) {
         toast.error(
           'This product changed since you opened it',
           'Reload to see the latest version before saving again.',

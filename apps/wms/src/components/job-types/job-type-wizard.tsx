@@ -35,6 +35,7 @@ import { FormBridge } from '@/components/wave-rules/rule-editors';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import type { OPERATION_TYPES } from '@/lib/enums';
 import { jobTypeInputSchema } from '@/lib/grid-defs/jobs/forms';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { getJobTypeDetail } from '@/server/repositories/job-types';
 import type { WaveRuleOptions } from '@/server/repositories/wave-rules-options';
 import {
@@ -275,7 +276,7 @@ function Body({
       toast.success('Success', editId ? `Job type ${data.code} updated.` : `Job type ${data.code} created.`);
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       if (formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the job type", isApiError(error) ? error.message : 'Something went wrong');
       throw error;
