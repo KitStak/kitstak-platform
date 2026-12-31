@@ -69,15 +69,15 @@ describe('relative date presets', () => {
   it("lists Logiwa's 17 relative choices (16 presets + is between) in order", () => {
     expect(DATE_PRESETS.map((p) => p.label)).toEqual([
       'Today',
-      'Last 3 Days',
-      'Last 7 Days',
-      'Last 30 Days',
-      'Last 90 Days',
-      'Last 12 Months',
-      'X Days Ahead and More',
-      'X Days Before and More',
-      'Within Next X Days',
-      'Within Past X Days',
+      'Last 3 days',
+      'Last 7 days',
+      'Last 30 days',
+      'Last 90 days',
+      'Last 12 months',
+      'X days ahead and more',
+      'X days before and more',
+      'Within next X days',
+      'Within past X days',
       'Monday',
       'Tuesday',
       'Wednesday',
@@ -97,8 +97,8 @@ describe('relative date presets', () => {
     expect(datePresetValue('ahead', -4)).toBe('ahead0d');
   });
   it('describes presets in plain language', () => {
-    expect(describeDatePreset('withinNext1d')).toBe('Within Next 1 Day');
-    expect(describeDatePreset('before10d')).toBe('10 Days Before and More');
+    expect(describeDatePreset('withinNext1d')).toBe('Within next 1 day');
+    expect(describeDatePreset('before10d')).toBe('10 days before and more');
     expect(describeDatePreset('mon')).toBe('Monday');
     expect(
       describeCondition('putaway', {
@@ -106,7 +106,7 @@ describe('relative date presets', () => {
         comparator: 'dateIs' as never,
         value: 'withinNext30d',
       }),
-    ).toBe('Expiry Date is Within Next 30 Days');
+    ).toBe('Expiry date is Within next 30 days');
   });
   it('offers relative comparators only once the engine supports them', () => {
     const list = comparatorsFor('date') as readonly string[];
@@ -133,7 +133,7 @@ describe('putaway condition fields', () => {
     const labels = PUTAWAY_CONDITION_FIELDS.map((f) => f.label);
     expect([...labels].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))).toEqual(labels);
     expect(PUTAWAY_CONDITION_FIELDS.find((f) => f.key === 'locationCustomField.date1')).toMatchObject({
-      label: 'Location Custom Field Date Picker 1',
+      label: 'Location custom field date picker 1',
       kind: 'date',
     });
     expect(PUTAWAY_CONDITION_FIELDS.find((f) => f.key === 'productCustomField.toggle1')?.kind).toBe(

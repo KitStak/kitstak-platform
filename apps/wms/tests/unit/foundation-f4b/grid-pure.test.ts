@@ -173,7 +173,7 @@ describe('date presets', () => {
     const custom = dateEditorToSpec({ ...EMPTY_DATE_EDITOR, preset: 'custom', from: '2026/01/01 00:00' });
     expect(custom).toEqual({ kind: 'custom', from: '2026/01/01 00:00' });
     if (rel) expect(specToDateEditor(rel)).toMatchObject({ preset: 'withinPast', days: 3 });
-    if (rel) expect(describeDateSpec(rel)).toBe('Within 3 Day(s) Past');
+    if (rel) expect(describeDateSpec(rel)).toBe('Within 3 day(s) past');
     expect(describeDateSpec({ kind: 'custom', from: 'a', to: 'b' })).toBe('a → b');
   });
 

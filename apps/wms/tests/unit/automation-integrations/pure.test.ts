@@ -38,7 +38,7 @@ describe('rule catalogs', () => {
 
   it('describes conditions with readable names', () => {
     expect(describeCondition('putaway', { field: 'areaType', comparator: 'in', value: ['Picking'] })).toBe(
-      'Area Type in Picking',
+      'Area type in Picking',
     );
     expect(
       describeCondition('order', { field: 'client', comparator: 'in', value: ['c1'] }, (id) =>
@@ -46,12 +46,12 @@ describe('rule catalogs', () => {
       ),
     ).toBe('Client in APX');
     expect(describeCondition('order', { field: 'orderDate', comparator: 'isEmpty', value: null })).toBe(
-      'Shipment Order Date is empty',
+      'Shipment order date is empty',
     );
   });
 
   it('exposes address lines for workflows', () => {
-    expect(fieldDef('order', 'shipAddress')?.label).toBe('Address Line 1');
+    expect(fieldDef('order', 'shipAddress')?.label).toBe('Address line 1');
     expect(ORDER_CONDITION_FIELDS.length).toBeGreaterThanOrEqual(36);
   });
 });

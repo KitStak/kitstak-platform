@@ -11,7 +11,9 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
 - **UX-03.** #496, #619 and #690. `sentence-case.test.ts`, `sentence-case-settings.test.ts` and
   `sentence-case-grids.test.ts` hold the WMS navigation, search groups, settings and the count, inventory, kit, work
   order, return and import screens. The row asks for one set of layouts, terms and interactions in the whole suite. The
-  WMS report, rule, billing and permission grids are still in title case.
+  WMS report, rule, billing and permission labels followed later, held by the same `sentence-case-grids.test.ts`. The
+  downloaded report files keep their headings (`screen-label.ts`). Stored values such as "Work Order" or "Ready to Ship"
+  are shown as they are stored.
 - **ACC-08, ACC-09.** #599 and #680. An agent that built none of it read the rows of round two, and Claude reviews every
   pull request. Rows from before round two were read only where their entry names a reviewer. `deploy/records.test.mjs`
   checks that a verified row is named by an entry it cites, not that the entry supports it. Of 67 rows from before round

@@ -1,6 +1,7 @@
 /**
- * UX-03: the column headings and filter names of the count, inventory, kit, work order and return
- * grids are in sentence case. The files a person downloads and the column ids that saved views hold
+ * UX-03: the column headings and filter names of the count, inventory, kit, work order, return and
+ * report grids are in sentence case, and so are the rule conditions, the billing conditions, the date
+ * choices of a filter and the permission editor. The files a person downloads and the column ids that saved views hold
  * do not follow the screen, so both are pinned here.
  */
 import type { ColumnDef } from '@tanstack/react-table';
@@ -14,15 +15,29 @@ import { ATTRIBUTE_COPY } from '@/components/inventory/by-location-types';
 import { buildTotalColumns } from '@/components/inventory/total-inventory-page';
 import { buildKitComponentColumns } from '@/components/kits/kit-components-page';
 import { buildKitInventoryColumns } from '@/components/kits/kit-inventory-page';
+import { DATE_PRESET_OPTIONS } from '@/components/grid/filter-builder/date-presets';
+import { buildReportColumns } from '@/components/reports/report-cells';
 import { buildReturnColumns } from '@/components/returns/return-columns';
 import { buildWoColumns } from '@/components/work-orders/wo-columns';
+import { PERMISSION_MATRIX } from '@/lib/grid-defs/admin/roles';
 import * as counts from '@/lib/grid-defs/counts/count-grids';
+import * as rules from '@/lib/grid-defs/integrations/rule-fields';
 import { ATP_FIELDS } from '@/lib/grid-defs/inventory/atp';
 import { BY_LOCATION_FIELDS } from '@/lib/grid-defs/inventory/by-location';
 import { TOTAL_INVENTORY_FIELDS } from '@/lib/grid-defs/inventory/total-inventory';
+import { CHARGE_IF_FIELDS } from '@/lib/grid-defs/organization/billing';
+import * as reportAnalysis from '@/lib/grid-defs/reports/analysis';
+import * as reportBilling from '@/lib/grid-defs/reports/billing';
+import * as reportInventory from '@/lib/grid-defs/reports/inventory';
+import * as reportLogs from '@/lib/grid-defs/reports/logs';
+import * as reportLines from '@/lib/grid-defs/reports/order-lines';
+import * as reportOrders from '@/lib/grid-defs/reports/orders';
+import * as reportReceiving from '@/lib/grid-defs/reports/receiving';
+import { exportColumnsOf, exportTitleOf, type ReportDef } from '@/lib/grid-defs/reports/types';
 import { RETURN_GRID_FIELDS } from '@/lib/grid-defs/returns/return-orders';
 import { KIT_COMPONENT_FIELDS, KIT_INVENTORY_FIELDS } from '@/lib/grid-defs/work-orders/kits';
 import { WORK_ORDER_GRID_FIELDS } from '@/lib/grid-defs/work-orders/work-orders';
+import { screenLabel } from '@/lib/screen-label';
 import { resolveExportProvider } from '@/server/exports/runner';
 import { getGridExportDef } from '@/server/exports/grid-keys';
 import { IMPORT_DEFINITIONS } from '@/server/imports/registry';
@@ -84,7 +99,36 @@ const FILES = [
   'return-orders',
 ];
 
-const KEEPS = new Set([...KEEPS_CAPITALS, 'UOM', 'SO', 'UPC']);
+const isReport = (value: unknown): value is ReportDef =>
+  typeof value === 'object' && value !== null && 'gridKey' in value && 'columns' in value && 'path' in value;
+const REPORTS = [
+  reportAnalysis,
+  reportBilling,
+  reportInventory,
+  reportLogs,
+  reportLines,
+  reportOrders,
+  reportReceiving,
+].flatMap((module) => Object.values(module).filter(isReport));
+
+const KEEPS = new Set([
+  ...KEEPS_CAPITALS,
+  'UOM',
+  'SO',
+  'UPC',
+  'ABC',
+  'BOL',
+  'ID',
+  'LPN',
+  'LPs',
+  'RMA',
+  'SKUs',
+  'UCC',
+  'X',
+  '(SO',
+  '(PO',
+  'LP/location',
+]);
 const mapValues = <T, R>(record: Readonly<Record<string, T>>, fn: (value: T) => R) =>
   Object.fromEntries(Object.entries(record).map(([key, value]) => [key, fn(value)]));
 const broken = (labels: readonly string[]) =>
@@ -106,6 +150,49 @@ describe('grids in sentence case', () => {
     expect(mapValues(FIELDS, (fields) => broken(fields.map((field) => field.label)))).toEqual(
       mapValues(FIELDS, () => []),
     );
+  });
+
+  it('holds for the headings, filters and title of every report', () => {
+    expect(REPORTS).toHaveLength(18);
+    const texts = REPORTS.flatMap((def) => [
+      def.title,
+      ...buildReportColumns(def.columns).map((column) => String(column.meta?.label)),
+      ...def.fields.map((field) => screenLabel(field.label)),
+    ]);
+    expect(broken(texts)).toEqual([]);
+    expect(screenLabel('From LP Number')).toBe('From LP number');
+    expect(screenLabel('Lot / Batch Number')).toBe('Lot / batch number');
+  });
+
+  it('holds for the rule conditions, sort orders and actions', () => {
+    const texts = [
+      ...rules.PUTAWAY_CONDITION_FIELDS,
+      ...rules.ORDER_CONDITION_FIELDS,
+      ...rules.PURCHASE_ORDER_CONDITION_FIELDS,
+      ...rules.INVENTORY_CONDITION_FIELDS,
+      ...rules.PUTAWAY_ORDER_BY,
+      ...rules.ALLOCATION_ORDER_BY,
+      ...rules.PUTAWAY_ACTION_DEFS,
+      ...rules.DATE_PRESETS,
+    ].map((entry) => entry.label);
+    expect(broken(texts)).toEqual([]);
+  });
+
+  it('holds for the date choices of a filter and the billing conditions', () => {
+    expect(broken(DATE_PRESET_OPTIONS.map((option) => option.label))).toEqual([]);
+    expect(broken(CHARGE_IF_FIELDS.map((field) => field.label))).toEqual([]);
+  });
+
+  it('holds for the permission editor', () => {
+    const texts = PERMISSION_MATRIX.flatMap((group) => [
+      group.label,
+      ...group.sections.flatMap((section) => [
+        section.label,
+        ...section.pages.flatMap((page) => [page.label, ...page.actions.map((action) => action.label)]),
+      ]),
+    ]);
+    expect(texts.length).toBeGreaterThan(200);
+    expect(broken(texts)).toEqual([]);
   });
 
   it('holds for the import names on screen', () => {
@@ -164,6 +251,39 @@ describe('what does not follow the screen', () => {
     ).toMatchInlineSnapshot(
       `"Count Code | Job Code | Location | SKU | Product Name | LP | Lot/Batch Number | Expiry Date | Pack Type | System Qty | Counted Qty | Difference | Line Status | Recount Line | Counted By | Counted At"`,
     );
+  });
+
+  it('keeps the headers of the downloaded reports', () => {
+    const headers = Object.fromEntries(
+      REPORTS.map((def) => [
+        `${def.gridKey}: ${exportTitleOf(def)}`,
+        exportColumnsOf(def)
+          .map((column) => column.label)
+          .join(' | '),
+      ]),
+    );
+    expect(headers).toMatchInlineSnapshot(`
+      {
+        "report-billing-lines: Billing Lines Report": "Bill Number | Client | Contract | Period Start | Period End | Bill Status | Fee | Operation Type | Charge By | Quantity | Rate | Line Total | Min/Max Adjustment | Amount | Currency | Warehouse | Note | Calculated",
+        "report-change-log: Change Log": "Type | Transaction Date | Source | Changed Module | Code | Changed Property | Changed From | Changed To | Message",
+        "report-channel-sales: Channel Sales Report": "SKU | Product Name | Sold Quantity | # Shipment Orders | Revenue | Channel | Store Name | Warehouse | Client | Barcode | Pack Type | Last Shipment Date | Has Sales?",
+        "report-export-history: Excel Export History": "Export Type | Action | Status | Row Count | Export Date | Exported By | Filters | Finished | Error Message",
+        "report-inventory-aging: Inventory Aging Report": "SKU | Product Name | Age (Days) | Aging Bucket | On Hand | Client | Location | LP Number | Lot Batch Number | Expiry Date | Received Date | Inventory Status | Warehouse",
+        "report-inventory-snapshot: Inventory Snapshot Report": "Warehouse | Client | Snapshot Day | Snapshot Date | SKU | Location | LP Number | UOM Qty | Pack Qty | Lot Batch Number | Expiry Date | Damage Reason | Parent LP Number | UOM Pack Type | Pack Type | Inventory Status | Product Height | Product Length | Product Weight | Product Width | Latest Snapshot?",
+        "report-location-utilization: Location Utilization Report": "Location | Utilization % | Utilization | On Hand Units | Capacity (Units) | Free Capacity | Capacity Source | Used Cube (in³) | Location Cube (in³) | Zone | Area Type | Location Type | Capacity Rule | Estimated? | SKU Count | LP Count | Warehouse",
+        "report-missing-log: Missing Log": "Wave ID | Job Code | Shipment Order Code | SKU | Product Name | Pack Type | Barcode | LPN | Parent LP | Parent LP Type | Missing Pack Quantity | Location | Inventory Quantity | Is Retain | Entry Date | Entered By | Notes | Warehouse | Client",
+        "report-order-inventory: Order Inventory": "Order Code | Warehouse | Client | Store Order Number | Job Code | Work Order Code | Wave No | SKU | Pack Type | UOM Pack Type | Barcode | Allocated UOM Qty | Allocated Pack Qty | Inventory Status | Location | LPN | Parent LP | Original LP Number | Original Parent LP | Parent LP Type | Lot / Batch Number | Expiry Date | Damage Reason | PO Number | Production Date | Receiving Date | LPN Weight | LPN Height | LPN Length | LPN Width",
+        "report-order-lines: Order Line Progress": "Order Code | Line State | SKU | Product Name | Required Qty | Picked Qty | Packed Qty | To Pick | To Pack | Order Status | Order Group | Warehouse | Client | Pack Type | Order Date | Expected Ship Date",
+        "report-po-receiving: PO Receiving Report": "PO Code | SKU | Pack Type | PO Quantity | Units per Pack | PO UOM Quantity | Received UOM Quantity | Receiving Difference | PO Status | Damaged Quantity | Product Name | Warehouse | Client | Barcode",
+        "report-replenishment: Dynamic Replenishment Report": "Warehouse | Client | SKU | Product Name | Min Replenishment Level | Max Replenishment Level | Source Location Total Quantity | Source Location Free Quantity | Target Location Available Qty | Open Order Quantity | Open Replenish Task Qty | To Replenish Quantity",
+        "report-serial-numbers: Serial Number Report": "Warehouse | Client | SKU | Product Name | Primary Serial Number | Secondary Serial Number | Current Location | Last Reference | Entry Date Time | Serial Status",
+        "report-serial-receipts: Serial Number Receiving History": "Receipt ID | SKU | Product Name | Barcode | Purchase Order Code | Primary Serial Number | Secondary Serial Number | Lot Batch Number | Expiry Date | Pack Type | Receiving Type | Receiving Date | Purchase Order Type | Note | Warehouse | Client | Location | LP Number | Parent LP | Damage Reason Name | Receiving User | Vendor",
+        "report-serial-shipments: Serial Number Shipment History": "SKU | Product Name | Primary Serial Number | Secondary Serial Number | Shipment Order Code | Store Order Number | Lot Batch Number | Expiry Date | Pack Type | Barcode | Shipment Date Time | Shipment Order Type | Note | Warehouse | Client | Location | LP Number | Parent LP | Carrier | Tracking Number",
+        "report-serial-transactions: Serial Number Transaction History": "Transaction Type | SKU | Product Name | Primary Serial Number | Secondary Serial Number | Serial Status | Warehouse | Client | Shipment Order Code | Original Order Code | Purchase Order Code | From Location | To Location | From LP Number | To LP Number | Source Parent LP | Source Parent LP Type | Target Parent LP | Target Parent LP Type | Damage Reason Name | Expiry Date | Lot Batch Number | Store Order Number | Transaction Date | Transaction User",
+        "report-transaction-history: Transaction History": "Transaction Type | Transaction Date | SKU | Product Name | Source Location | Target Location | Action UOM Quantity | Action Pack Quantity | On Hand Before | On Hand Change | On Hand After | Transaction User | Warehouse | Client | Shipment Order Code | Purchase Order Code | Adjustment Reason | Count Plan Code | Original Order Code | Shipment Order Type | PO Number | RMA Number | Receiving Date | Work Order Code | Algorithm Name | Algorithm Rule Name | Barcode | From Pack Type | To Pack Type | UOM Pack Type | From Location Group | From Location Area Type | To Location Group | To Location Area Type | Source LPN | From Original LP | Target LPN | To Original LP | Source Parent LP | From Original Parent LP | Source Parent LP Type | Target Parent LP | To Original Parent LP | Target Parent LP Type | From Damage Reason | To Damage Reason | From Expire Date | To Expire Date | From Lot / Batch | To Lot / Batch | From Production Date | To Production Date | Note",
+        "report-user-performance: User Performance Report": "Warehouse | User | Activity Date | Picked Order Qty | Picked Order Line Qty | Picked Item Qty | Packed Order Qty | Packed Order Line Qty | Packed Item Qty | Replenished Item Quantity | Replenished LP Quantity | Received Item Quantity | Sorted Order Qty | Sorted Order Line Qty | Sorted Item Qty | Received LP Quantity | Counted Item Quantity | Counted Location | Returned Item Quantity | Returned Order Quantity | Tasks | Timed Tasks % | Timed Minutes",
+      }
+    `);
   });
 
   it('keeps the registered import names, which name the template and error files', () => {

@@ -4,7 +4,7 @@
  * Saved tiers in the old overlapping form (1 to 99, then 99 to 499) bill correctly but fail
  * validateTiers on the next edit, so the audit lists them with the corrected tiers (which must
  * bill the same amounts). It also lists Charge If families with gaps or double matches, and
- * weight conditions whose ounce value looks like it was typed in pounds. Product Weight is
+ * weight conditions whose ounce value looks like it was typed in pounds. Product weight is
  * products.weight_oz: the condition dialog used to show no unit, so 40 typed for "40 lb" saved
  * 40 oz. It now takes pounds and saves ounces.
  */
@@ -128,23 +128,23 @@ describe('Charge If family audit (shared with the save warnings)', () => {
   it('lists each family once, with the same warnings saving any of its fees shows', () => {
     const families = coverageFamilies([light, heavy, bulky, huge, flat]);
     expect(families.map((f) => [f.label, f.fees])).toEqual([
-      ['Product Weight', ['Light case', 'Heavy case']],
-      ['Product Volume', ['Bulky', 'Huge']],
+      ['Product weight', ['Light case', 'Heavy case']],
+      ['Product volume', ['Bulky', 'Huge']],
     ]);
     expect(families[0]!.warnings).toEqual([
-      'Product Weight of exactly 2.5 lb (40 oz) matches neither "Light case" nor "Heavy case", so it is not billed.',
+      'Product weight of exactly 2.5 lb (40 oz) matches neither "Light case" nor "Heavy case", so it is not billed.',
     ]);
     expect(families[0]!.warnings).toEqual(conditionCoverageWarnings(light, [heavy, bulky, huge, flat]));
     expect(families[0]!.warnings).toEqual(conditionCoverageWarnings(heavy, [light, bulky, huge, flat]));
     expect(families[1]!.warnings).toEqual([
-      'Product Volume of exactly 1000 matches both "Bulky" and "Huge", so it is billed twice.',
+      'Product volume of exactly 1000 matches both "Bulky" and "Huge", so it is billed twice.',
     ]);
   });
 
   it('keeps families with no warnings, and drops single-fee families', () => {
     const atLeast = receiving('Heavy case', [{ field: 'productWeight', comparator: 'gte', value: 40 }]);
     expect(coverageFamilies([light, atLeast])).toEqual([
-      { field: 'productWeight', label: 'Product Weight', fees: ['Light case', 'Heavy case'], warnings: [] },
+      { field: 'productWeight', label: 'Product weight', fees: ['Light case', 'Heavy case'], warnings: [] },
     ]);
     expect(coverageFamilies([light, bulky])).toEqual([]);
   });
@@ -162,16 +162,16 @@ describe('Charge If weights: typed in pounds, saved in ounces', () => {
 
   it('reads saved weight conditions in both units, and other numbers as typed', () => {
     expect(conditionText({ field: 'productWeight', comparator: 'gt', value: 40 })).toBe(
-      'Product Weight greater than 2.5 lb (40 oz)',
+      'Product weight greater than 2.5 lb (40 oz)',
     );
     expect(conditionText({ field: 'soTotalWeight', comparator: 'between', value: [16, 80] })).toBe(
-      'Total Weight between 1 lb (16 oz) and 5 lb (80 oz)',
+      'Total weight between 1 lb (16 oz) and 5 lb (80 oz)',
     );
     expect(conditionText({ field: 'productVolume', comparator: 'gt', value: 40 })).toBe(
-      'Product Volume greater than 40',
+      'Product volume greater than 40',
     );
     expect(conditionText({ field: 'productWeight', comparator: 'isEmpty', value: null })).toBe(
-      'Product Weight is empty',
+      'Product weight is empty',
     );
   });
 });
@@ -330,13 +330,13 @@ describe('auditRateCards on a warehouse database', () => {
         contract: 'Acme 2026',
         fees: ['Light case', 'Heavy case'],
         warnings: [
-          'Product Weight of exactly 2.5 lb (40 oz) matches neither "Light case" nor "Heavy case", so it is not billed.',
+          'Product weight of exactly 2.5 lb (40 oz) matches neither "Light case" nor "Heavy case", so it is not billed.',
         ],
       }),
     ]);
     expect(audit.weights.map((x) => [x.fee, x.condition, x.verdict])).toEqual([
-      ['Light case', 'Product Weight less than 2.5 lb (40 oz)', 'likely'],
-      ['Heavy case', 'Product Weight greater than 2.5 lb (40 oz)', 'likely'],
+      ['Light case', 'Product weight less than 2.5 lb (40 oz)', 'likely'],
+      ['Heavy case', 'Product weight greater than 2.5 lb (40 oz)', 'likely'],
     ]);
     expect(audit.weights[0]!.client).toBeTruthy();
   });

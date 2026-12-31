@@ -335,7 +335,7 @@ const EXACT_DATE_COMPARATORS: readonly RuleComparator[] = ['between', 'gt', 'lt'
 
 /**
  * Comparator choices. Date fields list Logiwa's relative presets (Today, Last 3/7/30/90 Days,
- * Last 12 Months, X Days Ahead/Before, Within Next/Past X Days, weekdays) as first-class
+ * Last 12 months, X days ahead/before, Within next/past X days, weekdays) as first-class
  * comparators, then the exact-date ones (between / after / before / empty).
  */
 export function comparatorChoices(def: RuleFieldDef): { value: string; label: string; group?: string }[] {
