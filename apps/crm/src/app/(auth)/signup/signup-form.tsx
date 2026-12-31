@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { authErrorMessage } from '@kitstak/auth/auth-error-message';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
@@ -14,7 +15,6 @@ import {
   PASSWORD_MIN_LENGTH,
   PasswordInput,
   StrengthMeter,
-  authErrorMessage,
 } from '../_components/form-parts';
 import { ORG_NAME_MAX, runOnboarding } from '../_components/onboarding';
 

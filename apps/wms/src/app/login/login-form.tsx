@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { authErrorMessage } from '@kitstak/auth/auth-error-message';
 import { safeAppPath } from '@kitstak/auth/front-door';
 import { HandoffScreen } from '@kitstak/ui/handoff';
 import { Button } from '@/components/ui/button';
@@ -102,7 +103,7 @@ export function LoginForm({ showDemoCredentials = false }: LoginFormProps): Reac
         window.location.replace(destination);
         return;
       }
-      setError(result.error.message || 'Unable to sign in. Please try again.');
+      setError(authErrorMessage(result.error));
       setIsSubmitting(false);
     } catch {
       setError('Network error. Check your connection and try again.');
