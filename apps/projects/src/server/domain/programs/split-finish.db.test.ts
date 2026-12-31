@@ -141,4 +141,22 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
     expect(after.finished).toBe('2026-11-25');
     expect((await programs.getBuild(owner, id)).build.rechargeChoice).toBeNull();
   });
+
+  it('names the build it came from only to someone who can open its project (F-192)', async () => {
+    const member = await org.member('member', 'Sam Member');
+    const id = today[0]!;
+    const [{ id: newBuildId }] = (await org.query<{ id: string }>(
+      `select task_id::text as id from pm.builds where split_from_id = $1`,
+      [id],
+    )) as [{ id: string }];
+    const splitFrom = async (ctx: DomainContext) =>
+      (await programs.getBuild(ctx, newBuildId)).build.splitFrom;
+    expect(await splitFrom(member)).toMatchObject({ id });
+
+    const { createProject } = await import('../projects');
+    const hidden = await createProject(owner, { key: 'HIDE', name: 'Hidden', visibility: 'private' });
+    await programs.moveBuild(owner, id, { toContainerKey: hidden.key });
+    expect(await splitFrom(owner)).toMatchObject({ id, key: expect.stringMatching(/^HIDE-/) });
+    expect(await splitFrom(member)).toBeNull();
+  });
 });
