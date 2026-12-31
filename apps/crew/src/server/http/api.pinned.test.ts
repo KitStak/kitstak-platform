@@ -296,10 +296,12 @@ describe('Crew csvRoute', () => {
     expectArgs(args, request);
   });
 
-  it('has no origin or JSON check, and asks the plan gate for a read whatever the method', async () => {
+  it('refuses another method from another site before the session, and asks the plan gate for a read', async () => {
     const route = csvRoute(async () => file, { permission: 'membership' });
-    const response = await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE);
-    expect(response.status).toBe(200);
+    const refused = await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE);
+    expect(await answer(refused)).toMatchObject({ status: 403, body: { error: { message: CROSS_SITE } } });
+    expect(getApiContext).not.toHaveBeenCalled();
+    expect((await route(call('POST', { origin: SIBLING }, 'a=1'), NO_ROUTE)).status).toBe(200);
     expect(assertPlanAllows).toHaveBeenCalledWith(CONTEXT.org, { write: false });
   });
 
@@ -511,10 +513,11 @@ describe('Crew apiFileRoute', () => {
     expect(auditDenied).toHaveBeenCalledWith(CONTEXT);
   });
 
-  it('answers 401, 402 and the logged 500 with the JSON envelope, with no origin check', async () => {
+  it('answers 401, 402 and the logged 500 with the JSON envelope, after the origin check', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const route = apiFileRoute(async () => file, { permission: 'membership' });
-    expect((await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE)).status).toBe(200);
+    expect((await route(call('POST', { origin: 'https://evil.example' }, 'a=1'), NO_ROUTE)).status).toBe(403);
+    expect((await route(call('POST', { origin: SIBLING }, 'a=1'), NO_ROUTE)).status).toBe(200);
     expect(assertPlanAllows).toHaveBeenCalledWith(CONTEXT.org, { write: false });
     getApiContext.mockResolvedValueOnce(null);
     expect(await answer(await route(call(), NO_ROUTE))).toEqual({

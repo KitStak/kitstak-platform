@@ -37,8 +37,8 @@ import { trustedOrigins } from '@/server/env';
 import {
   jsonReader,
   CROSS_SITE_WRITE_MESSAGE,
-  corsHeaders as trustedCorsHeaders,
   isAllowedOrigin,
+  isAllowedWriteOrigin,
   isSafeMethod,
   sendsJson,
 } from '@kitstak/auth/request-guards';
@@ -57,14 +57,8 @@ export interface ApiArgs<P> {
 }
 
 export interface ApiOptions {
-  /** Allow credentialed calls from trusted sibling origins. Off for every Ledger route today. */
-  readonly cors?: boolean;
   /** The person needs any one of these rights (403 otherwise). Use 'role' for any Ledger role. */
   readonly permission: readonly LedgerRight[] | 'role';
-}
-
-function corsHeaders(request: Request, enabled: boolean): Record<string, string> {
-  return enabled ? trustedCorsHeaders(request, trustedOrigins) : {};
 }
 
 /** CSRF guard: writes must come from this app or a trusted sibling origin, as JSON. */
@@ -72,6 +66,12 @@ function assertSafeOrigin(request: Request): void {
   if (isSafeMethod(request.method)) return;
   if (!sendsJson(request)) throw new DomainError('VALIDATION', 'Send the request as JSON.');
   if (!isAllowedOrigin(request, trustedOrigins)) throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
+}
+
+/** The same rule for a download route: a read passes, and any other method must come from an allowed site. */
+function assertSafeDownload(request: Request): void {
+  if (!isAllowedWriteOrigin(request, trustedOrigins))
+    throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
 const toErrorResponse = createRouteErrorResponse<NextResponse>({
@@ -116,7 +116,6 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    const cors = corsHeaders(request, Boolean(options.cors));
     return routes.handle({
       request,
       route,
@@ -125,9 +124,9 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
       handler: (args, access) => handler({ ...args, access }),
       respond: (data): NextResponse => {
-        return NextResponse.json(successBody(data), { headers: cors });
+        return NextResponse.json(successBody(data));
       },
-      fail: (error) => errorResponse(error, cors),
+      fail: (error) => errorResponse(error),
     });
   };
 }
@@ -144,18 +143,13 @@ export function apiCsvRoute<P = Record<string, never>>(
     routes.handle({
       request,
       route,
+      guard: assertSafeDownload,
       write: () => false,
       authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
       handler: (args, access) => handler({ ...args, access }),
       respond: (file): NextResponse => csvResponse(file.fileName, file.csv),
       fail: (error) => errorResponse(error),
     });
-}
-
-/** Preflight handler for CORS-enabled routes. */
-export function corsPreflight() {
-  return async (request: Request): Promise<NextResponse> =>
-    new NextResponse(null, { status: 204, headers: corsHeaders(request, true) });
 }
 
 /** Parses a JSON body; throws VALIDATION on bad JSON. */
@@ -178,6 +172,7 @@ export function apiFileRoute<P = Record<string, never>>(
     routes.handle({
       request,
       route,
+      guard: assertSafeDownload,
       write: () => false,
       authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
       handler: (args, access) => handler({ ...args, access }),

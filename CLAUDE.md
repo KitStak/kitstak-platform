@@ -44,7 +44,7 @@ suites run nightly on `main` (`.github/workflows/nightly.yml`); a nightly failur
   `env.ts`, `http/api.ts`, `actions/_action.ts`, `plan-gate.ts` and `errors.ts`, and most of them only pass the app's
   own parts to a shared module. Fix a rule once, in the module: `@kitstak/billing/app-auth` (the Better Auth setup of
   every app, over `createAuth`, which mounts the org metadata guard), `@kitstak/auth/request-context` (the
-  `session.ts` of Pulse, Ledger, Crew and Projects), `@kitstak/auth/request-guards` (the origin and CORS rule of all
+  `session.ts` of Pulse, Ledger, Crew and Projects), `@kitstak/auth/request-guards` (the origin rule of all
   six product apps, and `sendsJson`), `@kitstak/auth/route-runner` and `@kitstak/auth/action-runner` (the order of checks for `/api/v1`
   routes and server actions in Crew, Ledger, Projects and Pulse), `@kitstak/auth/server-env` (the environment loader
   and trusted origins, every app but the WMS), `@kitstak/auth/route-responses` (the file and CSV downloads of every app, and

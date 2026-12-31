@@ -1,9 +1,7 @@
-import { apiRoute, corsPreflight } from '@/server/http/api';
+import { apiRoute } from '@/server/http/api';
 import { countLinkedWork, findLinkedWork } from '@/server/domain';
 import { INTEGRATION_TARGET_TYPES, type IntegrationTargetType } from '@/lib/constants';
 import { invalid } from '@/server/errors';
-
-export const OPTIONS = corsPreflight();
 
 /**
  * Cross-app lookup (CRM item panel, WMS order page):
@@ -33,5 +31,5 @@ export const GET = apiRoute(
     if (!id) throw invalid('Pass id=<record id> or ids=<comma list>.');
     return findLinkedWork(ctx, type, id);
   },
-  { permission: 'core.org.read', cors: true },
+  { permission: 'core.org.read' },
 );

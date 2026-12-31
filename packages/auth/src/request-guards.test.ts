@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   boolParam,
   jsonReader,
-  corsHeaders,
   isAllowedOrigin,
   isAllowedWriteOrigin,
   isSafeMethod,
@@ -371,25 +370,5 @@ describe('sendsJson', () => {
       undefined,
     ])
       expect(sendsJson(typed(type)), String(type)).toBe(false);
-  });
-});
-
-describe('corsHeaders', () => {
-  it('answers a trusted origin with credentialed CORS headers', () => {
-    expect(corsHeaders(request('GET', { origin: PORTAL }), trusted)).toEqual({
-      'Access-Control-Allow-Origin': PORTAL,
-      'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Access-Control-Max-Age': '600',
-      Vary: 'Origin',
-    });
-  });
-
-  it('gives no headers to any other origin, no origin, or when trusted origins are unreadable', () => {
-    expect(corsHeaders(request('GET', { origin: 'https://evil.test' }), trusted)).toEqual({});
-    expect(corsHeaders(request('GET', { origin: 'null' }), trusted)).toEqual({});
-    expect(corsHeaders(request('GET'), trusted)).toEqual({});
-    expect(corsHeaders(request('GET', { origin: PORTAL }), unreadable)).toEqual({});
   });
 });

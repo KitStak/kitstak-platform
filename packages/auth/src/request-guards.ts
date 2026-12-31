@@ -1,12 +1,11 @@
 /**
- * The origin and CORS rules the KitStak app APIs share. Pure functions on a Fetch `Request`, with no
+ * The origin rules the KitStak app APIs share. Pure functions on a Fetch `Request`, with no
  * Next.js or database import, so route wrappers, kiosk routes and tests use the same rules.
  *
  *  - `originDecision(request, rules)`         the one origin decision, with the reason for a refusal
  *  - `writeOriginDecision(request, rules)`    the same, with GET, HEAD and OPTIONS always allowed
  *  - `isAllowedOrigin(request, trusted)`      the request comes from this app or a trusted origin
  *  - `isAllowedWriteOrigin(request, trusted)` the same, with GET, HEAD and OPTIONS always allowed
- *  - `corsHeaders(request, trusted)`          credentialed CORS headers for a trusted origin only
  *  - `sendsJson(request)`                     the body is declared as `application/json` (Crew, Ledger)
  *
  * Each app keeps its own error: it calls these and throws its `DomainError('FORBIDDEN', ...)`, for
@@ -182,21 +181,4 @@ export function isAllowedOrigin(request: Request, trusted?: TrustedOrigins): boo
 /** The CSRF check for an API route: writes must pass `isAllowedOrigin`; reads always pass. */
 export function isAllowedWriteOrigin(request: Request, trusted?: TrustedOrigins): boolean {
   return isSafeMethod(request.method) || isAllowedOrigin(request, trusted);
-}
-
-/**
- * Credentialed CORS headers for a request from a trusted origin, and none for any other origin
- * (the browser then keeps the answer from the calling page).
- */
-export function corsHeaders(request: Request, trusted: TrustedOrigins): Record<string, string> {
-  const origin = request.headers.get('origin');
-  if (!origin || !readTrusted(trusted).includes(origin)) return {};
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Credentials': 'true',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Max-Age': '600',
-    Vary: 'Origin',
-  };
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ACTION_VALIDATION_MESSAGE, validationFields } from '@kitstak/auth/action-runner';
-import { apiRoute, corsPreflight, readJson } from '@/server/http/api';
+import { apiRoute, readJson } from '@/server/http/api';
 import { createLinkedTask, createTask, requireProject } from '@/server/domain';
 import { invalid } from '@/server/errors';
 import { INTEGRATION_TARGET_TYPES, PRIORITIES } from '@/lib/constants';
@@ -30,8 +30,6 @@ const body = z.object({
     .optional(),
 });
 
-export const OPTIONS = corsPreflight();
-
 /**
  * Create a task (used by CRM/WMS "Create task" buttons and the Projects UI). Same-org only:
  * the project must belong to the caller's active org. Returns the TaskSummary (+ link).
@@ -56,5 +54,5 @@ export const POST = apiRoute(
       : { task: await createTask(ctx, { ...parsed, projectId: project.id }), link: null };
     return { task, link, url: `/p/${project.key}/${task.number}` };
   },
-  { permission: 'core.org.read', cors: true },
+  { permission: 'core.org.read' },
 );

@@ -72,8 +72,6 @@
   "projects GET /api/v1/agent": ["agent", "Agent handler"],
   "projects GET /api/v1/attachments/[id]": ["domain", "getApiContext and readAttachment"],
   "projects GET /api/v1/integrations/events": ["system", "Job, integration or webhook"],
-  "projects OPTIONS /api/v1/links": ["preflight", "CORS"],
-  "projects OPTIONS /api/v1/tasks": ["preflight", "CORS"],
   "projects PATCH /api/auth/[...all]": ["auth", "Shared authentication handler"],
   "projects POST /api/auth/[...all]": ["auth", "Shared authentication handler"],
   "projects POST /api/v1/agent/[action]": ["agent", "Agent handler"],

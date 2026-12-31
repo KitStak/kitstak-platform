@@ -134,11 +134,12 @@ describe('createRouteRunner, permission in scope', () => {
     expect(steps.filter((step) => step === 'authorize:o1:none')).toHaveLength(2);
   });
 
-  it('runs without a guard or a prepare step, and hands the handler nothing prepared', async () => {
+  it('runs without a prepare step, and hands the handler nothing prepared', async () => {
     const { runner, request, steps } = build();
     const response = await runner.handle({
       request,
       route: undefined,
+      guard: () => undefined,
       write: () => false,
       authorize: async () => undefined,
       handler: async (_args, granted, prepared) => ({ granted, prepared }),
@@ -260,6 +261,7 @@ describe('createRouteRunner, permission in scope', () => {
       runner.handle({
         request,
         route: undefined,
+        guard: () => undefined,
         write: () => false,
         authorize: async () => undefined,
         handler: async () => {
