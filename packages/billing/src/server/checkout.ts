@@ -318,6 +318,8 @@ export async function applyCheckoutSession(
     });
     if (!adopted) return 'not_found';
     if (storedCustomerId) {
+      // Safe inside the transaction: a page that is closed and then rolled back is opened again by the
+      // person, and one that stays open and is paid is refunded by `rejectSecondSubscription`.
       try {
         await rt.gateway.expireOpenCheckoutSessions(storedCustomerId);
       } catch (error) {

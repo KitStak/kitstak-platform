@@ -11,7 +11,7 @@ import type { PaymentMethodSummary } from '../plan-state';
  * gateway object across hot reloads; the portal rebuilds it when this number moved, so new code never
  * calls a method an old object does not have.
  */
-export const GATEWAY_CONTRACT_VERSION = 5;
+export const GATEWAY_CONTRACT_VERSION = 6;
 
 export type GatewayKind = 'stripe' | 'test';
 export type GatewaySubscriptionStatus =
@@ -66,6 +66,11 @@ export interface GatewaySubscription {
   readonly cancelAt: Date | null;
   readonly canceledAt: Date | null;
   readonly endedAt: Date | null;
+  /**
+   * The gateway's own note that `cancelAndRefund` began on this subscription. It is written before
+   * the cancel, so a refund that failed half way is found again and finished.
+   */
+  readonly canceledAsDuplicate: boolean;
   /** Set while collection is paused. */
   readonly pauseResumesAt: Date | null;
   readonly paymentMethod: PaymentMethodSummary | null;
@@ -194,7 +199,9 @@ export interface BillingGateway {
   expireOpenCheckoutSessions(customerId: string): Promise<number>;
   /**
    * Ends a subscription right now and sends back what its latest invoice charged. Only used for a
-   * second subscription that slipped in for an organization that already has a plan.
+   * second subscription that slipped in for an organization that already has a plan. Safe to call
+   * again after a failure: it finishes what is left, and `refundedCents` is all that was sent back,
+   * also by an earlier try.
    */
   cancelAndRefund(subscriptionId: string): Promise<{ refundedCents: number }>;
   /**

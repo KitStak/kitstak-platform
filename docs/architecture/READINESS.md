@@ -603,9 +603,14 @@ again after the write, and the request that finds too many gives its seat back (
 WMS `completePacking` checks and writes the order in one transaction. `voidLabel` and `createReturnLabel` read the
 labels and the order again after the carrier answered. A void of a label that was voided meanwhile is refused.
 
-Not settled by this audit:
+Two billing paths call the gateway inside a transaction, on purpose. `rejectSecondSubscription` cancels and refunds
+under the organization lock, so two events cannot both send the money back. It marks the plan at the gateway first,
+and the next event finishes a refund or an activity line that failed (F-261, `atomic-writes.db.test.ts`).
+`checkout.ts` closes the open pay pages of a replaced customer. A rollback after that loses no row, and a page that
+stays open and is paid is refunded by the first path.
 
-- `rejectSecondSubscription` and `checkout.ts` each make one gateway call inside a transaction.
+Repeatable, and not one transaction:
+
 - Projects `closeMonth` and Ledger `draftPeriod` write many rows in a loop. Each is repeatable, so a failed run
   can be run again.
 

@@ -18,6 +18,8 @@ import { addBillingManager, removeBillingManager } from './access';
 import { pausePlan, scheduleCancel, undoCancel, undoPause } from './cancel';
 import { createCheckout } from './checkout';
 import type { BillingDb, BillingRuntime } from './db';
+import { fetchAndApplySubscription, rejectSecondSubscription } from './sync';
+import { applyVerifiedEvent } from './webhook';
 
 const { pool, db, available } = await openTestDb();
 if (!available && (process.env.CI === 'true' || process.env.REQUIRE_DB === '1')) {
@@ -344,5 +346,133 @@ describe.skipIf(!available)('DB-05 billing managers without Core roles', () => {
     expect((await removeBillingManager(rt, input)).ok).toBe(true);
     expect(await managers(orgId)).toBe(0);
     expect(await audits(orgId, 'manager.removed')).toBe(1);
+  });
+});
+
+describe.skipIf(!available)('F-261 the refund of a second plan is finished after a failure', () => {
+  /** What the gateway holds after two pay pages were both paid: a second plan with its own paid invoice. */
+  async function secondPlan(orgId: string, changes: Record<string, unknown> = {}) {
+    const docs = async (kind: string) =>
+      (
+        await pool.query<{ data: Record<string, unknown> }>(
+          `select data from core.billing_test_objects where org_id = $1 and kind = $2`,
+          [orgId, kind],
+        )
+      ).rows[0]!.data;
+    const id = `sub_test_dup_${orgId}`;
+    const invoiceId = `in_test_dup_${orgId}`;
+    const add = (kind: string, data: Record<string, unknown>) =>
+      pool.query(`insert into core.billing_test_objects (id, kind, org_id, data) values ($1, $2, $3, $4)`, [
+        data.id,
+        kind,
+        orgId,
+        JSON.stringify(data),
+      ]);
+    await add('invoice', {
+      ...(await docs('invoice')),
+      id: invoiceId,
+      subscriptionId: id,
+      number: `DUP-${orgId}`,
+      amountPaidCents: 9800,
+    });
+    await add('subscription', {
+      ...(await docs('subscription')),
+      id,
+      latestInvoiceId: invoiceId,
+      ...changes,
+    });
+    const refunded = async () =>
+      (
+        await pool.query<{ cents: string | null }>(
+          `select data->>'refundedCents' as cents from core.billing_test_objects where id = $1`,
+          [invoiceId],
+        )
+      ).rows[0]!.cents;
+    return { id, invoiceId, refunded };
+  }
+  const event = (rt: BillingRuntime, database: BillingDb, orgId: string, subscriptionId: string) =>
+    database.transaction(async (tx) => fetchAndApplySubscription(rt, tx, { orgId, subscriptionId }));
+  const lines = async (orgId: string) =>
+    (
+      await pool.query<{ cents: string }>(
+        `select data->>'refundedCents' as cents from core.billing_audit_log
+          where org_id = $1 and action = 'checkout.duplicate_refunded'`,
+        [orgId],
+      )
+    ).rows.map((row) => row.cents);
+
+  it('writes the activity line on the next event when the first one was rolled back', async () => {
+    const s = await paidPlan();
+    const second = await secondPlan(s.orgId);
+    await expect(
+      event(s.rt, failing(db, failAudit('checkout.duplicate_refunded')), s.orgId, second.id),
+    ).rejects.toThrow('forced write failure');
+    expect(await lines(s.orgId)).toEqual([]);
+
+    expect(await event(s.rt, db, s.orgId, second.id)).toBeNull();
+    expect(await lines(s.orgId)).toEqual(['9800']);
+    expect(await second.refunded()).toBe('9800');
+
+    // A later event of the same plan adds no second line.
+    await event(s.rt, db, s.orgId, second.id);
+    expect(await lines(s.orgId)).toEqual(['9800']);
+    expect((await plan(s.orgId)).status).toBe('active');
+  });
+
+  it('sends the money back on the next event when only the cancel went through', async () => {
+    const s = await paidPlan();
+    const second = await secondPlan(s.orgId, { status: 'canceled', canceledAsDuplicate: true });
+    expect(await event(s.rt, db, s.orgId, second.id)).toBeNull();
+    expect(await second.refunded()).toBe('9800');
+    expect(await lines(s.orgId)).toEqual(['9800']);
+    expect((await plan(s.orgId)).status).toBe('active');
+  });
+
+  it('writes no second line for a request that read the plan before another one canceled it', async () => {
+    const s = await paidPlan();
+    const second = await secondPlan(s.orgId);
+    const early = (await s.rt.gateway!.getSubscription(second.id))!;
+    await event(s.rt, db, s.orgId, second.id);
+    const rejected = await db.transaction(async (tx) =>
+      rejectSecondSubscription(s.rt, tx, { orgId: s.orgId, subscription: early }),
+    );
+    expect(rejected).toBe(true);
+    expect(await lines(s.orgId)).toEqual(['9800']);
+  });
+
+  it('sends no receipt for the refunded payment, also when the kept plan has ended', async () => {
+    const s = await paidPlan();
+    const second = await secondPlan(s.orgId, { status: 'canceled', canceledAsDuplicate: true });
+    await pool.query(`update core.billing_subscriptions set status = 'canceled' where org_id = $1`, [
+      s.orgId,
+    ]);
+    const before = [await mails(s.orgId, 'receipt'), await audits(s.orgId, 'payment.succeeded')];
+    const outcome = await applyVerifiedEvent(
+      s.rt,
+      {
+        id: `evt_test_dup_${s.orgId}`,
+        type: 'invoice.paid',
+        createdAt: s.clock.at,
+        orgId: s.orgId,
+        customerId: null,
+        subscriptionId: second.id,
+        invoiceId: second.invoiceId,
+        checkoutSessionId: null,
+        payload: {},
+      },
+      {},
+    );
+    expect(outcome).toMatchObject({ status: 200, result: 'processed' });
+    expect(await second.refunded()).toBe('9800');
+    expect(await lines(s.orgId)).toEqual(['9800']);
+    expect([await mails(s.orgId, 'receipt'), await audits(s.orgId, 'payment.succeeded')]).toEqual(before);
+  });
+
+  it('never refunds an older plan that ended in the normal way', async () => {
+    const s = await paidPlan();
+    const older = await secondPlan(s.orgId, { status: 'canceled' });
+    await event(s.rt, db, s.orgId, older.id);
+    expect(await older.refunded()).toBe('0');
+    expect(await lines(s.orgId)).toEqual([]);
   });
 });

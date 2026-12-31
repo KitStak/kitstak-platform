@@ -62,6 +62,7 @@ function snapshot(
     pauseResumesAt: null,
     paymentMethod: { brand: 'visa', last4: '4242', expMonth: 8, expYear: 2028 },
     latestInvoiceId: null,
+    canceledAsDuplicate: false,
     creditBalanceCents: 0,
     upcoming: null,
     ...overrides,

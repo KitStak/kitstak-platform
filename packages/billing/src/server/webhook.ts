@@ -29,6 +29,7 @@ import {
   applyInvoiceSnapshot,
   clearBillingCaches,
   customerIdForOrg,
+  duplicateLineExists,
   fetchAndApplySubscription,
   isForeignSubscription,
   lockOrgBilling,
@@ -156,8 +157,12 @@ async function handleEvent(
    * and no "payment failed" mail goes out for it.
    */
   const storeForeignInvoice = async (invoice: GatewayInvoice): Promise<boolean> => {
-    if (!invoice.subscriptionId || !(await isForeignSubscription(db, orgId, invoice.subscriptionId)))
-      return false;
+    if (!invoice.subscriptionId) return false;
+    // The second case holds after the plan that was kept has ended too.
+    const foreign =
+      (await isForeignSubscription(db, orgId, invoice.subscriptionId)) ||
+      (await duplicateLineExists(db, orgId, invoice.subscriptionId));
+    if (!foreign) return false;
     const current = (await gateway.getInvoice(invoice.id)) ?? invoice;
     await applyInvoiceSnapshot(db, { orgId, gateway: gateway.kind, invoice: current });
     return true;
