@@ -30,6 +30,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { ProductWizardProvider } from './wizard/context';
 import { PackTypeModal } from './wizard/pack-type-modal';
 import { AddCard, PackCard, packsAfterRemove, packsAfterSave } from './wizard/step-pack-types';
@@ -265,7 +266,7 @@ function Board({ payload, onSaved }: { readonly payload: FormPayload; readonly o
       onSaved();
     } catch (error) {
       form.setValue('packTypes', before);
-      if (isApiError(error) && error.code === 'CONFLICT') {
+      if (isOutdatedSave(error)) {
         toast.error(
           'This product changed since you opened it',
           'Reload to see the latest pack types, then try again.',

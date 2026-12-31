@@ -27,6 +27,7 @@ import {
 } from '@/lib/grid-defs/admin/users';
 import { USER_TYPES } from '@/lib/enums';
 import { welcomeToastText, type MailDelivery } from '@/lib/grid-defs/admin/company-mail';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -539,7 +540,7 @@ function Body({
       onDone();
     } catch (error) {
       const message = describeSaveError(error, controller.signal.aborted);
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       const emailClash = isApiError(error) && Boolean(error.fieldErrors.email?.length);
       if (emailClash) {
         // Back to step 1 with the server's reason on the Email field (not a toast over the footer).

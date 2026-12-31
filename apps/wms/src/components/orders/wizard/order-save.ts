@@ -4,6 +4,7 @@
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { isApiError } from '@/lib/api-client';
 import { applyServerFieldErrors } from '@/lib/query-client';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { toast } from '@/components/ui/toast';
 import type { WizardController } from '@/components/ui/wizard';
 import type { OrderFormOptions } from '../orders-client';
@@ -30,7 +31,7 @@ export function reportSaveError(
   wizard: WizardController<OrderFormValues> | null,
   verb: 'create' | 'save',
 ): void {
-  if (isApiError(error) && error.code === 'CONFLICT') {
+  if (isOutdatedSave(error)) {
     toast.error(
       'This order changed since you opened it',
       'Reload to see the latest version before saving again.',

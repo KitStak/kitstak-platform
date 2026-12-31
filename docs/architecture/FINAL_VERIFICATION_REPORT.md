@@ -258,7 +258,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles. That a sensitive action leaves a record is now tested (F-262).
 - **UX-02.** The toast, drawer and page header of the WMS.
 - **UX-03.** Nothing proves one set of layouts and interactions across the suite. The WMS labels are in sentence case.
-- **MAINT-07.** The WMS tells an outdated save from its other conflicts by code, and the sign in forms and the MCP server decide by hand.
+- **MAINT-07.** The sign in forms and the MCP server decide by hand.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.
 - **ME-12.** No app but Projects binds, and what the row counts is the choice of the owner (OR-134).
 - **DB-09.** Statements, aging, estimates and exports read live names (OR-07), and CRM quotes store the total without the lines.

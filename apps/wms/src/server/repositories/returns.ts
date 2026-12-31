@@ -859,7 +859,7 @@ export async function nextRmaCode(tx: AppDb, clientId: string): Promise<string> 
     if (!(await rmaCodeTaken(tx, clientId, code))) return code;
   }
   throw new DomainError(
-    'CONFLICT',
+    'INVALID_STATE',
     'Could not find a free RMA code. Check Settings > Data setup > Code generation.',
   );
 }

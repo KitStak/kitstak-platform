@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { Boxes, Info, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useController, type UseFormReturn } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { apiRequest, isApiError } from '@/lib/api-client';
+import { apiRequest } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import {
   ABC_CODES,
@@ -36,6 +36,7 @@ import {
   type LocationInfoInput,
   type LocationOptionalSection,
 } from '@/lib/grid-defs/facility/locations';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Drawer } from '@/components/ui/drawer';
@@ -627,7 +628,7 @@ function WizardBody({
         });
       onDone(data.id, data.code, values, data.version);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       const routed = guard.handleServerError(error, values);
       if (!routed && formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the location", apiErrorMessage(error), { duration: ERROR_TOAST_MS });

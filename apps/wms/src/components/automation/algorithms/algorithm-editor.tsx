@@ -37,6 +37,7 @@ import {
   type AlgorithmRuleInput,
   type AlgorithmSlug,
 } from '@/lib/grid-defs/integrations/algorithms';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -499,7 +500,7 @@ function EditorBody({
       else router.refresh();
     } catch (error) {
       if (isApiError(error)) {
-        if (error.code === 'CONFLICT') setConflict(true);
+        if (isOutdatedSave(error)) setConflict(true);
         const fe = error.fieldErrors ?? {};
         const next: Record<string, string> = {};
         for (const [k, v] of Object.entries(fe))

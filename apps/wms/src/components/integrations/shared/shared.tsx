@@ -19,6 +19,7 @@ import type { PageTabItem } from '@/components/ui/tabs';
 import { useMe, usePermissionSet } from '@/lib/permissions-client';
 import { cn } from '@/lib/utils';
 import { bulkSummary, splitCamel, type IntegrationField } from '@/lib/grid-defs/integrations/common';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { FilterFieldDef } from '@/components/grid';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -280,7 +281,7 @@ export function useAction(invalidate: readonly QueryKey[]) {
           toast.error(
             'Error',
             isApiError(error)
-              ? error.code === 'CONFLICT'
+              ? isOutdatedSave(error)
                 ? 'This item changed since you opened it. Reload and try again.'
                 : error.message
               : 'Something went wrong',

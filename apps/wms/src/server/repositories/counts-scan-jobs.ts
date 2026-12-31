@@ -127,7 +127,7 @@ export async function takeScanJob(
     );
   if (job.assignedToUserId && job.assignedToUserId !== auth.user.id) {
     throw new DomainError(
-      'CONFLICT',
+      'INVALID_STATE',
       `Job ${job.code} was just taken by ${(await userName(tx, job.assignedToUserId)) ?? 'another user'}. Refresh the job pool.`,
     );
   }

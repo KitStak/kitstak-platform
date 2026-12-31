@@ -23,6 +23,7 @@ import {
   intervalError,
 } from '@/lib/grid-defs/integrations/channels';
 import { maskSecret } from '@/lib/grid-defs/integrations/common';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -275,7 +276,7 @@ function Body({
       onSaved();
     } catch (error) {
       if (isApiError(error)) {
-        if (error.code === 'CONFLICT') setConflict(true);
+        if (isOutdatedSave(error)) setConflict(true);
         const next: Record<string, string> = {};
         for (const [k, v] of Object.entries(error.fieldErrors)) if (v[0]) next[k] = v[0];
         setErrors(next);

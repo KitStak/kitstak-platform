@@ -33,6 +33,7 @@ import {
   PRICING_MODE_META,
   type ContractInput,
 } from '@/lib/grid-defs/organization/billing';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { AutoBreadcrumbs } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -117,7 +118,7 @@ function EditInfoDialog({
       onSaved();
       onOpenChange(false);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error("Couldn't save", isApiError(error) ? error.message : 'Something went wrong');
       throw error;

@@ -131,12 +131,15 @@ export async function assignJobToCart(
         .where(eq(schema.mobileCarts.id, job.mobileCartId))
         .limit(1)
     )[0];
-    throw new DomainError('CONFLICT', `Job ${job.code} already uses cart ${other?.code ?? 'another cart'}`);
+    throw new DomainError(
+      'INVALID_STATE',
+      `Job ${job.code} already uses cart ${other?.code ?? 'another cart'}`,
+    );
   }
   const busy = (await openJobsOnCart(tx, cart)).filter((j) => j.id !== job.id);
   if (busy.length > 0 && !cart.allowMultipleJob)
     throw new DomainError(
-      'CONFLICT',
+      'INVALID_STATE',
       `Cart ${cart.code} is in use by ${busy.map((j) => j.code).join(', ')}; it doesn't allow multiple jobs`,
     );
 

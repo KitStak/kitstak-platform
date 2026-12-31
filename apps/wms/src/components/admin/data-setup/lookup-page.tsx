@@ -28,6 +28,7 @@ import {
   type LookupDef,
   type LookupFormValues,
 } from '@/lib/grid-defs/admin/lookups';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import {
   DataGrid,
   DateCell,
@@ -482,7 +483,7 @@ function LookupForm({
       form.reset(values as F);
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error(
         `Couldn't save the ${def.noun.toLowerCase()}`,

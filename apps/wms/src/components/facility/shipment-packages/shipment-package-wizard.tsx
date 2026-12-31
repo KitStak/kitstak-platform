@@ -9,7 +9,7 @@
 import * as React from 'react';
 import { Box, Boxes, FileText, Users } from 'lucide-react';
 import { useController, type UseFormReturn } from 'react-hook-form';
-import { apiRequest, isApiError } from '@/lib/api-client';
+import { apiRequest } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import {
   CURRENCIES,
@@ -29,6 +29,7 @@ import {
   SHIPMENT_PACKAGE_DEFAULTS,
   type ShipmentPackageInput,
 } from '@/lib/grid-defs/facility/shipment-packages';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { CustomFieldsSection, type CustomFieldValues } from '@/components/shared/custom-fields-section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -645,7 +646,7 @@ function Body({
       );
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       const routed = guard.handleServerError(error, values);
       if (!routed && formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the shipment package", apiErrorMessage(error), { duration: ERROR_TOAST_MS });

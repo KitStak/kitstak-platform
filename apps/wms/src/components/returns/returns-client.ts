@@ -11,6 +11,7 @@ import { isApiError } from '@/lib/api-client';
 import { useCan, useMe, type PermissionInput } from '@/lib/permissions-client';
 import { useApiQuery } from '@/lib/query-client';
 import { RETURN_GRID_FIELDS } from '@/lib/grid-defs/returns/return-orders';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 export const RETURN_KEYS = {
   grid: ['grid', 'return-orders'] as const,
@@ -91,7 +92,7 @@ export function useLookupOptions(
 
 export function errorText(error: unknown, fallback = 'Something went wrong'): string {
   if (isApiError(error))
-    return error.code === 'CONFLICT'
+    return isOutdatedSave(error)
       ? 'This return changed since you opened it. Reload and try again.'
       : error.message;
   return error instanceof Error ? error.message : fallback;

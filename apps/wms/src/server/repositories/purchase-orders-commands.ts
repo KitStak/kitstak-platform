@@ -50,7 +50,7 @@ export async function nextPurchaseOrderCode(db: AppDb): Promise<string | null> {
       if (!(await poCodeTaken(tx, code)).taken) return code;
       await sequences.next(tx, 'po');
     }
-    throw new AppError('CONFLICT', 'Could not find a free purchase order number');
+    throw new AppError('INVALID_STATE', 'Could not find a free purchase order number');
   });
 }
 

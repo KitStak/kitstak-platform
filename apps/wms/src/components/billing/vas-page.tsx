@@ -64,6 +64,7 @@ import { ComboField, SelectField, TextInput } from '@/components/facility/form-c
 import { KvList } from '@/components/shared/kv-list';
 import { At, PickerLoadError, useActiveClients, useVasTypes } from './billing-shared';
 import { formatGridDateTime, toDate } from '@/lib/format';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 type F = VasInput;
 const PERMS = ['view', 'create', 'edit', 'delete', 'import_file'] as const;
@@ -213,7 +214,7 @@ function VasForm({
         );
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error(
         "Couldn't save the VAS operation",

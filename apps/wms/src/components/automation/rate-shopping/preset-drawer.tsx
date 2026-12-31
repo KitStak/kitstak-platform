@@ -21,6 +21,7 @@ import {
   servedClientOptions,
   type PresetSaveInput,
 } from '@/lib/grid-defs/integrations/rate-shopping';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -474,7 +475,7 @@ function Body({
       );
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       if (formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the preset", isApiError(error) ? error.message : 'Something went wrong');
       throw error;

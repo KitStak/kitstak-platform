@@ -27,7 +27,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { TextField } from '@/components/ui/text-field';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { WizardPills, type StepMeta } from '@/components/ui/wizard';
-import { apiFetch, isApiError } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
 import { useApiQuery } from '@/lib/query-client';
 import { formatInZone } from '@/lib/grid-defs/work-orders/wo-time';
 import { remainingQty } from '@/lib/grid-defs/work-orders/work-order-model';
@@ -50,6 +50,7 @@ import {
 } from '@/lib/grid-defs/work-orders/kit-steps';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCan } from '@/lib/permissions-client';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import {
   errorMessage,
   useInvalidateWorkOrders,
@@ -614,7 +615,7 @@ function Body({
       void invalidate();
       onDone?.();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       else setServerError(errorMessage(error));
     } finally {
       setSaving(false);

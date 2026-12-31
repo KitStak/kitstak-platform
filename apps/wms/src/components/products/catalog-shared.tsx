@@ -20,6 +20,7 @@ import { useApiQuery } from '@/lib/query-client';
 import { useCan } from '@/lib/permissions-client';
 import { CUSTOM_FIELD_FILTERS, PRODUCT_GRID_FIELDS } from '@/lib/grid-defs/products/products-grid';
 import { LISTING_GRID_FIELDS } from '@/lib/grid-defs/products/listings-grid';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { ProductGridOptions } from '@/server/repositories/products-options';
 import type { ListingOptions } from '@/server/repositories/listings';
 
@@ -240,7 +241,7 @@ export function useListingFilterFields(): {
 
 export function errorMessage(error: unknown): string {
   if (isApiError(error))
-    return error.code === 'CONFLICT'
+    return isOutdatedSave(error)
       ? 'This product changed since you opened it. Reload and try again.'
       : error.message;
   return error instanceof Error ? error.message : 'Something went wrong';

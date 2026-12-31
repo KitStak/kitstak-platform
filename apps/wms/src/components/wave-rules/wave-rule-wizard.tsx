@@ -32,6 +32,7 @@ import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import type { WAVE_OP_TYPES } from '@/lib/enums';
 import { waveRuleBaseSchema, waveRuleIssues } from '@/lib/grid-defs/jobs/forms';
 import { canonicalOrderByField } from '@/lib/grid-defs/jobs/conditions';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { getWaveRuleDetail } from '@/server/repositories/wave-rules';
 import type { WaveRuleOptions } from '@/server/repositories/wave-rules-options';
 import { FormBridge } from './rule-editors';
@@ -261,7 +262,7 @@ function Body({
       );
       onDone(data.name);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       if (formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the wave rule", isApiError(error) ? error.message : 'Something went wrong');
       throw error;

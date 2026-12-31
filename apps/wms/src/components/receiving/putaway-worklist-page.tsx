@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
-import { apiRequest, isApiError } from '@/lib/api-client';
+import { apiRequest } from '@/lib/api-client';
 import { formatPackTotals, packBreakdown, unitTotalsByPack } from '@/lib/pack-qty';
 import { calendarDay } from '@/lib/grid-defs/receiving/po-schemas';
 import {
@@ -36,6 +36,7 @@ import {
   type PutawayTaskRow,
 } from '@/lib/grid-defs/receiving/putaway';
 import { useApiQuery } from '@/lib/query-client';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { GRID_KEYS } from '@/server/exports/grid-keys';
 import { putawayAlgorithmLabel } from './wizard/po-form-model';
 import {
@@ -191,7 +192,7 @@ function PutawayDialog({
       );
       onDone(row.id, data.remaining ?? null);
     } catch (e) {
-      if (isApiError(e) && e.code === 'CONFLICT') {
+      if (isOutdatedSave(e)) {
         setError(STALE_MESSAGE);
         onStale?.();
       } else setError(errorMessage(e));

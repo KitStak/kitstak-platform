@@ -12,6 +12,7 @@ import { apiRequest, isApiError } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import { ROLE_CATEGORIES } from '@/lib/enums';
 import { ROLE_FORM_DEFAULTS, roleSchema, type RoleFormValues } from '@/lib/grid-defs/admin/roles';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Drawer } from '@/components/ui/drawer';
@@ -104,7 +105,7 @@ function RoleForm({
       form.reset(values);
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error("Couldn't save the role", isApiError(error) ? error.message : 'Something went wrong');
     }

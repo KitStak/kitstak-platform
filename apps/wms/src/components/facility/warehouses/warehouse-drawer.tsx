@@ -28,6 +28,7 @@ import {
   type WarehouseInput,
 } from '@/lib/grid-defs/facility/warehouses';
 import { ERROR_TOAST_MS } from '@/lib/grid-defs/facility/common';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { useAvailabilityCheck, useWizardGuard, type WizardGuard } from '@/components/facility/wizard-guard';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -452,7 +453,7 @@ function Body({
       );
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       // One more warehouse than the plan covers: keep the sentence and the next step on screen.
       setPlanLimit(
         isApiError(error) && error.code === 'PLAN_WAREHOUSE_LIMIT'

@@ -26,6 +26,7 @@ import {
   type ReturnRules,
   type ReturnRulesInput,
 } from '@/lib/grid-defs/admin/return-rules';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -163,7 +164,7 @@ function RulesCard({ state, canEdit }: { readonly state: ReturnRulesState; reado
       toast.success(message, `${countOn(data.rules)} of ${RETURN_RULE_KEYS.length} return parameters on.`);
     } catch (error) {
       setShown(saved.rules);
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       toast.error(
         "Couldn't save the return parameters",
         isApiError(error) ? error.message : 'Something went wrong',

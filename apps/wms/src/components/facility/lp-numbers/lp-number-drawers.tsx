@@ -9,7 +9,7 @@
 import * as React from 'react';
 import { z } from 'zod';
 import { Hash, ListOrdered } from 'lucide-react';
-import { apiRequest, isApiError } from '@/lib/api-client';
+import { apiRequest } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import { ERROR_TOAST_MS, plural } from '@/lib/grid-defs/facility/common';
 import {
@@ -23,6 +23,7 @@ import {
   type LpUpdateInput,
 } from '@/lib/grid-defs/facility/lp-numbers';
 import { lpNumberPreview } from '@/lib/grid-defs/facility/lp-types';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Callout } from '@/components/ui/callout';
@@ -358,7 +359,7 @@ function EditForm({
       toast.success('Success', `LP number ${data.number} updated.`);
       onDone();
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       applyServerFieldErrors(form, error);
       toast.error("Couldn't save the LP number", apiErrorMessage(error), { duration: ERROR_TOAST_MS });
     }

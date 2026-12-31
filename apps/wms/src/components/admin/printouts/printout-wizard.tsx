@@ -28,6 +28,7 @@ import {
   typeTitle,
   type PrintoutFormValues,
 } from '@/lib/grid-defs/admin/printouts';
+import { isOutdatedSave } from '@/lib/outdated-save';
 import type { PrintoutDetail } from '@/server/repositories/printouts';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -400,7 +401,7 @@ function Body({
       ]);
       router.push(`${listHref}?saved=${encodeURIComponent(savedId)}`);
     } catch (error) {
-      if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
+      if (isOutdatedSave(error)) setConflict(true);
       if (formRef.current) applyServerFieldErrors(formRef.current, error);
       toast.error("Couldn't save the printout", isApiError(error) ? error.message : 'Something went wrong');
       throw error;

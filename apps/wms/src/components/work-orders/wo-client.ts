@@ -16,6 +16,7 @@ import { useApiQuery } from '@/lib/query-client';
 import type { WorkOrderStatus } from '@/lib/enums';
 import type { WoGridField } from '@/lib/grid-defs/work-orders/work-orders';
 import type { WorkOrderType } from '@/lib/grid-defs/work-orders/work-order-model';
+import { isOutdatedSave } from '@/lib/outdated-save';
 
 export interface TagChip {
   readonly id: string;
@@ -353,7 +354,7 @@ export function useWoFilterFields(
 
 export function errorMessage(error: unknown): string {
   if (isApiError(error))
-    return error.code === 'CONFLICT'
+    return isOutdatedSave(error)
       ? 'This work order changed since you opened it. Reload and try again.'
       : error.message;
   return error instanceof Error ? error.message : 'Something went wrong';

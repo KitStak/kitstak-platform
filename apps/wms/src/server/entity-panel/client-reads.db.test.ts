@@ -273,7 +273,7 @@ describe.skipIf(!run)('the client panel reads on the real database', () => {
       const found = (await searchCrmAccounts(db, limited, 'Open account')).accounts[0]!;
       expect(found).toMatchObject({ linked: true, linkedClientId: null });
       await expect(linkCrmAccount(db, limited, mine!.id, found.id)).rejects.toMatchObject({
-        code: 'CONFLICT',
+        code: 'INVALID_STATE',
       });
       const linkedTo = async () =>
         (
