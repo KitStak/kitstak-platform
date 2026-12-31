@@ -4,7 +4,7 @@ import { publishPricing } from '@kitstak/events';
 import 'server-only';
 import { and, eq, sql } from 'drizzle-orm';
 import { dealFacts, type Executor } from '@kitstak/db/crm-deal-facts';
-import { acceptedPricing } from '@kitstak/ledger-bridge';
+import { acceptedPricing, mayReadPricing, type PricedLine } from '@kitstak/ledger-bridge';
 import { integration } from '@kitstak/capabilities/registry';
 import { orgSiblingLevel } from '@/server/entitlements';
 import { commercialQuotes as quotes } from '@/server/db/schema';
@@ -55,6 +55,11 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
         currency: row.currency,
         approvedAt: row.approvedAt.toISOString(),
         priced: !!row.estimateId,
+        // Line prices come from Ledger, so they follow its money right. An API token never gets them.
+        lines:
+          row.lines && !scope.viaToken && (await mayReadPricing(db, { orgId, userId: userId! }))
+            ? row.lines
+            : null,
       };
     }
     if (existing) return receipt(existing);
@@ -78,14 +83,16 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
     const customerName = await lockQuoteCustomer(db, orgId, dealId, facts.accountItemId, proposal.customerId);
     if (customerName === null) throw unavailable();
     let estimateId: string | null = null;
+    let lines: PricedLine[] | null = null;
     if (approval.estimateNumber) {
       if (!ledger) throw unavailable();
-      estimateId = await acceptedPricing(
+      const pricing = await acceptedPricing(
         db,
         { orgId, userId },
         { ...proposal, number: approval.estimateNumber, totalCents: facts.valueCents },
       );
-      if (!estimateId) throw unavailable();
+      if (!pricing) throw unavailable();
+      ({ id: estimateId, lines } = pricing);
     }
     const [saved] = await db
       .insert(quotes)
@@ -97,6 +104,7 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
         totalCents: facts.valueCents,
         approvedBy: userId,
         estimateId,
+        lines,
       })
       .onConflictDoNothing()
       .returning();

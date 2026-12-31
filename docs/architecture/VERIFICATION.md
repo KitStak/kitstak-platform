@@ -41,7 +41,8 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   write in a loop (`READINESS.md`).
 - **DB-09.** #583, #617, #620, #624, #631, #642 and #670. `bill-vendor.db.test.ts`, `bill-client-name.test.ts`,
   `wage-lock.db.test.ts`, `approval-race.db.test.ts` and `sales-workflows.integration.test.ts`. A record approved before
-  its migration holds the name as of the day the migration ran. Open: OR-07, and the lines of a CRM quote.
+  its migration holds the name as of the day the migration ran. A quote keeps the lines of its Ledger estimate (CRM 0015, the
+  same quote suite). OR-07 was answered: statements, aging and estimates show the name of today.
 - **DYN-25.** #477 and #590. `scanner-gates.test.ts` and `kiosk-gates.db.test.ts`. Handheld picking is OR-109.
 - **AZ-10.** #475 and #579. `unenforced.test.ts`, `unchecked-permissions.test.ts` and `role-editor-unchecked.test.tsx`.
   OR-109 was answered on December 30, 2026: the 76 WMS keys that nothing asked for are removed (two of them with F-263), and five keys stay marked.

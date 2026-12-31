@@ -10,7 +10,7 @@ it is **not declared complete**. 34 of 182 requirements are not verified, and pr
 
 ## 1. Executive summary
 
-148 of 182 requirements are VERIFIED COMPLETE. 19 are IMPLEMENTED and not fully verified, 15 are PARTIALLY
+148 of 182 requirements are VERIFIED COMPLETE. 20 are IMPLEMENTED and not fully verified, 14 are PARTIALLY
 IMPLEMENTED, and none is missing or in conflict with the target. The six applications and the Portal run on one
 Core: sign in, organizations, permissions, subscriptions, master records, events and audit history. Notifications are
 shared by every application but the WMS, and new files by the CRM, Projects, Crew and Ledger. Each application works alone, and each combination of the six is tested.
@@ -43,7 +43,7 @@ environments, and some code. Section 22 has all three.
 | Domain ownership (DOM)                     |    8 |        8 |           0 |       0 |
 | Capabilities (CAP)                         |    5 |        4 |           1 |       0 |
 | Events (EVT)                               |    7 |        7 |           0 |       0 |
-| Database (DB)                              |   11 |        9 |           1 |       1 |
+| Database (DB)                              |   11 |        9 |           2 |       0 |
 | Standalone fallbacks (FB)                  |    9 |        6 |           3 |       0 |
 | Subscription lifecycle (LIFE)              |    6 |        4 |           2 |       0 |
 | Configurations (CFG)                       |   10 |       10 |           0 |       0 |
@@ -260,7 +260,6 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **UX-03.** Nothing proves one set of layouts and interactions across the suite. The WMS labels are in sentence case.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.
 - **ME-12.** No app but Projects binds, and what the row counts is the choice of the owner (OR-134).
-- **DB-09.** Statements, aging, estimates and exports read live names (OR-07), and CRM quotes store the total without the lines.
 - **PROC-01.** The owner confirms that ADR-008 counts as the review.
 
 **Partially verified: rows that are IMPLEMENTED**
@@ -271,6 +270,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **UX-01.** The sweep of the wizards was by reading, and the browser Back button does not ask in the CRM, Projects and Ledger.
 - **UX-05.** Loading, empty and error states have no test across the apps, and the browser check runs nightly only.
 - **DB-05.** The refund of a second plan that fails half way (F-261) is tested on the test gateway, not on the Stripe sandbox.
+- **DB-09.** A CRM quote keeps the lines of its estimate since CRM 0015, whose backfill has not run on a hosted database.
 - **UX-06.** The pass at phone widths was by hand on localhost.
 - **ME-10.** CRM, Projects and Ledger, the consumers the row names, hold no service code. Owner data step: OR-106.
 - **ME-11.** Projects, Pulse and Ledger hold no department code. Owner data step: OR-106.

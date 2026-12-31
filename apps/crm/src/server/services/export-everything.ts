@@ -17,7 +17,7 @@
  * too, and the rest is still written: once the first byte is sent, an error has no other way out.
  */
 import 'server-only';
-import { and, asc, eq, gt, inArray, isNull, not, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
 import {
   automations,
   boardMembers,
@@ -38,6 +38,7 @@ import {
 } from '@/server/db/schema';
 import { exportEnding } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
+import { mayReadPricing, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import {
   boardFileNames,
   centsText,
@@ -1013,6 +1014,44 @@ export async function exportEverything(
             isoCell(row.approvedAt),
             row.customerName ?? '',
           ]),
+        );
+        return itemsState();
+      },
+    );
+
+    // Line prices come from Ledger. A person without its money right gets an empty list.
+    await writeCsv(
+      archive,
+      'quote_lines.csv',
+      'Lines of approved quotes priced with a Ledger estimate, for people who may see money in Ledger',
+      ['Quote ID', 'Line', 'Description', 'Quantity', 'Unit price', 'Amount', 'Tax'],
+      async (write) => {
+        const priced = (
+          await ctx.db
+            .select({
+              id: commercialQuotes.id,
+              dealId: commercialQuotes.dealId,
+              lines: commercialQuotes.lines,
+            })
+            .from(commercialQuotes)
+            .where(and(eq(commercialQuotes.orgId, orgId), isNotNull(commercialQuotes.lines)))
+            .orderBy(asc(commercialQuotes.approvedAt), asc(commercialQuotes.id))
+        ).filter((row) => itemNames.has(row.dealId));
+        const allowed =
+          priced.length > 0 &&
+          (await mayReadPricing(ctx.db as unknown as BridgeExecutor, { orgId, userId: ctx.userId! }));
+        await write(
+          (allowed ? priced : []).flatMap((row) =>
+            (row.lines ?? []).map((line, at) => [
+              row.id,
+              at + 1,
+              line.description,
+              line.quantity,
+              line.unitPrice,
+              centsText(BigInt(line.amountCents)),
+              centsText(BigInt(line.taxCents)),
+            ]),
+          ),
         );
         return itemsState();
       },
