@@ -56,7 +56,9 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   each app. Since December 30, 2026 every app sends its files through `route-responses.ts`, held by "CORE-14, MAINT-03: apps
   send files through @kitstak/auth/route-responses" in `packages/config/architecture.test.mjs`. Since the same day no product app
   sends CORS headers, and the route runner takes no route without a request guard (`route-runner.ts`, the `api.pinned.test.ts`
-  of each app). For MAINT-07 the rest is code that still decides by hand, named in the matrix row. Nothing blocks it.
+  of each app). For MAINT-07 the WMS tells an
+  outdated save in one function (`outdated-save.test.ts`), and every sign in form takes its sentence from `auth-error-message.ts`
+  (`auth-error-message.test.ts` in `packages/auth`, `form-parts.test.ts` in the Portal).
 - **UX-01, UX-02, UX-05, UX-06.** #633, #634, #641, #644, #651, #657, #662 to #664, #671, #678 and #681.
   `unsaved-changes.test.tsx` (`packages/ui`), `typed-work.test.tsx` (CRM, Projects), `mapping-wizard.test.tsx` (Ledger),
   `drawer-cancel.test.tsx` (WMS) and `view-only-controls.test.tsx` per app. These rows also ask how a screen looks, which

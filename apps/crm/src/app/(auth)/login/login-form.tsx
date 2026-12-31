@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { authErrorMessage } from '@kitstak/auth/auth-error-message';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
@@ -8,7 +9,7 @@ import { HandoffScreen } from '@kitstak/ui/handoff';
 import { Button, Checkbox, Field, Input } from '@/components/ui';
 import { signIn } from '@/lib/auth-client';
 import { safeNextPath } from '@/features/shell/routes';
-import { AuthHeading, FormAlert, PasswordInput, authErrorMessage } from '../_components/form-parts';
+import { AuthHeading, FormAlert, PasswordInput } from '../_components/form-parts';
 
 const schema = z.object({
   email: z.email('Enter a valid email address.'),

@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
+import { authErrorMessage } from '@kitstak/auth/auth-error-message';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import { ArrowLeft, Mail, MailCheck } from 'lucide-react';
 import { Button, Field, Input } from '@/components/ui';
 import { authClient } from '@/lib/auth-client';
-import { AuthHeading, FormAlert, authErrorMessage } from '../_components/form-parts';
+import { AuthHeading, FormAlert } from '../_components/form-parts';
 
 const emailSchema = z.email('Enter a valid email address.');
 

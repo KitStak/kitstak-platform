@@ -6,6 +6,10 @@
 import { forwardRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Check, CircleAlert, Eye, EyeOff, X } from 'lucide-react';
+import {
+  authErrorMessage as sharedAuthErrorMessage,
+  type AuthFailure,
+} from '@kitstak/auth/auth-error-message';
 import { Badge, Button, Input, Spinner, cn, type ButtonProps, type InputProps } from '@/components/ui';
 import { emailHint } from '@/features/signup/email-hint';
 import { meterStrength, passwordWarning } from '@/features/signup/password-meter';
@@ -395,34 +399,24 @@ export function tooManyTries(waitMinutes: number): string {
   return `Too many tries. Wait ${waitMinutes === 1 ? '1 minute' : `${waitMinutes} minutes`} and try again.`;
 }
 
+const EMAIL_TAKEN = 'An account with this email already exists. Sign in to keep going.';
+
+const PORTAL_WORDS = {
+  INVALID_EMAIL_OR_PASSWORD: 'That email and password do not match. Check them and try again.',
+  INVALID_EMAIL: 'Enter a valid work email.',
+  USER_ALREADY_EXISTS: EMAIL_TAKEN,
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: EMAIL_TAKEN,
+  PASSWORD_TOO_SHORT: `Use at least ${PASSWORD_MIN_LENGTH} characters.`,
+  PASSWORD_TOO_LONG: `Use ${PASSWORD_MAX_LENGTH} characters or fewer.`,
+};
+
 /**
  * Maps Better Auth error codes to plain words that name the problem and the fix. `waitMinutes` is
  * the window of the form's rate limit (`createAuth` in @kitstak/auth): 1 minute for sign in and for
  * a password change, 10 minutes for the rest. The message says how long, not "a few minutes".
  */
-export function authErrorMessage(
-  error: { readonly code?: string; readonly message?: string; readonly status?: number } | null | undefined,
-  waitMinutes: number = 10,
-): string {
-  if (!error) return 'Something went wrong. Please try again.';
-  if (error.status === 429) return tooManyTries(waitMinutes);
-  switch (error.code) {
-    case 'INVALID_EMAIL_OR_PASSWORD':
-      return 'That email and password do not match. Check them and try again.';
-    case 'INVALID_EMAIL':
-      return 'Enter a valid work email.';
-    case 'USER_ALREADY_EXISTS':
-    case 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL':
-      return 'An account with this email already exists. Sign in to keep going.';
-    case 'PASSWORD_TOO_SHORT':
-      return `Use at least ${PASSWORD_MIN_LENGTH} characters.`;
-    case 'PASSWORD_TOO_LONG':
-      return `Use ${PASSWORD_MAX_LENGTH} characters or fewer.`;
-    case 'EMAIL_NOT_VERIFIED':
-      return 'Verify your email address before signing in.';
-    default:
-      return error.message || 'Something went wrong. Please try again.';
-  }
+export function authErrorMessage(error: AuthFailure | null | undefined, waitMinutes: number = 10): string {
+  return sharedAuthErrorMessage(error, { tooManyTries: tooManyTries(waitMinutes), byCode: PORTAL_WORDS });
 }
 
 export const NO_NETWORK_MESSAGE = 'We could not reach KitStak. Check your connection and try again.';

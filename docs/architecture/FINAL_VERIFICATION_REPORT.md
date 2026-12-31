@@ -10,7 +10,7 @@ it is **not declared complete**. 34 of 182 requirements are not verified, and pr
 
 ## 1. Executive summary
 
-148 of 182 requirements are VERIFIED COMPLETE. 18 are IMPLEMENTED and not fully verified, 16 are PARTIALLY
+148 of 182 requirements are VERIFIED COMPLETE. 19 are IMPLEMENTED and not fully verified, 15 are PARTIALLY
 IMPLEMENTED, and none is missing or in conflict with the target. The six applications and the Portal run on one
 Core: sign in, organizations, permissions, subscriptions, master records, events and audit history. Notifications are
 shared by every application but the WMS, and new files by the CRM, Projects, Crew and Ledger. Each application works alone, and each combination of the six is tested.
@@ -38,12 +38,12 @@ environments, and some code. Section 22 has all three.
 | Dynamic screens (DYN)                      |   25 |       24 |           0 |       1 |
 | Authorization (AZ)                         |   23 |       19 |           0 |       4 |
 | User experience (UX)                       |    9 |        4 |           3 |       2 |
-| Maintainability (MAINT)                    |   10 |        6 |           1 |       3 |
+| Maintainability (MAINT)                    |   10 |        6 |           3 |       1 |
 | Master entities (ME)                       |   12 |        9 |           2 |       1 |
 | Domain ownership (DOM)                     |    8 |        8 |           0 |       0 |
 | Capabilities (CAP)                         |    5 |        4 |           1 |       0 |
 | Events (EVT)                               |    7 |        7 |           0 |       0 |
-| Database (DB)                              |   11 |        9 |           0 |       2 |
+| Database (DB)                              |   11 |        9 |           1 |       1 |
 | Standalone fallbacks (FB)                  |    9 |        6 |           3 |       0 |
 | Subscription lifecycle (LIFE)              |    6 |        4 |           2 |       0 |
 | Configurations (CFG)                       |   10 |       10 |           0 |       0 |
@@ -258,7 +258,6 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 - **AZ-22.** OR-120 to OR-123 follow each app's move to Core roles. That a sensitive action leaves a record is now tested (F-262).
 - **UX-02.** The toast, drawer and page header of the WMS.
 - **UX-03.** Nothing proves one set of layouts and interactions across the suite. The WMS labels are in sentence case.
-- **MAINT-07.** The sign in forms and the MCP server decide by hand.
 - **MAINT-10.** The domain, integration and master data groups of `TARGET.md` do not exist as packages. Domain logic stays in the apps, and whether that counts as complete is a reading for the owner.
 - **ME-12.** No app but Projects binds, and what the row counts is the choice of the owner (OR-134).
 - **DB-09.** Statements, aging, estimates and exports read live names (OR-07), and CRM quotes store the total without the lines.
@@ -268,6 +267,7 @@ Pulse 690 and WMS 1,206, each in three plan states, and Portal 16. None differed
 
 - **CORE-14, MAINT-03.** Every app sends its files through the shared module, held by a test. No one who did not build it has read the two rows again, and that no other copy is left was checked by reading.
 - **MAINT-06.** The WMS keeps its older keys next to the shared error, for its own screens. That no page outside the repo called Projects across origins was checked by reading.
+- **MAINT-07.** The MCP server keeps the shared error rule in its own file, with its words pinned by a test. That no screen reads a status by hand was checked by reading.
 - **UX-01.** The sweep of the wizards was by reading, and the browser Back button does not ask in the CRM, Projects and Ledger.
 - **UX-05.** Loading, empty and error states have no test across the apps, and the browser check runs nightly only.
 - **DB-05.** The refund of a second plan that fails half way (F-261) is tested on the test gateway, not on the Stripe sandbox.
