@@ -46,6 +46,16 @@ import {
   unlockKiosk,
 } from './test-exports';
 
+/**
+ * A session with a wrong signature. The first character of the signature changes: the last one also holds two
+ * bits that are not read, so another last character can still be the same signature.
+ */
+const withWrongSignature = (session: string): string =>
+  session.replace(
+    /\.([^.])([^.]*)$/,
+    (_all, first: string, rest: string) => `.${first === 'A' ? 'B' : 'A'}${rest}`,
+  );
+
 const ready = await databaseReady();
 
 async function expectError(run: () => Promise<unknown>, code: string, message?: RegExp): Promise<void> {
@@ -541,7 +551,7 @@ describe.skipIf(!ready)('production team domain (database)', () => {
       const { session } = await unlockKiosk(token, { userId: supervisor.userId, pin: '4821' });
       expect(readKioskSession(session, linkId)).toBe(supervisor.userId);
       expect(readKioskSession(session, '00000000-0000-4000-8000-000000000000')).toBeNull();
-      expect(readKioskSession(`${session.slice(0, -2)}xx`, linkId)).toBeNull();
+      expect(readKioskSession(withWrongSignature(session), linkId)).toBeNull();
       expect(readKioskSession(session, linkId, Date.now() + 13 * 3600 * 1000)).toBeNull();
       const forged = session.replace(supervisor.userId, owner.userId);
       expect(readKioskSession(forged, linkId)).toBeNull();

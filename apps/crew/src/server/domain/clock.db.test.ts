@@ -31,6 +31,16 @@ import { readTimeCard } from './time-card-view';
 import { computeWeekCard, personWeekBasis, rebuildTimeCards } from './time-cards';
 import { readTodayBoard } from './today-board';
 
+/**
+ * A person token with a wrong signature. The first character of the signature changes: the last one also holds two
+ * bits that are not read, so another last character can still be the same signature.
+ */
+const withWrongSignature = (token: string): string =>
+  token.replace(
+    /\.([^.])([^.]*)$/,
+    (_all, first: string, rest: string) => `.${first === 'A' ? 'B' : 'A'}${rest}`,
+  );
+
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const TZ = 'America/New_York';
 
@@ -385,7 +395,7 @@ describe.skipIf(!ready)('Crew Phase 3: kiosk and clock', { timeout: 60_000 }, ()
         kioskPunch(token, {
           clientRef: 'online-0002',
           kind: 'in',
-          personToken: `${found.personToken.slice(0, -2)}xx`,
+          personToken: withWrongSignature(found.personToken),
         }),
       ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
     });

@@ -23,6 +23,16 @@ import { POST as productionRoute } from './production/route';
 import { POST as stateRoute } from './state/route';
 import { POST as unlockRoute } from './unlock/route';
 
+/**
+ * A session with a wrong signature. The first character of the signature changes: the last one also holds two
+ * bits that are not read, so another last character can still be the same signature.
+ */
+const withWrongSignature = (session: string): string =>
+  session.replace(
+    /\.([^.])([^.]*)$/,
+    (_all, first: string, rest: string) => `.${first === 'A' ? 'B' : 'A'}${rest}`,
+  );
+
 const ready = await databaseReady();
 const ORIGIN = 'https://pulse.test';
 const PIN = '4821';
@@ -172,7 +182,7 @@ describe.skipIf(!ready)(
 
     it('refuses a session that is forged or belongs to the tablet of another workspace', async () => {
       const before = await logged();
-      const forged = `${session.slice(0, -2)}${session.endsWith('xx') ? 'yy' : 'xx'}`;
+      const forged = withWrongSignature(session);
       for (const step of calls(token, forged).filter((entry) => entry.needsSession))
         expect((await call(step.route, step.body)).status, step.name).toBe(401);
       for (const step of calls(otherToken, session).filter((entry) => entry.needsSession))
