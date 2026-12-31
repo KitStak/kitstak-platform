@@ -61,11 +61,19 @@ export async function lockWeekHours(tx: Executor, orgId: string, weeks: readonly
 }
 
 /**
- * Holds back every approval of the organization until the caller's transaction ends, for a save that removes hours or
+ * Holds back every approval of the organization until the caller's transaction ends, for a save that changes the
  * labor rules of many weeks. Take it before the first write.
  */
 export async function lockAllApprovals(tx: Executor, orgId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext(${`crew-rules:${orgId}`}))`);
+}
+
+/**
+ * Waits for every approval and rule save of the organization, and holds back the next ones, for a save that removes
+ * a site (F-189). Take it before any other lock.
+ */
+export async function lockRulesAndApprovals(tx: Executor, orgId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-rules:${orgId}`}))`);
 }
 
 /** How far back `waitForHoursBeingSaved` looks: two years, so one call never holds thousands of locks. */

@@ -18,6 +18,7 @@ import {
   breakRules,
   outboxEmail,
   people,
+  punches,
   scheduleWeeks,
   settings,
   shiftAssignments,
@@ -26,6 +27,7 @@ import {
   shifts,
   siteRules,
   sites,
+  timeDays,
   userPrefs,
 } from '@/server/db/schema';
 import { conflict } from '@/server/errors';
@@ -38,7 +40,7 @@ import { publishWeek } from './publish';
 import { addShiftsFromTemplates, assignPeopleToTemplate } from './schedule';
 import { loadSettings } from './settings';
 import { createTemplate } from './templates';
-import { lockAllApprovals } from './week-hours';
+import { lockRulesAndApprovals } from './week-hours';
 
 export const SAMPLE_SITE = { code: 'SAMPLE', name: 'Sample floor' } as const;
 
@@ -219,6 +221,37 @@ export const loadSampleData = scoped(async function loadSampleData(
 });
 
 /**
+ * Waits for the punches that sample people, or anyone at a sample site, are saving right now, and holds back the next
+ * ones (F-189). The order is the one of a punch: the lock of the person first, then the site its row points at.
+ */
+async function lockSamplePunches(
+  tx: Executor,
+  orgId: string,
+  siteIds: readonly string[],
+  personIds: readonly string[],
+): Promise<void> {
+  const known = new Set(personIds);
+  if (siteIds.length > 0) {
+    for (const table of [punches, timeDays]) {
+      const rows = await tx
+        .selectDistinct({ id: table.personId })
+        .from(table)
+        .where(and(eq(table.orgId, orgId), inArray(table.siteId, [...siteIds])));
+      for (const row of rows) known.add(row.id);
+    }
+  }
+  for (const id of [...known].sort())
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-punch:${id}`}))`);
+  if (siteIds.length > 0)
+    await tx
+      .select({ id: sites.id })
+      .from(sites)
+      .where(and(eq(sites.orgId, orgId), inArray(sites.id, [...siteIds])))
+      .orderBy(sites.id)
+      .for('update');
+}
+
+/**
  * Removes every sample row and only those: sample people with their private and pay rows, the sample
  * site with its areas, templates, weeks, shifts, assignments and requests, and anything else that
  * pointed at them. A real person whose home site is the sample site stops it with a plain message.
@@ -228,7 +261,7 @@ export const clearSampleData = scoped(async function clearSampleData(
 ): Promise<{ readonly people: number; readonly shifts: number }> {
   await requireCrew(ctx, 'sample:manage');
   return inTx(async (tx) => {
-    await lockAllApprovals(tx, ctx.orgId);
+    await lockRulesAndApprovals(tx, ctx.orgId);
     const org = ctx.orgId;
     const siteIds = (
       await tx
@@ -242,6 +275,7 @@ export const clearSampleData = scoped(async function clearSampleData(
         .from(people)
         .where(and(eq(people.orgId, org), eq(people.isSample, true)))
     ).map((row) => row.id);
+    await lockSamplePunches(tx, org, siteIds, personIds);
     const inSites = (column: AnyPgColumn): SQL =>
       siteIds.length > 0 ? inArray(column, siteIds) : sql`false`;
     const inPeople = (column: AnyPgColumn): SQL =>
