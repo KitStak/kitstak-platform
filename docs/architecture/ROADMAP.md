@@ -69,8 +69,8 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
 - [ ] T-21. The write integrity audit is `READINESS.md` section 9, and its gaps in billing, Ledger, Pulse,
       Projects, the WMS and CRM item writes are fixed (#457, #461, #465, #466, #467, #474, #476). The
       paths of DB-05 are settled (F-261). Remaining: the import and column rewrite paths of DB-08.
-- [ ] T-24. The database locks the header of an issued Ledger invoice (#450). Remaining for DB-09: the documents
-      that still read live data, listed for the owner in `READINESS.md` 9.3.
+- [x] T-24. The database locks the header of an issued Ledger invoice (#450), and the other approved documents keep
+      their own values (`READINESS.md` 9.3). DB-09 is implemented.
 - [ ] T-25. The entity panel section contract, server resolver and panel component exist (#446, #449), and
       Projects hosts the customer panel (#492). The stream ended with three PRs merged and two held. Remaining:
       the project panel (#499) and the product, vendor and facility panels in the WMS (#517), both held for the

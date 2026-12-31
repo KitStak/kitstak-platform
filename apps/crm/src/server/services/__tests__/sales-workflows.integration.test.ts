@@ -17,14 +17,17 @@ describe.skipIf(!(await databaseAvailable()))('CRM sales workflows', async () =>
   const { commercialQuotes } = await import('@/server/db/schema');
   const { toAppError } = await import('../../http/errors');
   let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
-  let owner: Awaited<ReturnType<typeof ctxFor>>, viewer: typeof owner;
+  let owner: Awaited<ReturnType<typeof ctxFor>>, admin: typeof owner, viewer: typeof owner;
   let customerId: string, deal: string;
   let addDeal: (name: string, coreCustomerId: string) => Promise<string>;
   beforeAll(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
-    fixture = await createTestOrgs([{ key: 'sales', users: { owner: 'owner', viewer: 'viewer' } }]);
+    fixture = await createTestOrgs([
+      { key: 'sales', users: { owner: 'owner', admin: 'admin', viewer: 'viewer' } },
+    ]);
     const org = fixture.orgs.sales as TestOrg;
     owner = await ctxFor(org, 'owner');
+    admin = await ctxFor(org, 'admin');
     viewer = await ctxFor(org, 'viewer');
     const { orgId, db } = owner;
     const workspace = await createWorkspace(owner, { name: 'Sales', color: 'blue', kind: 'open' });
@@ -176,6 +179,80 @@ describe.skipIf(!(await databaseAvailable()))('CRM sales workflows', async () =>
         throw Error('roll back');
       }),
     ).rejects.toThrow('roll back');
+  });
+  it('keeps the lines of the accepted estimate, also after Ledger changes them (DB-09, CRM 0015)', async () => {
+    const { orgId, db } = owner;
+    const priced = await addDeal('Priced order', customerId);
+    const [account] = (
+      await db.execute(
+        sql`insert into ledger.accounts(org_id,number,name,type,subtype) values(${orgId},'4000','Sales','revenue','revenue') returning id`,
+      )
+    ).rows as { id: string }[];
+    const estimateId = crypto.randomUUID();
+    await db.execute(
+      sql`insert into ledger.estimates(id,org_id,number,status,customer_id,issue_date,subtotal_cents,total_cents)
+          values(${estimateId},${orgId},'EST-9','accepted',${customerId},current_date,57250,57250)`,
+    );
+    await db.execute(
+      sql`insert into ledger.estimate_lines(org_id,estimate_id,position,description,quantity,unit_price,amount_cents,account_id)
+          values(${orgId},${estimateId},0,'Kits',2,286.25,57250,${account!.id})`,
+    );
+    const lines = [
+      { description: 'Kits', quantity: '2.000', unitPrice: '286.2500', amountCents: '57250', taxCents: '0' },
+    ];
+    const saved = await quote(owner, priced, {
+      title: 'Priced order',
+      customerId,
+      currency: 'USD',
+      totalCents: '57250',
+      estimateNumber: 'EST-9',
+    });
+    expect(saved).toMatchObject({ priced: true, lines });
+
+    // Another CRM admin sees the prices only with the money right of Ledger.
+    expect(await quote(admin, priced)).toMatchObject({ lines });
+    expect(await quote({ ...owner, viaToken: true }, priced)).toMatchObject({ priced: true, lines: null });
+    await db.execute(
+      sql`insert into ledger.member_roles(org_id,user_id,role) values(${orgId},${admin.userId},'submitter')`,
+    );
+    expect(await quote(admin, priced)).toMatchObject({ priced: true, totalCents: '57250', lines: null });
+
+    // The migration fills a quote from before it once, and the record refuses every other change.
+    const run = async (tx: typeof db) => {
+      const file = path.join(process.cwd(), 'drizzle/0015_quote_lines.sql');
+      for (const statement of fs.readFileSync(file, 'utf8').split('--> statement-breakpoint'))
+        await tx.execute(sql.raw(statement));
+      const [row] = await tx.select().from(commercialQuotes).where(eq(commercialQuotes.dealId, priced));
+      return row!.lines;
+    };
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`alter table crm.commercial_quotes disable trigger keep_approved_quote`);
+        await tx.update(commercialQuotes).set({ lines: null }).where(eq(commercialQuotes.dealId, priced));
+        await tx.execute(sql`alter table crm.commercial_quotes enable trigger keep_approved_quote`);
+        expect(await run(tx as unknown as typeof db)).toEqual(lines);
+        throw Error('roll back');
+      }),
+    ).rejects.toThrow('roll back');
+    await db.execute(
+      sql`update ledger.estimate_lines set description='Other' where estimate_id=${estimateId}`,
+    );
+    await db.transaction(async (tx) => {
+      expect(await run(tx as unknown as typeof db)).toEqual(lines);
+    });
+    const refused = await db
+      .update(commercialQuotes)
+      .set({ lines: [] })
+      .where(eq(commercialQuotes.dealId, priced))
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    expect(toAppError(refused)).toMatchObject({ code: 'CONFLICT' });
+    // A quote with a total only never gets lines.
+    await expect(
+      db.update(commercialQuotes).set({ lines }).where(eq(commercialQuotes.dealId, deal)),
+    ).rejects.toThrow();
   });
   it('never ships by default, rolls back receipts and deduplicates retries', async () => {
     const { orgId, userId, db } = owner;

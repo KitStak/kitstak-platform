@@ -334,6 +334,7 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
         'folders.csv',
         'groups.csv',
         'members.csv',
+        'quote_lines.csv',
         'quotes.csv',
         'team_members.csv',
         'teams.csv',
@@ -596,14 +597,25 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
       currency: 'USD',
       approvedBy: crypto.randomUUID(),
     });
-    await db
-      .insert(schema.commercialQuotes)
-      .values([
-        { ...quote(teamOnly!.id, 'QUOTE-LIVE'), customerName: 'Corner Store' },
-        quote(trashedDeal!.id, 'QUOTE-OF-TRASHED-DEAL'),
-        quote(trashedGroupDeal!.id, 'QUOTE-OF-TRASHED-GROUP'),
-        quote(binned.items[0]!.id, 'QUOTE-OF-TRASHED-BOARD'),
-      ]);
+    await db.insert(schema.commercialQuotes).values([
+      {
+        ...quote(teamOnly!.id, 'QUOTE-LIVE'),
+        customerName: 'Corner Store',
+        estimateId: crypto.randomUUID(),
+        lines: [
+          {
+            description: 'Kits, small',
+            quantity: '2.000',
+            unitPrice: '61.7250',
+            amountCents: '12345',
+            taxCents: '0',
+          },
+        ],
+      },
+      quote(trashedDeal!.id, 'QUOTE-OF-TRASHED-DEAL'),
+      quote(trashedGroupDeal!.id, 'QUOTE-OF-TRASHED-GROUP'),
+      quote(binned.items[0]!.id, 'QUOTE-OF-TRASHED-BOARD'),
+    ]);
 
     signIn('a', 'owner');
     const response = await call(orgA);
@@ -628,6 +640,10 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     expect(quotes).toMatch(
       new RegExp(`[0-9a-f-]{36},QUOTE-LIVE,${teamOnly!.id},TEAM-ONLY-DEAL,[0-9a-f-]{36},123\\.45,USD,`),
     );
+    expect(zip.get('quote_lines.csv')!.trim().split('\r\n')).toEqual([
+      '\ufeffQuote ID,Line,Description,Quantity,Unit price,Amount,Tax'.trim(),
+      expect.stringMatching(/^[0-9a-f-]{36},1,"Kits, small",2\.000,61\.7250,123\.45,0\.00$/),
+    ]);
     const everything = [...zip.values()].join('\n');
     for (const gone of ['QUOTE-OF-TRASHED', 'TEAM-TRASHED', 'TEAM-BINNED', 'Bravo', bravoTeam!.id]) {
       expect(everything).not.toContain(gone);

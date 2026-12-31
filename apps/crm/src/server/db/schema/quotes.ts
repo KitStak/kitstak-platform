@@ -1,4 +1,5 @@
-import { bigint, text, timestamp, unique, uuid, check } from 'drizzle-orm/pg-core';
+import type { PricedLine } from '@kitstak/ledger-bridge';
+import { bigint, jsonb, text, timestamp, unique, uuid, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { crmSchema } from './_schema';
 import { organization } from './auth';
@@ -18,6 +19,8 @@ export const commercialQuotes = crmSchema
       totalCents: bigint('total_cents', { mode: 'bigint' }).notNull(),
       currency: text('currency').notNull(),
       estimateId: uuid('estimate_id'),
+      /** The lines of the accepted estimate, copied at approval (0015). Null without an estimate. */
+      lines: jsonb('lines').$type<PricedLine[]>(),
       approvedBy: uuid('approved_by').notNull(),
       approvedAt: timestamp('approved_at', { withTimezone: true }).notNull().defaultNow(),
     },
@@ -25,6 +28,10 @@ export const commercialQuotes = crmSchema
       unique().on(t.orgId, t.dealId),
       unique().on(t.orgId, t.estimateId),
       check('commercial_quotes_total_cents_check', sql`${t.totalCents}>0`),
+      check(
+        'commercial_quotes_lines_check',
+        sql`${t.lines} is null or (${t.estimateId} is not null and jsonb_typeof(${t.lines}) = 'array')`,
+      ),
       check('commercial_quotes_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
     ],
   )

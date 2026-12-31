@@ -102,7 +102,17 @@ describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () =>
         const id = crypto.randomUUID();
         await tx.execute(sql`insert into ledger.estimates(id,org_id,number,status,customer_id,issue_date,total_cents,subtotal_cents)
        values(${id},${orgId},${proposal.number},'accepted',${customerId},current_date-2,57250,57250)`);
-        expect(await acceptedPricing(tx, who, proposal)).toBe(id);
+        for (const [position, description] of ['Second', 'First'].entries())
+          await tx.execute(sql`insert into ledger.estimate_lines(org_id,estimate_id,position,description,quantity,unit_price,amount_cents,tax_cents,account_id)
+         values(${orgId},${id},${1 - position},${description},2,143.125,28625,0,(select id from ledger.accounts where org_id=${orgId} limit 1))`);
+        const line = { quantity: '2.000', unitPrice: '143.1250', amountCents: '28625', taxCents: '0' };
+        expect(await acceptedPricing(tx, who, proposal)).toEqual({
+          id,
+          lines: [
+            { description: 'First', ...line },
+            { description: 'Second', ...line },
+          ],
+        });
         for (const change of [
           { currency: 'CAD' },
           { totalCents: BigInt(57251) },

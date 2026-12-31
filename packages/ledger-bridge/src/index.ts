@@ -52,4 +52,4 @@ export {
 } from './pulse-feed';
 export { emitLedgerEvent, type LedgerEventInput } from './events';
 export * from './types';
-export { acceptedPricing } from './estimate-pricing';
+export { acceptedPricing, mayReadPricing, type PricedLine } from './estimate-pricing';

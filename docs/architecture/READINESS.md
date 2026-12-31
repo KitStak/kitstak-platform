@@ -654,13 +654,15 @@ vendor's name) and a Pulse cost line with no description use the name of today o
 
 An approved CRM quote keeps the customer's name, and the database refuses any later change of the quote (CRM
 0012, `KR001`). A wrong quote is corrected on a new deal. Quotes approved before 0012 hold the name as it was
-when 0012 ran.
+when 0012 ran. A quote approved with a Ledger estimate also keeps the estimate's lines, with descriptions, quantities
+and prices (CRM 0015). Ledger refuses to edit an accepted estimate, so quotes approved before 0015 got the lines of the
+approval. A quote without an estimate has a total only. In the CRM the line prices go to people who may see money in
+Ledger, and never to an API token.
 
 Crew approved time stores hours, not the wage. The database refuses to add, change or remove a wage that covers
 a day on an approved week (Crew 0025, `KC006`), so the wage behind approved hours stays as it was. The way to
 correct one is a later start date, or to reopen the week. What still reads live data:
 
 - Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
-- CRM quotes store the total only, not the lines' item names and prices at the time.
 
-Each of these needs a decision on whether the document is a record (store the values) or a view (read live).
+The owner chose the name of today for these (OR-07).
