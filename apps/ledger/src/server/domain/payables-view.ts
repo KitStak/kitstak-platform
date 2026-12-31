@@ -42,14 +42,14 @@ const PAYABLE_STREAMS: ReadonlySet<string> = new Set<SetupStream | DocStream>([
  * Which import files this person may open, bring in or discard. Someone without `ap:read` has the payables
  * file they brought in, and no one else's (F-219, F-264).
  */
-export async function mayReadImport(
+export const mayReadImport = scoped(async function mayReadImport(
   ctx: DomainContext,
 ): Promise<(file: { readonly stream: string; readonly created_by: string | null }) => boolean> {
   const payables = await seesPayables(ctx);
   const self = actorUserId(ctx);
   return (file) =>
     payables || !PAYABLE_STREAMS.has(file.stream) || (self !== null && file.created_by === self);
-}
+});
 
 /** Recurring bills are also open to people who enter bills, as on their own page. */
 export const seesRecurringBills = scoped(async function seesRecurringBills(
