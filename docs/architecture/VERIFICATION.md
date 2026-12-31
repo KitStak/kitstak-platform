@@ -27,7 +27,8 @@ December 24, 2026. What moved and what is still missing. No row is verified comp
   record (OR-126, F-195, F-199, F-200), held by `crm-link-visibility.db.test.ts`. Ledger lists and
   adds only CRM accounts on boards the person can open and change (OR-125, F-256, `crm-accounts.db.test.ts`), as the WMS
   does (F-179). A person with no CRM role sees "CRM record" (OR-124). The live retest is open.
-- **AZ-22.** #490 and #654. `sensitive-paths.test.ts` and `sensitive-rule.db.test.ts`. A few role and kiosk PIN
+- **AZ-22.** #490 and #654. `sensitive-paths.test.ts` and `sensitive-rule.db.test.ts`. `sensitive-audit.test.ts` holds
+  that an action behind a sensitive right leaves a record, and found four that did not (F-262). A few role and kiosk PIN
   functions of Pulse and Ledger do not ask for a person themselves; only signed in screens call them today. The
   role editors of the earlier role model and the billing manager path skip the newer rules (OR-122, OR-123).
 - **DATA-07.** #515 and #543 with F-152, F-153 and F-154. `lost-worker.test.ts`, `feed-delivery.db.test.ts` and the

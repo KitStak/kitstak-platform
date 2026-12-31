@@ -885,6 +885,13 @@ describe.skipIf(!ready)('receipt match against a WMS purchase order (4.7.2)', ()
       await w.org.query(`update "${schema}".receipts set quantity = 304`);
       await recheckBill(w.roles.bookkeeper, saved.id);
       expect((await getBillDetail(w.roles.approver, saved.number))!.receipt?.flagged).toBe(false);
+      // The check leaves a record, like every use of a sensitive right (F-262).
+      expect(
+        await w.org.query(
+          `select actor_id, after #>> '{receipt,flagged}' as flagged from ledger.activity where org_id = $1 and entity_id = $2 and verb = 'bill.rechecked'`,
+          [w.org.orgId, saved.id],
+        ),
+      ).toEqual([{ actor_id: w.roles.bookkeeper.userId, flagged: 'false' }]);
     } finally {
       await w.org
         .query(`delete from core.wms_tenants where org_id = $1`, [w.org.orgId])

@@ -64,6 +64,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   'role.duplicate': 'Role duplicated',
   'role.delete': 'Role deleted',
   'role.restrictions': 'Role restrictions changed',
+  'client.crm_linked': 'CRM account linked to a client',
   'company.update': 'Company settings updated',
   'company.security': 'Password policy changed',
   'app.activate': 'App activated',

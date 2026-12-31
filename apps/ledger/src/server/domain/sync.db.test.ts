@@ -48,7 +48,7 @@ import { withOrg } from '@/server/db/scope';
 import type { LedgerRole } from '@/lib/permissions';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { QboSandbox } from '@/test/qbo-sandbox';
-import { disconnect, finishConnect, startConnect, startFresh } from './sync-connection';
+import { disconnect, dropPendingCompany, finishConnect, startConnect, startFresh } from './sync-connection';
 import { mappingWizard, saveMapping } from './sync-mapping';
 import { enqueueForEntry, enqueueSync } from './sync-outbox';
 import {
@@ -2056,6 +2056,16 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
         [w.org.orgId],
       );
       expect(still!.realm_id).toBe(sandbox.realmId);
+      // Leaving the other company aside writes one record, and none when nothing is set aside (F-262).
+      await dropPendingCompany(w.owner);
+      await dropPendingCompany(w.owner);
+      expect(
+        await w.org.query(
+          `select actor_id, before from ledger.activity where org_id = $1 and verb = 'sync.pending_dropped'`,
+          [w.org.orgId],
+        ),
+      ).toEqual([{ actor_id: w.owner.userId, before: { companyName: 'Another Shop LLC' } }]);
+      await connect(w.owner, other.realmId);
       expect((await failure(startFresh(w.roles.admin, 'Another Shop LLC')))?.code).toBe('FORBIDDEN');
       expect((await failure(startFresh(w.owner, 'Another Shop')))?.code).toBe('VALIDATION');
       await startFresh(w.owner, 'another shop llc');

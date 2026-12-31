@@ -1,0 +1,29 @@
+{
+  "setup": {
+    "apps/crew/src/server/domain/settings.ts#loadSettings": "Makes the default settings row on the first read.",
+    "apps/crew/src/server/domain/time-off-core.ts#ensureTimeOffTypes": "Makes the default time off types on the first read.",
+    "apps/ledger/src/server/domain/bank-core.ts#ensureBankAccounts": "Makes a bank account row for each cash account on the first read.",
+    "apps/ledger/src/server/domain/setup.ts#ensureLedgerSetup": "Makes the default chart and settings on the first read.",
+    "apps/ledger/src/server/domain/sync-core.ts#refreshTokens": "Stores the new QuickBooks token when the old one runs out.",
+    "apps/pulse/src/server/domain/settings.ts#loadSettings": "Makes the default settings row on the first read."
+  },
+  "exceptions": {
+    "apps/crm/src/server/services/admin-trash.ts#purgeOne": "The route writes one `trash.purged` record for all entries it deleted."
+  },
+  "elsewhere": {
+    "core.api_tokens.manage_all": "trigger:core.api_tokens",
+    "core.billing.assign_managers": "packages/billing/src/server/access.ts#addBillingManager",
+    "core.billing.manage": "packages/billing/src/server/cancel.ts#scheduleCancel",
+    "core.members.create": "trigger:core.member",
+    "core.org.delete": "none: nobody can delete an organization in the app (`packages/auth/src/org-delete-guard.ts`).",
+    "core.roles.create": "trigger:core.roles",
+    "core.roles.delete": "trigger:core.roles",
+    "core.roles.update": "trigger:core.role_permissions",
+    "crew.data.purge": "none: no code uses it (`unchecked` in the registry).",
+    "crm.trash.purge": "apps/crm/src/app/api/v1/trash/purge/route.ts#POST",
+    "ledger.data.purge": "none: no code uses it (`unchecked` in the registry).",
+    "wms.job_management.override_job_cancel_warning": "none: no action asks for it (F-263).",
+    "wms.mobile_cycle_count.complete_count_and_update_inventory": "none: no action asks for it (F-263).",
+    "wms.mobile_instant_count.complete_count_and_update_inventory": "apps/wms/src/server/repositories/counts-sheet.ts#createInstantCount"
+  }
+}

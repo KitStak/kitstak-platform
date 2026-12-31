@@ -19,5 +19,14 @@ export const POST = defineRoute({
   permission: 'settings.clients.edit',
   params,
   body: z.object({ itemId: z.uuid() }),
-  handler: async ({ db, auth, params, body }) => await linkCrmAccount(db, auth, params.id, body.itemId),
+  handler: async ({ db, auth, params, body, audit }) => {
+    const linked = await linkCrmAccount(db, auth, params.id, body.itemId);
+    await audit({
+      action: 'client.crm_linked',
+      entity: 'client',
+      entityId: params.id,
+      detail: { itemId: body.itemId },
+    });
+    return linked;
+  },
 });

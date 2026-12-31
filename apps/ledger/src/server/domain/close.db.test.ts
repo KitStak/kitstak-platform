@@ -35,6 +35,7 @@ import {
   closeMonthView,
   closeOverview,
   reopenMonth,
+  clearAccrualReview,
   saveAccrualReview,
   setCloseTaskDone,
   tickCloseStep,
@@ -613,12 +614,22 @@ describe.skipIf(!ready)('month end close on the database', () => {
       ).toMatchObject({ name: 'Close Owner' });
       await deleteInvoiceDraft(w.roles.bookkeeper, draft);
       // The Apex example: earned 12,500.00, billed 9,000.00, booked 3,500.00.
-      await saveAccrualReview(w.owner, M, {
+      const review = {
         rows: [
           { customerId: w.apex, label: 'Apex Threads', earnedCents: B(1_250_000), billedCents: B(900_000) },
         ],
         note: 'From the job sheets',
-      });
+      };
+      await saveAccrualReview(w.owner, M, review);
+      // Taking the review back leaves a record, like every use of a sensitive right (F-262).
+      await clearAccrualReview(w.owner, M);
+      expect(
+        await w.org.query(
+          `select actor_id, after from ledger.activity where org_id = $1 and verb = 'close.accrual_cleared'`,
+          [w.org.orgId],
+        ),
+      ).toEqual([{ actor_id: w.owner.userId, after: { month: M } }]);
+      await saveAccrualReview(w.owner, M, review);
       const task = (await closeMonthView(w.owner, M)).tasks[0]!;
       expect(await failure(closeMonth(w.owner, M))).toMatchObject({
         code: 'CONFLICT',

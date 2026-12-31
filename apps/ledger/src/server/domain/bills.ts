@@ -714,6 +714,12 @@ export const recheckBill = scoped(async function recheckBill(ctx: DomainContext,
     await tx.execute(
       sql`update ledger.bills set checks = jsonb_set(checks, '{receipt}', ${JSON.stringify(receipt)}::jsonb), updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
     );
+    await logActivity(tx, ctx, {
+      verb: 'bill.rechecked',
+      entityType: 'bill',
+      entityId: id,
+      after: { receipt },
+    });
   });
 });
 
